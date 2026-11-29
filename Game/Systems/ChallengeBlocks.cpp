@@ -695,7 +695,8 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 			const float lift = BlocksPileFall * (1 - f * f);
 			const auto& sl = sh.slots[size_t(i)];
 			const size_t index = size_t(first + i);
-			const Engine::Vector4 color = index < p.colors.size() ? p.colors[index] : BlockColor(BlockType::Normal, uint32_t(index));
+			const Engine::Vector4 color =
+			    index < p.colors.size() ? p.colors[index] : BlockColor(BlockType::Normal, uint32_t(index));
 			V at = p.at + V{sl.x * size, (float(sl.row) + .5f + lift) * size, sl.z * size};
 			V halfSize{half, half, half};
 			if (sl.row == 0 && lift <= 0) {
@@ -830,9 +831,8 @@ std::string ChronoSystem::ChallengeStatus() const {
 			++left;
 	const char* place = b.blockPattern == ChallengeBlocksStagePattern ? BlocksLandName(CurrentBlocksLand())
 	                                                                  : ChallengeBlockPatternName(b.blockPattern);
-	return std::string(place) + "  壊した " +
-	       std::to_string(b.broken[0] + b.broken[1] + b.broken[2]) + "  (金 " + std::to_string(b.broken[2]) +
-	       ")  のこり " + std::to_string(left);
+	return std::string(place) + "  壊した " + std::to_string(b.broken[0] + b.broken[1] + b.broken[2]) + "  (金 " +
+	       std::to_string(b.broken[2]) + ")  のこり " + std::to_string(left);
 }
 
 // 今の威力: 体の大きさの威力に、おやつパワー (回復のあとしばらく) をかける

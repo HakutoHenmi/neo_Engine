@@ -399,8 +399,8 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 		}
 		// 選んでいる札の上の端 (右寄り) にスライムが乗って跳ねる (決めたら大きく跳ぶ)
 		if (chosen) {
-			const float hop = std::abs(std::sin(UI::Seconds() * 4)) * 10 +
-			                  (leaving_ >= 0 ? std::sin(leave * 3.14159f) * 70 : 0.f);
+			const float hop =
+			    std::abs(std::sin(UI::Seconds() * 4)) * 10 + (leaving_ >= 0 ? std::sin(leave * 3.14159f) * 70 : 0.f);
 			S::Slime(ui, r.x + r.w - 76, r.y + 4 - hop, 104, leaving_ >= 0);
 		}
 	}

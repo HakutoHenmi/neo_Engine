@@ -567,8 +567,9 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 		g.models.clear();
 		if (motif && !h3)
 			for (const auto& m : models)
-				g.models.push_back({uint8_t(m.item), m.pos * k, m.axes, m.scale * k, m.mirrored, m.emblem, m.spin,
-				                    m.pivot * k, m.radius * k});
+				g.models.push_back(
+				    {uint8_t(m.item), m.pos * k, m.axes, m.scale * k, m.mirrored, m.emblem, m.spin, m.pivot * k,
+				     m.radius * k});
 		const Vec glo = g.lo, ghi = g.lo + Vec{float(g.nx), float(g.ny), float(g.nz)} * g.cell;
 		// (F5) 部品ごとの動きと支点 (形の座標に直す)
 		g.pieces.clear();
@@ -1530,8 +1531,7 @@ void ChronoSystem::DrawWeaponCraftSelection(UI::Canvas& ui, int filled) const {
 		if (c.step == 1)
 			CraftPrompts(ui, {{kKeySkip, "飛ばす"}}, 330, 616, 15);
 		else {
-			CraftPrompts(
-			    ui, {{kKeyBoost, "割り振る", pad ? "" : "− ＋ でも"}, {kKeyRow, "行を選ぶ"}}, 330, 612, 15);
+			CraftPrompts(ui, {{kKeyBoost, "割り振る", pad ? "" : "− ＋ でも"}, {kKeyRow, "行を選ぶ"}}, 330, 612, 15);
 			CraftPrompts(ui, {{kKeyRemove, "材料選びに戻る"}, {kKeyDecide, "挑戦", DecideHow()}}, 330, 644, 15);
 		}
 		return;
@@ -1557,7 +1557,8 @@ void ChronoSystem::DrawWeaponCraftSelection(UI::Canvas& ui, int filled) const {
 		ui.Text(where, 56, 630, 20, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
 	}
 	CraftPrompts(
-	    ui, {{kKeyAdd, "入れる"}, {kKeyRemove, "1 つ戻す"}, {kKeyAuto, "おまかせ"}, {kKeyDecide, "決定", DecideHow()}}, 56, 660, 16);
+	    ui, {{kKeyAdd, "入れる"}, {kKeyRemove, "1 つ戻す"}, {kKeyAuto, "おまかせ"}, {kKeyDecide, "決定", DecideHow()}},
+	    56, 660, 16);
 }
 
 void ChronoSystem::DrawWeaponCraftSockets(UI::Canvas& ui, const BattleWeapon& weapon) const {
@@ -1831,7 +1832,12 @@ void ChronoSystem::DrawCraftCoach(UI::Canvas& ui) const {
 				return {40, 584, 1200, 116};
 			}
 		}
-		return page == 0 ? UI::Rect{40, 584, 710, 116} : C::Grow(UI::Rect{CraftBoostRow(0).x, CraftBoostRow(0).y, CraftBoostRow(0).w, CraftBoostRow(2).y + CraftBoostRow(2).h - CraftBoostRow(0).y}, 6);
+		return page == 0 ? UI::Rect{40, 584, 710, 116}
+		                 : C::Grow(
+		                       UI::Rect{
+		                           CraftBoostRow(0).x, CraftBoostRow(0).y, CraftBoostRow(0).w,
+		                           CraftBoostRow(2).y + CraftBoostRow(2).h - CraftBoostRow(0).y},
+		                       6);
 	};
 	C::Card card;
 	card.head = text(craft ? "craftHead" : "boostHead");
@@ -2265,10 +2271,9 @@ void ChronoSystem::TickBattleWeapons(GameContext& ctx, float dt) {
 		const auto& body = life_.bodies[0];
 		V f{body.forward.x, 0, body.forward.z};
 		const float len = Length(f);
-		const float speed =
-		    b.phase == BattleStep::Craft
-		        ? kCraftPreviewRoll
-		        : (len > .01f ? (body.velocity.x * f.x + body.velocity.z * f.z) / len : 0.f);
+		const float speed = b.phase == BattleStep::Craft
+		                        ? kCraftPreviewRoll
+		                        : (len > .01f ? (body.velocity.x * f.x + body.velocity.z * f.z) / len : 0.f);
 		b.wheelTravel += speed * dt;
 	}
 }
@@ -2554,7 +2559,8 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	}
 	// 積み木の街: 着地しない弾 (体のまわりを回る衛星・宙を飛ぶ弾・転がる弾) は、地面・坂・橋の中に入らない
 	// (体の高さに合わせて回る衛星や、地面からの高さへ遅れて追いつく弾が、上り坂や丘の中を通らないように)
-	if ((BlocksStageActive() || b.phase == BattleStep::Craft) && (pattern == FusePattern::Orbit || flying || s.rolling)) {
+	if ((BlocksStageActive() || b.phase == BattleStep::Craft) &&
+	    (pattern == FusePattern::Orbit || flying || s.rolling)) {
 		const float floor = ShotGround(s.at) + s.radius * .5f;
 		if (s.at.y < floor)
 			s.at.y = floor;

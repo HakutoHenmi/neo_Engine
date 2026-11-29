@@ -425,8 +425,7 @@ void TitleScene::Draw() {
 		ui.Fill({box.x, box.y, box.w, 6}, S::Red);
 		const std::string head = "チャレンジ直行 (フル装備)";
 		ui.Text(head, box.x + (box.w - ui.Width(head, 28, S::Jp)) * .5f, box.y + 28, 28, S::Black, S::Jp);
-		const std::string name =
-		    choices.empty() ? std::string() : QuickChoiceName(choices[size_t(quickChoice_)]);
+		const std::string name = choices.empty() ? std::string() : QuickChoiceName(choices[size_t(quickChoice_)]);
 		const std::string line = "<  " + name + "  >";
 		ui.Text(line, box.x + (box.w - ui.Width(line, 40, S::Jp)) * .5f, box.y + 96, 40, S::Red, S::Jp);
 		const std::string note = "成長を飛ばして、ステージの物を全部持って始める";

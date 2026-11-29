@@ -30,27 +30,65 @@ struct LandColors {
 const LandColors& Colors() {
 	// 積み木の街: 積み木のおもちゃの色が目立つよう、少しくすませる
 	static const LandColors city{
-	    {.82f, .79f, .72f}, {.76f, .72f, .64f}, {.60f, .44f, .31f}, {.68f, .52f, .38f}, {.60f, .45f, .32f},
-	    {.90f, .80f, .58f}, {.84f, .72f, .50f}, {.62f, .78f, .56f}, {.92f, .90f, .80f}, {.60f, .78f, .52f},
-	    {.54f, .72f, .46f}, {.84f, .76f, .60f}, {.78f, .69f, .52f}, {.70f, .84f, .62f},
+	    {.82f, .79f, .72f},
+	    {.76f, .72f, .64f},
+	    {.60f, .44f, .31f},
+	    {.68f, .52f, .38f},
+	    {.60f, .45f, .32f},
+	    {.90f, .80f, .58f},
+	    {.84f, .72f, .50f},
+	    {.62f, .78f, .56f},
+	    {.92f, .90f, .80f},
+	    {.60f, .78f, .52f},
+	    {.54f, .72f, .46f},
+	    {.84f, .76f, .60f},
+	    {.78f, .69f, .52f},
+	    {.70f, .84f, .62f},
 	    {{.72f, .79f, .89f}, {.88f, .74f, .72f}},
 	    {{.84f, .89f, .96f}, {.95f, .86f, .82f}},
 	    {{.84f, .74f, .84f}, {.92f, .82f, .60f}, {.66f, .76f, .88f}, {.88f, .72f, .66f}, {.88f, .72f, .66f}},
 	    {{.93f, .86f, .93f}, {.98f, .91f, .74f}, {.80f, .88f, .97f}, {.96f, .84f, .78f}, {.96f, .84f, .78f}},
-	    false, 4};
+	    false,
+	    4};
 	// お菓子の城: いちごミルクとクリームの床・チョコの柵と城壁 (板チョコの升)・ビスケットの坂・生クリームの丘・チョコの池・ラズベリーのグミ・
 	// ソーダ・レモン・ミント・ピーチのキャンディの塔 (白とのしま)・クリームといちごの層のケーキの塔・ピンクと白のらせんの坂・レモンといちごの道
 	static const LandColors candy{
-	    {.96f, .84f, .84f}, {.99f, .95f, .90f}, {.42f, .26f, .16f}, {.86f, .66f, .40f}, {.72f, .50f, .28f},
-	    {.95f, .55f, .66f}, {.99f, .96f, .94f}, {.97f, .86f, .52f}, {.96f, .58f, .64f}, {.99f, .97f, .93f},
-	    {.97f, .82f, .86f}, {.38f, .22f, .13f}, {.48f, .30f, .18f}, {.92f, .42f, .55f},
-	    {{.60f, .80f, .96f}, {.97f, .85f, .50f}, {.62f, .90f, .76f}, {.96f, .66f, .62f}, {.99f, .93f, .84f},
-	     {.97f, .80f, .86f}, {.95f, .45f, .52f}, {.70f, .55f, .90f}, {.98f, .70f, .40f}},
-	    {{.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.95f, .62f, .70f},
-	     {.99f, .96f, .92f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}},
+	    {.96f, .84f, .84f},
+	    {.99f, .95f, .90f},
+	    {.42f, .26f, .16f},
+	    {.86f, .66f, .40f},
+	    {.72f, .50f, .28f},
+	    {.95f, .55f, .66f},
+	    {.99f, .96f, .94f},
+	    {.97f, .86f, .52f},
+	    {.96f, .58f, .64f},
+	    {.99f, .97f, .93f},
+	    {.97f, .82f, .86f},
+	    {.38f, .22f, .13f},
+	    {.48f, .30f, .18f},
+	    {.92f, .42f, .55f},
+	    {{.60f, .80f, .96f},
+	     {.97f, .85f, .50f},
+	     {.62f, .90f, .76f},
+	     {.96f, .66f, .62f},
+	     {.99f, .93f, .84f},
+	     {.97f, .80f, .86f},
+	     {.95f, .45f, .52f},
+	     {.70f, .55f, .90f},
+	     {.98f, .70f, .40f}},
+	    {{.99f, .98f, .96f},
+	     {.99f, .98f, .96f},
+	     {.99f, .98f, .96f},
+	     {.99f, .98f, .96f},
+	     {.95f, .62f, .70f},
+	     {.99f, .96f, .92f},
+	     {.99f, .98f, .96f},
+	     {.99f, .98f, .96f},
+	     {.99f, .98f, .96f}},
 	    {{.50f, .31f, .19f}},
 	    {{.60f, .39f, .24f}},
-	    true, 6};
+	    true,
+	    6};
 	return CurrentBlocksLand() == BlocksLandKind::Candy ? candy : city;
 }
 constexpr Vec kUp{0, 1, 0}, kDown{0, -1, 0};
@@ -101,8 +139,8 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 	const float u = battle_.unit;
 	const V c = battle_.arenaAt;
 	// (ステージの種類 (積み木の街・お菓子の城) が変わっても作り直す)
-	bool built = !blocksStage_.empty() && std::abs(blocksStageUnit_ - u) < 1e-4f && Length(blocksStageAt_ - c) < 1e-3f &&
-	             blocksStageKind_ == int(CurrentBlocksLand());
+	bool built = !blocksStage_.empty() && std::abs(blocksStageUnit_ - u) < 1e-4f &&
+	             Length(blocksStageAt_ - c) < 1e-3f && blocksStageKind_ == int(CurrentBlocksLand());
 	for (auto e : blocksStage_)
 		if (!r.valid(e))
 			built = false;
@@ -509,8 +547,8 @@ bool ChronoSystem::UnstickBlocksBody(V& at, float radius) const {
 	const V c = battle_.arenaAt;
 	const auto& land = Land();
 	const float height = BlocksBodyHeight * radius / u, edge = radius * BlocksBodyEdge,
-	            edgeStep = ChallengeBlocksStep + edge / u * BlocksEdgeRise, feetNow = (at.y - ChallengeBodyGround - c.y) / u,
-	            limit = ChallengeBlocksHalf - radius / u;
+	            edgeStep = ChallengeBlocksStep + edge / u * BlocksEdgeRise,
+	            feetNow = (at.y - ChallengeBodyGround - c.y) / u, limit = ChallengeBlocksHalf - radius / u;
 	// 今の所の真ん中と縁が何にも入っていなければ、はまっていない (壁や積み木に向かって押しているだけ)。移さない
 	{
 		const float lx = (at.x - c.x) / u, lz = (at.z - c.z) / u;
@@ -534,8 +572,7 @@ bool ChronoSystem::UnstickBlocksBody(V& at, float radius) const {
 			bool free = true;
 			for (int e = 0; e < 8 && free; ++e) {
 				const float b = .78539816f * float(e);
-				free = !land.Blocked(
-				    lx + std::cos(b) * edge / u, lz + std::sin(b) * edge / u, feet, edgeStep, height);
+				free = !land.Blocked(lx + std::cos(b) * edge / u, lz + std::sin(b) * edge / u, feet, edgeStep, height);
 			}
 			if (!free)
 				continue;
@@ -948,29 +985,31 @@ void ChronoSystem::WriteBlocksLandCheck() const {
 		};
 		// (体の大きさは、始めの大きさと、育った大きさ (1.6 倍・2.4 倍) で試す)
 		for (const float scale : {1.f, 1.6f, 2.4f}) {
-		const float rad = R * scale;
-		const std::string tag = "x" + std::to_string(int(scale * 10)) + ":";
-		for (size_t ri = 0; ri < land.ribbons.size(); ++ri) {
-			const auto& rb = land.ribbons[ri];
-			for (size_t k = 2; k + 2 < rb.at.size(); k += 5)
-				for (float side : {-.95f, -.6f, 0.f, .6f, .95f}) {
-					const Vec& p = rb.at[k];
-					const Vec& l = rb.left[k];
-					drop(
-					    world(p.x + l.x * side * rb.half, p.y + 8, p.z + l.z * side * rb.half),
-					    tag + "ribbon" + std::to_string(ri) + "@" + std::to_string(k) + "/" + std::to_string(int(side * 100)), rad);
-				}
-		}
-		for (size_t bi = 0; bi < land.boxes.size(); ++bi) {
-			const auto& b = land.boxes[bi];
-			if (b.rise == BlocksRise::Flat)
-				continue;
-			for (float tx : {0.f, .1f, .5f, .9f, 1.f})
-				for (float tz : {0.f, .1f, .5f, .9f, 1.f}) {
-					const float x = b.x0 + (b.x1 - b.x0) * tx, z = b.z0 + (b.z1 - b.z0) * tz;
-					drop(world(x, std::max(b.h0, b.h1) + 8, z), tag + "ramp" + std::to_string(bi), rad);
-				}
-		}
+			const float rad = R * scale;
+			const std::string tag = "x" + std::to_string(int(scale * 10)) + ":";
+			for (size_t ri = 0; ri < land.ribbons.size(); ++ri) {
+				const auto& rb = land.ribbons[ri];
+				for (size_t k = 2; k + 2 < rb.at.size(); k += 5)
+					for (float side : {-.95f, -.6f, 0.f, .6f, .95f}) {
+						const Vec& p = rb.at[k];
+						const Vec& l = rb.left[k];
+						drop(
+						    world(p.x + l.x * side * rb.half, p.y + 8, p.z + l.z * side * rb.half),
+						    tag + "ribbon" + std::to_string(ri) + "@" + std::to_string(k) + "/" +
+						        std::to_string(int(side * 100)),
+						    rad);
+					}
+			}
+			for (size_t bi = 0; bi < land.boxes.size(); ++bi) {
+				const auto& b = land.boxes[bi];
+				if (b.rise == BlocksRise::Flat)
+					continue;
+				for (float tx : {0.f, .1f, .5f, .9f, 1.f})
+					for (float tz : {0.f, .1f, .5f, .9f, 1.f}) {
+						const float x = b.x0 + (b.x1 - b.x0) * tx, z = b.z0 + (b.z1 - b.z0) * tz;
+						drop(world(x, std::max(b.h0, b.h1) + 8, z), tag + "ramp" + std::to_string(bi), rad);
+					}
+			}
 		}
 		out << "drops count=" << drops << " stuck=" << stuck << where << '\n';
 	}
