@@ -423,9 +423,11 @@ inline std::vector<SdfPart> BuildSocketParts(
 				const Vec center = Mul(socket.at, scale);
 				const bool wheel = socket.pattern == MotifPattern::Ring && std::abs(Norm(socket.axis).x) > .9f;
 				m.pivot = wheel ? Vec{m.pos.x, center.y, center.z} : m.pos;
-				m.radius = wheel ? std::sqrt((m.pos.y - center.y) * (m.pos.y - center.y) +
-				                             (m.pos.z - center.z) * (m.pos.z - center.z))
-				                 : size;
+				m.radius =
+				    wheel
+				        ? std::sqrt(
+				              (m.pos.y - center.y) * (m.pos.y - center.y) + (m.pos.z - center.z) * (m.pos.z - center.z))
+				        : size;
 				m.radius = std::max(m.radius, size);
 			}
 			placed.push_back(m);

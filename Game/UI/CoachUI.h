@@ -337,7 +337,9 @@ inline void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, boo
 			ui.Text(c.icons[i].name, ix + IconSize * .5f - nw * .5f, cy + IconSize + 4, 16, Black, Jp);
 			if (!c.iconJoin.empty() && i + 1 < c.icons.size()) {
 				const float jw = ui.Width(c.iconJoin, 28, Jp);
-				ui.Text(c.iconJoin, ix + IconSize + (IconStep - IconSize - jw) * .5f, cy + IconSize * .5f - 20, 28, Red, Jp);
+				ui.Text(
+				    c.iconJoin, ix + IconSize + (IconStep - IconSize - jw) * .5f, cy + IconSize * .5f - 20, 28, Red,
+				    Jp);
 			}
 			ix += IconStep;
 		}
@@ -373,7 +375,8 @@ inline void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, boo
 
 // 札を置く所: 窓の上か下 (入る方で広い方)、入らなければ左か右、どれも入らなければ画面の上の真ん中
 inline float Overlap(Rect a, Rect b) {
-	const float w = std::min(a.x + a.w, b.x + b.w) - std::max(a.x, b.x), h = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
+	const float w = std::min(a.x + a.w, b.x + b.w) - std::max(a.x, b.x),
+	            h = std::min(a.y + a.h, b.y + b.h) - std::max(a.y, b.y);
 	return w > 0 && h > 0 ? w * h : 0.f;
 }
 // 札を置く所: 窓の下・上・右・左 (画面に収める) のうち、窓 (と巻尺) に重ならない最初の所。

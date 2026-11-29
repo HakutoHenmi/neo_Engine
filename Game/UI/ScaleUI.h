@@ -1098,17 +1098,18 @@ struct PileReference {
 };
 // 山の高さ (m) を越えた一番高い物
 inline const PileReference* PilePick(float m) {
-	static const PileReference items[] = {
-	    {&Tsumiki, "pile.refTsumiki"},       {&Mikan, "pile.refMikan"},       {&Nuigurumi, "pile.refNuigurumi"},
-	    {&Kago, "pile.refKago"},             {&Danboru, "pile.refDanboru"},   {&Neko, "pile.refNeko"},
-	    {&Shitsugaiki, "pile.refShitsugaiki"}, {&Inugoya, "pile.refInugoya"}, {&Jitensha, "pile.refJitensha"},
-	    {&Jihanki, "pile.refJihanki"},       {&KeiCar, "pile.refKeiCar"},     {&MyHouse, "pile.refMyHouse"},
-	    {nullptr, "pile.refDenchu", 12},     {nullptr, "pile.refDaibutsu", 15},
-	    {nullptr, "pile.refMansion", 30},    {nullptr, "pile.refLiberty", 46},
-	    {nullptr, "pile.refTokyoTower", 333}, {nullptr, "pile.refSkytree", 634},
-	    {nullptr, "pile.refFuji", 3776},     {nullptr, "pile.refEverest", 8849},
-	    {nullptr, "pile.refAirplane", 10000}, {nullptr, "pile.refMeteor", 100000},
-	    {nullptr, "pile.refIss", 400000},    {nullptr, "pile.refEarth", 1000000}};
+	static const PileReference items[] = {{&Tsumiki, "pile.refTsumiki"},         {&Mikan, "pile.refMikan"},
+	                                      {&Nuigurumi, "pile.refNuigurumi"},     {&Kago, "pile.refKago"},
+	                                      {&Danboru, "pile.refDanboru"},         {&Neko, "pile.refNeko"},
+	                                      {&Shitsugaiki, "pile.refShitsugaiki"}, {&Inugoya, "pile.refInugoya"},
+	                                      {&Jitensha, "pile.refJitensha"},       {&Jihanki, "pile.refJihanki"},
+	                                      {&KeiCar, "pile.refKeiCar"},           {&MyHouse, "pile.refMyHouse"},
+	                                      {nullptr, "pile.refDenchu", 12},       {nullptr, "pile.refDaibutsu", 15},
+	                                      {nullptr, "pile.refMansion", 30},      {nullptr, "pile.refLiberty", 46},
+	                                      {nullptr, "pile.refTokyoTower", 333},  {nullptr, "pile.refSkytree", 634},
+	                                      {nullptr, "pile.refFuji", 3776},       {nullptr, "pile.refEverest", 8849},
+	                                      {nullptr, "pile.refAirplane", 10000},  {nullptr, "pile.refMeteor", 100000},
+	                                      {nullptr, "pile.refIss", 400000},      {nullptr, "pile.refEarth", 1000000}};
 	const PileReference* pick = nullptr;
 	for (const auto& item : items)
 		if (m > item.Meters())

@@ -2282,7 +2282,8 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 					// 車輪の輪は輪の中心のまわりに場所ごと回り、その場で回る物は向きだけが回る
 					V pos = m.pos;
 					if (m.spin) {
-						const float a = b.wheelTravel / std::max(m.radius * scale, .05f), c = std::cos(a), sn = std::sin(a);
+						const float a = b.wheelTravel / std::max(m.radius * scale, .05f), c = std::cos(a),
+						            sn = std::sin(a);
 						auto roll = [&](V v) { return V{v.x, v.y * c - v.z * sn, v.y * sn + v.z * c}; };
 						pos = m.pivot + roll(m.pos - m.pivot);
 						for (auto& axis : axes)

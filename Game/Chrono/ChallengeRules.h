@@ -247,9 +247,9 @@ inline float ChallengePileTargetMeters(int count) {
 	const float t = (std::log(c) - std::log(ChallengePileTargetCount[k])) /
 	                (std::log(ChallengePileTargetCount[k + 1]) - std::log(ChallengePileTargetCount[k]));
 	return std::min(
-	    ChallengePileTargetMax,
-	    std::exp(std::log(ChallengePileTargetM[k]) +
-	             t * (std::log(ChallengePileTargetM[k + 1]) - std::log(ChallengePileTargetM[k]))));
+	    ChallengePileTargetMax, std::exp(
+	                                std::log(ChallengePileTargetM[k]) +
+	                                t * (std::log(ChallengePileTargetM[k + 1]) - std::log(ChallengePileTargetM[k]))));
 }
 // 結果の山の分け方: 始めの山の数 (core) と殻
 struct PilePlan {

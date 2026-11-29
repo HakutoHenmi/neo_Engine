@@ -2524,7 +2524,7 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 			UI::Scale::Notice(
 			    ui, life_.message, 640,
 			    devour_ && !finished_ && devourClock_.flash > 0 && DevourTutorialQuiet() ? UI::Scale::RankNoticeY
-			                                                                                : 130.f);
+			                                                                             : 130.f);
 		DrawSignalUI(ctx);
 		DrawLifeEnemyMarkers(ctx);
 		DrawLifeChildMarkers(ctx);

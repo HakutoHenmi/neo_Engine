@@ -401,35 +401,45 @@ inline const BlocksLand& CandyLand() {
 		BlocksLand L;
 		constexpr float H = CandyWallH, G = CandyGateH, C = CandyCornerH;
 		L.boxes = {
-		    {-40, -10, -6, -6, H, H, BlocksRise::Flat, 0},     // 南の城壁 (門の西)
-		    {6, -10, 40, -6, H, H, BlocksRise::Flat, 0},       // 南の城壁 (門の東)
-		    {-40, 66, 40, 70, H, H, BlocksRise::Flat, 0},      // 北の城壁
-		    {-40, -6, -36, 66, H, H, BlocksRise::Flat, 0},     // 西の城壁
-		    {36, -6, 40, 66, H, H, BlocksRise::Flat, 0},       // 東の城壁
-		    {-13, -12, -6, -4, G, G, BlocksRise::Flat, 0},     // 門の塔 (西)
-		    {6, -12, 13, -4, G, G, BlocksRise::Flat, 0},       // 門の塔 (東)
-		    {-21, -10, -13, -6, H, G, BlocksRise::PlusX, 0},    // 城壁の上から西の門の塔へ上る坂
-		    {13, -10, 21, -6, H, G, BlocksRise::MinusX, 0},     // 城壁の上から東の門の塔へ上る坂
-		    {-40, 50, -36, 61, H, C, BlocksRise::PlusZ, 11},    // 西の城壁の上から北西の塔へ
-		    {36, 50, 40, 61, H, C, BlocksRise::PlusZ, 11},      // 東の城壁の上から北東の塔へ
-		    {-40, -1, -36, 10, H, C, BlocksRise::MinusZ, 11},   // 西の城壁の上から南西の塔へ
+		    {-40, -10, -6, -6, H, H, BlocksRise::Flat, 0},    // 南の城壁 (門の西)
+		    {6, -10, 40, -6, H, H, BlocksRise::Flat, 0},      // 南の城壁 (門の東)
+		    {-40, 66, 40, 70, H, H, BlocksRise::Flat, 0},     // 北の城壁
+		    {-40, -6, -36, 66, H, H, BlocksRise::Flat, 0},    // 西の城壁
+		    {36, -6, 40, 66, H, H, BlocksRise::Flat, 0},      // 東の城壁
+		    {-13, -12, -6, -4, G, G, BlocksRise::Flat, 0},    // 門の塔 (西)
+		    {6, -12, 13, -4, G, G, BlocksRise::Flat, 0},      // 門の塔 (東)
+		    {-21, -10, -13, -6, H, G, BlocksRise::PlusX, 0},  // 城壁の上から西の門の塔へ上る坂
+		    {13, -10, 21, -6, H, G, BlocksRise::MinusX, 0},   // 城壁の上から東の門の塔へ上る坂
+		    {-40, 50, -36, 61, H, C, BlocksRise::PlusZ, 11},  // 西の城壁の上から北西の塔へ
+		    {36, 50, 40, 61, H, C, BlocksRise::PlusZ, 11},    // 東の城壁の上から北東の塔へ
+		    {-40, -1, -36, 10, H, C, BlocksRise::MinusZ, 11}, // 西の城壁の上から南西の塔へ
 		    {36, -1, 40, 10, H, C, BlocksRise::MinusZ, 11},
-		    {-31, 66, -20, 70, H, C, BlocksRise::MinusX, 11},  // 北の城壁の上から北西の塔へ
-		    {20, 66, 31, 70, H, C, BlocksRise::PlusX, 11},     // 北の城壁の上から北東の塔へ     // 東の城壁の上から南東の塔へ
-		    {-36, 10, -31, 32, 0, H, BlocksRise::PlusZ, 0},    // 中庭の西の坂
-		    {-36, 32, -31, 40, H, H, BlocksRise::Flat, 0},     // その上の踊り場 (城壁とつながる)
-		    {31, 10, 36, 32, 0, H, BlocksRise::PlusZ, 20},     // 中庭の東の階段
-		    {31, 32, 36, 40, H, H, BlocksRise::Flat, 0},       // その上の踊り場
-		    {52, 58, 78, 78, 6, 6, BlocksRise::Flat, 0},       // ビスケットの台地 (北東)
-		    {60, 46, 68, 58, 0, 6, BlocksRise::PlusZ, 12},      // 台地へ上る階段
+		    {-31, 66, -20, 70, H, C, BlocksRise::MinusX, 11}, // 北の城壁の上から北西の塔へ
+		    {20, 66, 31, 70, H, C, BlocksRise::PlusX,
+		     11}, // 北の城壁の上から北東の塔へ     // 東の城壁の上から南東の塔へ
+		    {-36, 10, -31, 32, 0, H, BlocksRise::PlusZ, 0}, // 中庭の西の坂
+		    {-36, 32, -31, 40, H, H, BlocksRise::Flat, 0},  // その上の踊り場 (城壁とつながる)
+		    {31, 10, 36, 32, 0, H, BlocksRise::PlusZ, 20},  // 中庭の東の階段
+		    {31, 32, 36, 40, H, H, BlocksRise::Flat, 0},    // その上の踊り場
+		    {52, 58, 78, 78, 6, 6, BlocksRise::Flat, 0},    // ビスケットの台地 (北東)
+		    {60, 46, 68, 58, 0, 6, BlocksRise::PlusZ, 12},  // 台地へ上る階段
 		};
-		L.towers = {{-38, -8, 7, C}, {38, -8, 7, C},  {-38, 68, 7, C},  {38, 68, 7, C}, {0, 36, 10, 14},
+		L.towers = {{-38, -8, 7, C}, {38, -8, 7, C},   {-38, 68, 7, C},    {38, 68, 7, C},    {0, 36, 10, 14},
 		            {0, 36, 6, 21},  {95, -12, 6, 18}, {-62, 10, 2.5f, 9}, {-62, 52, 2.5f, 9}};
 		L.domes = {{-84, 30, 20, 9, 0, 0}, {84, 30, 18, 8, 3, 5}};
 		L.bowls = {{70, -78, 16, 5}};
 		for (const auto& b :
-		     {std::array<float, 2>{-8, -62}, {4, -68}, {14, -58}, {26, -66}, {-48, -40}, {-58, -30}, {52, -34},
-		      {96, -104}, {-96, -104}, {-100, 72}, {100, 96}})
+		     {std::array<float, 2>{-8, -62},
+		      {4, -68},
+		      {14, -58},
+		      {26, -66},
+		      {-48, -40},
+		      {-58, -30},
+		      {52, -34},
+		      {96, -104},
+		      {-96, -104},
+		      {-100, 72},
+		      {100, 96}})
 			L.bumps.push_back({b[0], b[1], 4, 1.5f});
 		const Vec north{0, 0, 1}, east{1, 0, 0};
 		// ケーキの塔の下の段のらせんの坂 (2 周。頂上は南)・キャンディケーンの塔のらせんの坂 (2 周半)
@@ -588,7 +598,9 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 		for (int i = 0; i <= C * P; ++i)
 			for (int j = 0; j <= C * P; ++j)
 				if (wallAt(i, j))
-					column(x0 + float(i), z0 + float(j), 2, plain(BlockType::Normal), [&](int l) { return l == 1 && (i + j) % 7 == 0 ? 4 : 3; });
+					column(x0 + float(i), z0 + float(j), 2, plain(BlockType::Normal), [&](int l) {
+						return l == 1 && (i + j) % 7 == 0 ? 4 : 3;
+					});
 		const float mx = x0 + float(C / 2 * P) + 1, mz = z0 + float(C / 2 * P) + 1;
 		for (int i = 0; i < 3; ++i)
 			for (int j = 0; j < 3; ++j)
@@ -600,9 +612,10 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 		for (int i = -7; i <= 7; ++i)
 			for (int j = -7; j <= 7; ++j) {
 				const int levels = 8 - std::max(std::abs(i), std::abs(j));
-				column(cx + float(i), cz + float(j), levels,
-				       [&](int l) { return l == 7 ? BlockType::Gold : BlockType::Normal; },
-				       [](int l) { return std::array<int, 7>{0, 4, 1, 3, 2, 5, 0}[size_t(std::min(l, 6))]; });
+				column(
+				    cx + float(i), cz + float(j), levels,
+				    [&](int l) { return l == 7 ? BlockType::Gold : BlockType::Normal; },
+				    [](int l) { return std::array<int, 7>{0, 4, 1, 3, 2, 5, 0}[size_t(std::min(l, 6))]; });
 			}
 	}
 	// 3. 積み木の林 (南西の奥): 3 unit おきに、高さ 1〜6 のばらばらの柱 (下を壊すと上が落ちる)。ときどき金のてっぺん
@@ -610,8 +623,9 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 		for (float z = -98; z <= -62; z += 3) {
 			const int h = 1 + int(rnd() * 6), c = int(rnd() * 6);
 			const bool gold = rnd() < .08f;
-			column(x + (rnd() < .5f ? 0.f : 1.f), z, h,
-			       [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; }, paint(c));
+			column(
+			    x + (rnd() < .5f ? 0.f : 1.f), z, h,
+			    [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; }, paint(c));
 		}
 	// 4. にこにこ顔 (北): 半径 9 の黄色の顔 (1 段)。目は青の 3 段、口は赤の 2 段
 	{
@@ -623,8 +637,16 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 				const bool eye = (std::abs(i + 3) <= 1 || std::abs(i - 3) <= 1) && j >= 2 && j <= 4;
 				const float r = std::hypot(float(i), float(j) + 1);
 				const bool mouth = j <= -1 && r >= 4.5f && r <= 6.f && std::abs(i) <= 5;
-				column(cx + float(i), cz + float(j), eye ? 3 : mouth ? 2 : 1, plain(BlockType::Normal),
-				       paint(eye ? 2 : mouth ? 0 : 1));
+				column(
+				    cx + float(i), cz + float(j),
+				    eye     ? 3
+				    : mouth ? 2
+				            : 1,
+				    plain(BlockType::Normal),
+				    paint(
+				        eye     ? 2
+				        : mouth ? 0
+				                : 1));
 			}
 	}
 	// 5. 「SLIME」の文字の壁 (北西): 5 x 7 の文字を立てて並べる (2 枚の厚み)。文字ごとに色を変える
@@ -646,8 +668,9 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 				if (top < 0)
 					continue;
 				for (float dz : {0.f, 1.f})
-					column(x0 + float(g * 6 + col), z0 + dz, top + 1, plain(BlockType::Normal),
-					       [&](int l) { return glyphs[g][6 - l][col] == '#' ? std::array<int, 5>{0, 1, 2, 3, 4}[size_t(g)] : 5; });
+					column(x0 + float(g * 6 + col), z0 + dz, top + 1, plain(BlockType::Normal), [&](int l) {
+						return glyphs[g][6 - l][col] == '#' ? std::array<int, 5>{0, 1, 2, 3, 4}[size_t(g)] : 5;
+					});
 			}
 	}
 	// 6. 宝の倉庫 (北西の角): 硬い壁 3 段 (南に普通の積み木の扉) で囲み、中は 2 段の積み木と金の真ん中
@@ -658,11 +681,15 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 				const bool rim = std::abs(i) == 5 || std::abs(j) == 5;
 				const bool door = j == -5 && std::abs(i) <= 1;
 				if (rim)
-					column(cx + float(i), cz + float(j), 3, plain(door ? BlockType::Normal : BlockType::Hard), paint(0));
+					column(
+					    cx + float(i), cz + float(j), 3, plain(door ? BlockType::Normal : BlockType::Hard), paint(0));
 				else
-					column(cx + float(i), cz + float(j), 2,
-					       [&](int l) { return l == 1 && std::abs(i) <= 1 && std::abs(j) <= 1 ? BlockType::Gold : BlockType::Normal; },
-					       paint(-1));
+					column(
+					    cx + float(i), cz + float(j), 2,
+					    [&](int l) {
+						    return l == 1 && std::abs(i) <= 1 && std::abs(j) <= 1 ? BlockType::Gold : BlockType::Normal;
+					    },
+					    paint(-1));
 			}
 	}
 	// 7. うずまき (東): 2 周半のうずまきに 2 段の積み木 (外へ行くほど色が変わる)。真ん中に金
@@ -671,24 +698,27 @@ inline void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 		column(cx, cz, 2, [](int l) { return l == 1 ? BlockType::Gold : BlockType::Normal; }, paint(1));
 		for (float a = .6f; a < 6.2831853f * 2.5f; a += .05f) {
 			const float r = 1.5f + 10.5f * a / (6.2831853f * 2.5f);
-			column(std::round(cx + std::cos(a) * r), std::round(cz + std::sin(a) * r), 2, plain(BlockType::Normal),
-			       paint(int(a / 2.2f) % 6));
+			column(
+			    std::round(cx + std::cos(a) * r), std::round(cz + std::sin(a) * r), 2, plain(BlockType::Normal),
+			    paint(int(a / 2.2f) % 6));
 		}
 	}
 	// 8. 虹の道 (北の奥): 横に長い 1 段のじゅうたんを、虹の 6 色の帯にする
 	for (int i = 0; i < 52; ++i)
 		for (int j = 0; j < 13; ++j)
-			column(44 + float(i), 100 + float(j), 1, plain(BlockType::Normal),
-			       paint(std::array<int, 6>{0, 1, 3, 2, 4, 5}[size_t(j / 2 % 6)]));
+			column(
+			    44 + float(i), 100 + float(j), 1, plain(BlockType::Normal),
+			    paint(std::array<int, 6>{0, 1, 3, 2, 4, 5}[size_t(j / 2 % 6)]));
 	// 9. 市松もようのじゅうたん: 1 段と 2 段がかわりばんこ。ときどき金
 	auto checker = [&](float x0, float z0, int nx, int nz, int c0, int c1) {
 		for (int i = 0; i < nx; ++i)
 			for (int j = 0; j < nz; ++j) {
 				const bool odd = (i + j) % 2 == 1;
 				const bool gold = (i * 7 + j * 13) % 47 == 0;
-				column(x0 + float(i), z0 + float(j), odd ? 2 : 1,
-				       [&](int l) { return gold && l == (odd ? 1 : 0) ? BlockType::Gold : BlockType::Normal; },
-				       paint(odd ? c1 : c0));
+				column(
+				    x0 + float(i), z0 + float(j), odd ? 2 : 1,
+				    [&](int l) { return gold && l == (odd ? 1 : 0) ? BlockType::Gold : BlockType::Normal; },
+				    paint(odd ? c1 : c0));
 			}
 	};
 	checker(97, 76, 16, 37, 2, 5);    // 北東
@@ -725,8 +755,13 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 				continue;
 			const int bar = (ix / 5 + iz / 3) % 4;
 			const bool gold = (ix / 5 * 7 + iz / 3 * 13) % 37 == 0 && ix % 5 == 1 && iz % 3 == 0;
-			P.Column(x, z, bar == 0 ? 2 : 1, [&](int l) { return gold && l == (bar == 0 ? 1 : 0) ? BlockType::Gold : BlockType::Normal; },
-			         paint(bar == 3 ? Cream : bar == 2 ? Berry : Choco));
+			P.Column(
+			    x, z, bar == 0 ? 2 : 1,
+			    [&](int l) { return gold && l == (bar == 0 ? 1 : 0) ? BlockType::Gold : BlockType::Normal; },
+			    paint(
+			        bar == 3   ? Cream
+			        : bar == 2 ? Berry
+			                   : Choco));
 		}
 	// 3. 城壁の上の凸凹 (四すみの塔の近く・門の塔へ上る階段・四すみの塔へ上る階段の上は、通れるように除く)
 	auto merlon = [&](float x, float z, int k) {
@@ -758,8 +793,9 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 	for (const auto& t : {std::array<float, 2>{-38, -8}, {38, -8}, {-38, 68}, {38, 68}}) {
 		for (int i = 0; i < 18; ++i) {
 			const float a = 6.2831853f * float(i) / 18;
-			P.Column(std::round(t[0] + std::cos(a) * 5), std::round(t[1] + std::sin(a) * 5), 2, plain(BlockType::Normal),
-			         paint(i % 2 ? Soda : Mint), true);
+			P.Column(
+			    std::round(t[0] + std::cos(a) * 5), std::round(t[1] + std::sin(a) * 5), 2, plain(BlockType::Normal),
+			    paint(i % 2 ? Soda : Mint), true);
 		}
 		P.Column(t[0], t[1], 3, [](int l) { return l == 2 ? BlockType::Gold : BlockType::Hard; }, paint(-1), true);
 	}
@@ -773,15 +809,22 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 					continue;
 				if (r > 6.5f) {
 					const bool berry = int(std::atan2(z, x) * 4 + 16) % 3 == 0;
-					P.Column(cx + x, cz + z, berry ? 3 : 2,
-					         [&](int l) { return berry && l == 2 ? BlockType::Gold : BlockType::Normal; },
-					         [&](int l) { return l == 0 ? Cream : Berry; }, true);
+					P.Column(
+					    cx + x, cz + z, berry ? 3 : 2,
+					    [&](int l) { return berry && l == 2 ? BlockType::Gold : BlockType::Normal; },
+					    [&](int l) { return l == 0 ? Cream : Berry; }, true);
 				} else if (r < 5.5f) {
 					const bool candle = r < 1.f;
-					P.Column(cx + x, cz + z, candle ? 5 : r < 3 ? 3 : 2,
-					         [&](int l) { return candle && l == 4 ? BlockType::Gold : BlockType::Normal; },
-					         [&](int l) { return candle && l >= 2 ? Lemon : l == 0 ? Cream : l == 1 ? Mint : Berry; },
-					         true);
+					P.Column(
+					    cx + x, cz + z,
+					    candle  ? 5
+					    : r < 3 ? 3
+					            : 2,
+					    [&](int l) { return candle && l == 4 ? BlockType::Gold : BlockType::Normal; },
+					    [&](int l) { return candle && l >= 2 ? Lemon
+						                    : l == 0         ? Cream
+						                    : l == 1         ? Mint
+						                                     : Berry; }, true);
 				}
 			}
 	}
@@ -790,18 +833,23 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 	for (const float x0 : {-12.f, 7.f})
 		for (int i = 0; i < 5; ++i)
 			for (int j = 0; j < 6; ++j)
-				P.Column(x0 + float(i), -11 + float(j), 3, plain(BlockType::Normal),
-				         [&](int l) { return l == 1 ? Choco : (i + j) % 2 ? Berry : Cream; }, true);
+				P.Column(
+				    x0 + float(i), -11 + float(j), 3, plain(BlockType::Normal),
+				    [&](int l) { return l == 1        ? Choco
+					                    : (i + j) % 2 ? Berry
+					                                  : Cream; }, true);
 	for (float x = 54; x <= 76; x += 1)
 		for (float z = 60; z <= 76; z += 1)
-			P.Column(x, z, (int(x) + int(z)) % 2 ? 2 : 1, plain(BlockType::Normal),
-			         paint(std::array<int, 4>{Berry, Mint, Lemon, Soda}[size_t((int(x) / 3 + int(z) / 3) % 4)]), true);
+			P.Column(
+			    x, z, (int(x) + int(z)) % 2 ? 2 : 1, plain(BlockType::Normal),
+			    paint(std::array<int, 4>{Berry, Mint, Lemon, Soda}[size_t((int(x) / 3 + int(z) / 3) % 4)]), true);
 	for (const auto& t : {std::array<float, 3>{95, -12, 4.5f}, {-62, 10, 1.5f}, {-62, 52, 1.5f}}) {
 		const int n = t[2] > 3 ? 14 : 6;
 		for (int i = 0; i < n; ++i) {
 			const float a = 6.2831853f * float(i) / float(n);
-			P.Column(std::round(t[0] + std::cos(a) * t[2]), std::round(t[1] + std::sin(a) * t[2]), 2,
-			         plain(BlockType::Normal), paint(i % 2 ? Berry : Cream), true);
+			P.Column(
+			    std::round(t[0] + std::cos(a) * t[2]), std::round(t[1] + std::sin(a) * t[2]), 2,
+			    plain(BlockType::Normal), paint(i % 2 ? Berry : Cream), true);
 		}
 		P.Column(t[0], t[1], 3, [](int l) { return l == 2 ? BlockType::Gold : BlockType::Normal; }, paint(Lemon), true);
 	}
@@ -809,21 +857,31 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 	auto donut = [&](float cx, float cz, int c) {
 		for (int i = 0; i < 20; ++i) {
 			const float a = 6.2831853f * float(i) / 20;
-			P.Column(std::round(cx + std::cos(a) * 3.5f), std::round(cz + std::sin(a) * 3.5f), 2, plain(BlockType::Normal),
-			         [&](int l) { return l == 1 ? c : Lemon; });
+			P.Column(
+			    std::round(cx + std::cos(a) * 3.5f), std::round(cz + std::sin(a) * 3.5f), 2, plain(BlockType::Normal),
+			    [&](int l) { return l == 1 ? c : Lemon; });
 		}
 	};
 	auto cupcake = [&](float cx, float cz) {
 		for (int i = -2; i <= 2; ++i)
 			for (int j = -2; j <= 2; ++j) {
 				const int m = std::max(std::abs(i), std::abs(j));
-				P.Column(cx + float(i), cz + float(j), m == 2 ? 2 : m == 1 ? 3 : 5,
-				         [&](int l) { return m == 0 && l == 4 ? BlockType::Gold : BlockType::Normal; },
-				         [&](int l) { return l < 2 ? Lemon : Berry; });
+				P.Column(
+				    cx + float(i), cz + float(j),
+				    m == 2   ? 2
+				    : m == 1 ? 3
+				             : 5,
+				    [&](int l) { return m == 0 && l == 4 ? BlockType::Gold : BlockType::Normal; },
+				    [&](int l) { return l < 2 ? Lemon : Berry; });
 			}
 	};
-	for (const auto& d : {std::array<float, 3>{-50, -90, Berry}, {-20, -40, Choco}, {20, -38, Mint}, {50, -50, Soda},
-	                      {-70, -20, Berry}, {45, -20, Choco}})
+	for (const auto& d :
+	     {std::array<float, 3>{-50, -90, Berry},
+	      {-20, -40, Choco},
+	      {20, -38, Mint},
+	      {50, -50, Soda},
+	      {-70, -20, Berry},
+	      {45, -20, Choco}})
 		donut(d[0], d[1], int(d[2]));
 	for (const auto& c : {std::array<float, 2>{-40, -70}, {-12, -84}, {16, -84}, {36, -74}, {-30, -48}, {30, -46}})
 		cupcake(c[0], c[1]);
@@ -839,8 +897,9 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 			if (ix % 5 == 4 || iz % 7 == 6)
 				continue;
 			const bool gold = ix % 5 == 1 && iz % 7 == 2 && (ix / 5 + iz / 7) % 6 == 0;
-			P.Column(x, z, 2, [&](int l) { return gold && l == 1 ? BlockType::Gold : BlockType::Normal; },
-			         [&](int l) { return l == 1 && (ix / 5 + iz / 7) % 3 == 0 ? Cream : Choco; });
+			P.Column(
+			    x, z, 2, [&](int l) { return gold && l == 1 ? BlockType::Gold : BlockType::Normal; },
+			    [&](int l) { return l == 1 && (ix / 5 + iz / 7) % 3 == 0 ? Cream : Choco; });
 		}
 	// 8. 東: カラースプレーの原っぱ (高さ 1〜3 のばらばらの柱。半分くらいの升に)
 	for (float x = 46; x <= 110; x += 1)
@@ -849,36 +908,41 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 				continue;
 			const int h = 1 + int(P.Rnd() * 3), c = int(P.Rnd() * 6);
 			const bool gold = P.Rnd() < .02f;
-			P.Column(x, z, h, [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; }, paint(c));
+			P.Column(
+			    x, z, h, [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; }, paint(c));
 		}
 	// 9. 北の外: 虹のグミの道 (1 段。2 列ずつ色を変えたしましま)
 	for (float x = -60; x <= 60; x += 1)
 		for (float z = 76; z <= 100; z += 1)
-			P.Column(x, z, 1, plain(BlockType::Normal),
-			         paint(std::array<int, 6>{Berry, Lemon, Mint, Soda, Cream, Choco}[size_t(int(z - 76) / 2 % 6)]));
+			P.Column(
+			    x, z, 1, plain(BlockType::Normal),
+			    paint(std::array<int, 6>{Berry, Lemon, Mint, Soda, Cream, Choco}[size_t(int(z - 76) / 2 % 6)]));
 	// 10. 西の外: 城壁の外側に沿ったチョコチップクッキーの列 (2 x 2 の 2 段)
 	for (float z = -4; z <= 64; z += 6)
 		for (float x = -54; x <= -46; x += 4)
 			for (int i = 0; i < 2; ++i)
 				for (int j = 0; j < 2; ++j)
-					P.Column(x + float(i), z + float(j), 2, plain(BlockType::Normal),
-					         [&](int l) { return l == 1 && (i + j) % 2 ? Choco : Lemon; });
+					P.Column(x + float(i), z + float(j), 2, plain(BlockType::Normal), [&](int l) {
+						return l == 1 && (i + j) % 2 ? Choco : Lemon;
+					});
 	// 12. スタートの両わき: ジェリービーンズの市松もよう (1 段と 2 段がかわりばんこ)
 	for (const float x0 : {-42.f, 14.f})
 		for (int i = 0; i < 29; ++i)
 			for (int j = 0; j < 15; ++j) {
 				const bool odd = (i + j) % 2 == 1;
-				P.Column(x0 + float(i), -112 + float(j), odd ? 2 : 1, plain(BlockType::Normal),
-				         paint(std::array<int, 4>{Berry, Lemon, Mint, Soda}[size_t((i / 2 + j / 2) % 4)]));
+				P.Column(
+				    x0 + float(i), -112 + float(j), odd ? 2 : 1, plain(BlockType::Normal),
+				    paint(std::array<int, 4>{Berry, Lemon, Mint, Soda}[size_t((i / 2 + j / 2) % 4)]));
 			}
 	// 13. 南の広場のまん中: グミの林 (2 unit おきに、高さ 1〜4 のばらばらの柱。ドーナツとカップケーキのすき間)
 	for (float x = -22; x <= 46; x += 2)
 		for (float z = -66; z <= -28; z += 2) {
 			const int h = 1 + int(P.Rnd() * 4), c = int(P.Rnd() * 4);
 			const bool gold = P.Rnd() < .04f;
-			P.Column(x + (P.Rnd() < .5f ? 0.f : 1.f), z, h,
-			         [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; },
-			         paint(std::array<int, 4>{Berry, Lemon, Mint, Soda}[size_t(c)]));
+			P.Column(
+			    x + (P.Rnd() < .5f ? 0.f : 1.f), z, h,
+			    [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; },
+			    paint(std::array<int, 4>{Berry, Lemon, Mint, Soda}[size_t(c)]));
 		}
 	// 11. 丘の上: クリームのピラミッド
 	for (const auto& h : {std::array<float, 2>{-82, 30}, {82, 30}})
@@ -886,8 +950,9 @@ inline void BlocksCandyLayout(std::vector<BlockSpot>& out) {
 			const int m = 7 - 2 * l;
 			for (int i = 0; i < m; ++i)
 				for (int j = 0; j < m; ++j) {
-					BlockSpot sp{h[0] + float(i) - float(m - 1) * .5f, h[1] + float(j) - float(m - 1) * .5f, l,
-					             m == 1 ? BlockType::Gold : BlockType::Normal};
+					BlockSpot sp{
+					    h[0] + float(i) - float(m - 1) * .5f, h[1] + float(j) - float(m - 1) * .5f, l,
+					    m == 1 ? BlockType::Gold : BlockType::Normal};
 					sp.y = 100;
 					sp.color = l % 2 ? Berry : Cream;
 					out.push_back(sp);
