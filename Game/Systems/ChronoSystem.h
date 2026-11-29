@@ -372,17 +372,51 @@ private:
 	bool GimmickCameraSubject(Chrono::LifeCameraSubject&) const;
 	// ---- 最初のチュートリアル (DevourTutorial.cpp): ベッドの下で課題を 1 つずつ出す。step が 0 以上の間は制限時間を止める ----
 	// step 0 動かし方と視点・1 巻尺の見方 (ゲームを止める)・2 段差の大きさまで育つ・3 段差の上り方
+	// (moveDone・lookDone は、動かした・視点を回したの課題ができた時刻。メモの線を引く動きに使う)
+	// (pageAge はページを出してからの秒、total は説明を開いてからの秒)
 	struct DevourTutorial {
 		int step = -1, page = 0;
 		float age = 0, moved = 0, looked = 0, clear = -1, yaw = 0, pitch = 0;
+		float moveDone = -1, lookDone = -1, pageAge = 0, total = 0;
 		Chrono::Vec last{};
-		bool started = false, previousAdvance = true;
+		// placeOnStart: 最初のフレームで体を収納ケースの上へ移す (部屋をチュートリアルなしで始めたとき)
+		bool started = false, previousAdvance = true, placeOnStart = false;
 	};
 	DevourTutorial devourTutorial_;
-	// ベッドの下を出た後: 4 目標の発表・5 ステージの紹介のカメラ・6 カウントダウン (3・2・1) (ここまで時間と操作を止める)・7 収納ケースの上からスタート
+	// ベッドの下を出た後: 4 目標の発表 (このあとのチャレンジとおすすめの能力)・5 ステージの紹介のカメラ・6 カウントダウン (3・2・1)
+	// (ここまで時間と操作を止める)・7 収納ケースの上からスタート・8 自由に吸収 (時間のヒントを待つ)・9 時間のヒント (ゲームを止める)
 	bool DevourTutorialHolding() const {
 		return devourTutorial_.step >= 0 && devourTutorial_.step < 7;
 	}
+	// 知らせ (ランクが上がった・ギミックの案内) を普段どおり出してよいか (チュートリアルが無いか、自由に吸収している間)
+	bool DevourTutorialQuiet() const {
+		return devourTutorial_.step < 0 || devourTutorial_.step == 8;
+	}
+	// ゲーム全体を止めて説明を読ませている間 (巻尺の見方・時間のヒント)
+	bool DevourTutorialPaused() const {
+		return devourTutorial_.step == 1 || devourTutorial_.step == 9;
+	}
+	// ---- 一度だけ出す説明 (時間のヒント・武器づくり・強化・積み木クラッシャー)。見たものは保存する ----
+	enum TutorialHint : int { HintTime = 1, HintCraft = 2, HintBoost = 4, HintBlocks = 8 };
+	int tutorialSeen_ = 0;
+	// このプレイ (ステージを始めてから) で出した説明。チュートリアルありでは見た説明も出すので、
+	// これが無いと閉じた直後にまた開いてしまう。チャレンジのやり直しでも出さない
+	int tutorialShownRun_ = 0;
+	// 武器づくりと積み木クラッシャーの説明: 出している説明 (TutorialHint、0 なら無し)・ページ・ページを出してからの秒・開いてからの秒
+	struct CoachState {
+		int hint = 0, page = 0;
+		float age = 0, total = 0;
+	};
+	CoachState coach_;
+	// 説明を閉じたあと、押していた Enter / Y を離すまでチャレンジへ移る長押しを数えない
+	bool challengeHoldBlocked_ = false;
+	bool TutorialHintWanted(int hint) const;
+	void MarkTutorialHint(int hint);
+	void OpenCoach(int hint);
+	// 説明を進める (押したら次のページ。最後のページなら閉じる)。閉じたら true
+	bool TickCoach(float dt, int pages, bool pressed);
+	void DrawCraftCoach(UI::Canvas&) const;
+	void DrawBlocksCoach(GameContext&) const;
 	bool DevourTutorialGrowing() const {
 		return devourTutorial_.step >= 0 && devourTutorial_.step < 4;
 	}
@@ -938,6 +972,7 @@ private:
 	void DrawWeaponCraftPreview(UI::Canvas&, const BattleWeapon&);
 	void DrawWeaponCraftTraits(UI::Canvas&, const BattleWeapon&) const;
 	void DrawWeaponCraftBoosts(UI::Canvas&, const BattleWeapon&) const;
+	void DrawWeaponCraftButtons(UI::Canvas&, const BattleWeapon&) const;
 	void AutoWeaponCraft(bool boosts);
 	void FinishWeaponCraft();
 	BattleWeapon CraftedWeapon() const;

@@ -284,37 +284,79 @@ inline const InputKey KeyMorph{"mouse_left", "xbox_rt"}, KeyAbsorb{"mouse_right"
     KeyBack{"keyboard_r", "xbox_button_b"}, KeyJump{"keyboard_space", "xbox_button_a"},
     KeyMove{"keyboard_w,keyboard_a,keyboard_s,keyboard_d", "xbox_stick_l"}, KeyLook{"mouse_move", "xbox_stick_r"},
     KeyNext{"mouse_left", "xbox_button_a"}, KeyForms{"keyboard_1,keyboard_4", "xbox_dpad"};
-inline std::vector<std::string> KeyArts(const InputKey& k, bool pad) {
-	const std::string base = "Resources/Textures/UI/kenney_input-prompts_1.5/";
-	std::vector<std::string> out;
+// 台に並べる 1 つ分: キーの絵の名前と、絵の代わりに書く文字 (空なら絵)
+struct KeyPart {
+	std::string name, word;
+};
+// 絵の中の文字が小さくて、縮めると読めないキーは、白いキーに文字を書いて出す
+inline std::string KeyWord(const std::string& name) {
+	if (name == "keyboard_enter")
+		return "Enter";
+	if (name == "keyboard_backspace")
+		return "Back";
+	if (name == "keyboard_space")
+		return "Space";
+	return {};
+}
+inline std::vector<KeyPart> KeyParts(const InputKey& k, bool pad) {
+	std::vector<KeyPart> out;
 	const std::string& names = pad ? k.pad : k.key;
 	size_t start = 0;
 	while (start <= names.size()) {
 		const size_t end = names.find(',', start);
 		const std::string name = names.substr(start, end == std::string::npos ? std::string::npos : end - start);
 		if (!name.empty())
-			out.push_back(base + (pad ? "Xbox Series/Default/" : "Keyboard & Mouse/Default/") + name + ".png");
+			out.push_back({name, pad ? std::string() : KeyWord(name)});
 		if (end == std::string::npos)
 			break;
 		start = end + 1;
 	}
 	return out;
 }
-// 台の幅 (size は台の高さ)
-inline float KeyChipWidth(const InputKey& k, float size, bool pad) {
-	const float n = float((std::max)(size_t(1), KeyArts(k, pad).size()));
-	return size + (n - 1) * size * .78f;
+inline std::string KeyArtPath(const std::string& name, bool pad) {
+	return std::string("Resources/Textures/UI/kenney_input-prompts_1.5/") +
+	       (pad ? "Xbox Series/Default/" : "Keyboard & Mouse/Default/") + name + ".png";
 }
-// 黒い台とキーの絵を描き、台の右端の X を返す。alpha が低いと押せない操作 (薄く出す)
+// 文字のキーの字の大きさ (台の高さに対して。小さい台でも 12 は下回らない)
+inline float KeyWordSize(float size) {
+	return (std::max)(12.f, size * .46f);
+}
+// 1 つ分の幅: 絵は台の高さの 0.78、文字のキーは字の幅に左右の余白
+inline float KeyPartWidth(Canvas& ui, const KeyPart& part, float size) {
+	return part.word.empty() ? size * .78f : ui.Width(part.word, KeyWordSize(size), Jp) + size * .34f;
+}
+// 台の幅 (size は台の高さ)。絵 1 つだけなら正方形
+inline float KeyChipWidth(Canvas& ui, const InputKey& k, float size, bool pad) {
+	const auto parts = KeyParts(k, pad);
+	if (parts.size() <= 1 && (parts.empty() || parts[0].word.empty()))
+		return size;
+	float w = size * .22f;
+	for (size_t i = 0; i < parts.size(); ++i)
+		w += KeyPartWidth(ui, parts[i], size) + (i ? size * .08f : 0.f);
+	return w;
+}
+// 黒い台とキーの絵 (文字のキーは白いキーに黒い字) を描き、台の右端の X を返す。alpha が低いと押せない操作 (薄く出す)
 inline float KeyChip(Canvas& ui, const InputKey& k, float x, float y, float size, bool pad, float alpha = 1) {
-	const float w = KeyChipWidth(k, size, pad);
+	const float w = KeyChipWidth(ui, k, size, pad);
 	ui.Rounded({x, y, w, size}, WithAlpha(Black, alpha), size * .18f);
-	const auto arts = KeyArts(k, pad);
-	const float art = arts.size() > 1 ? size * .78f : size * .84f;
-	float ax = x + (arts.size() > 1 ? size * .11f : size * .08f);
-	for (const auto& a : arts) {
-		ui.Image(a, {ax, y + (size - art) * .5f, art, art}, {1, 1, 1, alpha});
-		ax += size * .78f;
+	const auto parts = KeyParts(k, pad);
+	const bool single = parts.size() == 1 && parts[0].word.empty();
+	float ax = x + (single ? size * .08f : size * .11f);
+	for (size_t i = 0; i < parts.size(); ++i) {
+		const auto& part = parts[i];
+		if (i)
+			ax += size * .08f;
+		if (part.word.empty()) {
+			const float art = single ? size * .84f : size * .78f;
+			ui.Image(KeyArtPath(part.name, pad), {ax, y + (size - art) * .5f, art, art}, {1, 1, 1, alpha});
+		} else {
+			const float pw = KeyPartWidth(ui, part, size), ph = size * .7f, ws = KeyWordSize(size);
+			ui.Rounded({ax, y + (size - ph) * .5f, pw, ph}, WithAlpha(White, alpha), size * .12f);
+			ui.Text(
+			    part.word, ax + (pw - ui.Width(part.word, ws, Jp)) * .5f, y + (size - ws) * .5f - ws * .12f, ws,
+			    WithAlpha(Black, alpha), Jp);
+		}
+		ax += KeyPartWidth(ui, part, size);
 	}
 	return x + w;
 }
@@ -325,7 +367,7 @@ struct Prompt {
 	bool locked = false;
 };
 inline float PromptWidth(Canvas& ui, const Prompt& p, float size, bool pad) {
-	float w = KeyChipWidth(p.key, size * 1.55f, pad) + 8 + ui.Width(p.what, size, Jp);
+	float w = KeyChipWidth(ui, p.key, size * 1.55f, pad) + 8 + ui.Width(p.what, size, Jp);
 	if (!p.how.empty())
 		w += ui.Width(p.how, size * .72f, Jp) + 6;
 	if (!p.note.empty())

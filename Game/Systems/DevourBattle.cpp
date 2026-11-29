@@ -1565,6 +1565,17 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		InkCamera(r, p, ctx);
 		return;
 	}
+	// 積み木クラッシャーの最初の説明: 読んでいる間はチャレンジの時計も世界も止める (一度だけ)
+	if (coach_.hint == HintBlocks) {
+		ctx.renderer->SetWorldFrozen(true);
+		Engine::WindowDX::SetCursorVisible(false);
+		auto* in = Engine::Input::GetInstance();
+		const bool pressed = UI::Pressed(DIK_RETURN) || UI::Pressed(DIK_SPACE) || UI::PadPressed(XINPUT_GAMEPAD_A) ||
+		                     (in && in->IsMouseTrigger(0));
+		TickCoach(dt, 1, pressed);
+		InkCamera(r, p, ctx);
+		return;
+	}
 	ctx.renderer->SetWorldFrozen(false);
 	Engine::WindowDX::SetCursorVisible(b.phase == BattleStep::Craft);
 	// 変形武器を作る画面 (決めたら始まりの演出へ)
@@ -1592,6 +1603,12 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 			b.phase = BattleStep::Fight;
 			b.message = ChallengeOf(b.challenge).goal;
 			b.messageAge = 2.5f;
+			// (初めてなら、遊び方の説明を出してから始める。説明に遊び方も書くので、知らせは出さない)
+			if (b.challenge == ChallengeKind::Blocks && !b.matrix.active && !b.impactCheck && !weaponCheck_.active &&
+			    TutorialHintWanted(HintBlocks)) {
+				OpenCoach(HintBlocks);
+				b.messageAge = 0;
+			}
 		}
 	}
 	b.comboClock = std::max(0.f, b.comboClock - dt);
@@ -2532,6 +2549,8 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		banner("制限時間 " + Clock(b.time), 22, 382, cream, Black, a);
 	} else if (b.messageAge > 0)
 		banner(b.message, 24, 208, cream, Black, std::min(1.f, b.messageAge * 2));
+	if (coach_.hint == HintBlocks)
+		DrawBlocksCoach(ctx);
 	if (b.phase == BattleStep::Over) {
 		banner("タイムアップ！", 56, 220, Yellow, Black, 1);
 		banner("スコア " + std::to_string(b.score), 40, 310, cream, Black, 1);
@@ -2607,6 +2626,12 @@ bool ChronoSystem::TickChallengeMove(Player& p, float dt, bool held) {
 		challengeHold_ = 0;
 		return false;
 	}
+	// (時間のヒントを Enter / Y で閉じたら、離すまでは数えない: 閉じた押し続けで移らないように)
+	if (challengeHoldBlocked_) {
+		challengeHoldBlocked_ = held;
+		challengeHold_ = 0;
+		held = false;
+	}
 	challengeHold_ = held ? challengeHold_ + dt : 0.f;
 	if (challengeHold_ >= ChallengeMoveHold) {
 		challengeHold_ = 0;
@@ -2663,7 +2688,7 @@ void ChronoSystem::DrawChallengeCard(GameContext& ctx) {
 	ui.Fill({x, top + 98, w, 3}, Black);
 	const InputKey key{"keyboard_enter", "xbox_button_y"};
 	const float kx = KeyChip(ui, key, x + 14, top + 108, 28, UI::UsingPad()) + 8;
-	const std::string how = "長押しでチャレンジへ";
+	const std::string how = "長押しで武器づくりへ";
 	ui.Text(how, kx, top + 111, 18, Black, Jp);
 	const float hold = std::clamp(challengeHold_ / ChallengeMoveHold, 0.f, 1.f);
 	if (hold > 0) {

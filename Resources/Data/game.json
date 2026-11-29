@@ -13,6 +13,7 @@
     { "flag": "--slime-player-demo-smoke", "scene": "SlimePlayerDemoValidation", "debugOnly": true },
     { "flag": "--slime-player-demo", "scene": "SlimePlayerDemo", "debugOnly": true },
     { "flag": "--water-demo", "scene": "WaterDioramaDemo" },
+    { "flag": "--select-start-choice", "scene": "Select" },
     { "flag": "--devour-battle", "scene": "Game" },
     { "flag": "--devour-play", "scene": "Game" },
     { "flag": "--challenge-capture", "scene": "ChallengeCapture" },
