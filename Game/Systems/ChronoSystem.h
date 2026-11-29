@@ -717,6 +717,8 @@ private:
 		Chrono::Vec at{}, velocity{};
 		float size = 1, hp = 1, maxHp = 1, fragile = 0, burn = 0, burnDps = 0, burnTick = 0, flash = 0, tint = 0;
 		Chrono::BlockType type = Chrono::BlockType::Normal;
+		// 普通の積み木の色の番号 (-1 は id から決める。BlockSpot::color)
+		int color = -1;
 		bool alive = true, painted = false, falling = false, loose = false;
 	};
 	// 全部の能力 x チャレンジの効き方の実測 (--challenge-matrix。ChallengeMatrix.cpp)。trial は今の試し (場面 x (何もしない + 44 能力))
@@ -779,6 +781,9 @@ private:
 		std::vector<CraftPick> picks;
 		int boost = 0, cursor = 0;
 		float age = 0, hold = -1;
+		// 入力を受け始めたか・開いてから何も押していない秒 (成長の間の連打が材料選びに漏れないよう、手が止まるまで待つ)
+		bool inputReady = false;
+		float inputQuiet = 0;
 		// 入れられなかったときの知らせ (最大になった強化など) と、出してからの秒
 		std::string notice;
 		float noticeAge = 99;
@@ -837,6 +842,8 @@ private:
 		std::array<int, 3> broken{};
 		// 積み木の街: 崖から落ちている体の下向きの速さ
 		float fallSpeed = 0;
+		// 進もうとしているのに動けない秒 (積み木の街ではまったときに、近くの空いた所へ出す: UnstickBlocksBody)
+		float stuckTime = 0;
 		// 積み木の街: 体の下の面の傾き (流体の床に渡す)
 		Chrono::Vec groundSlope{};
 		// 実測 (--challenge-matrix) と、配置を決めて作るときの番号 (負ならランダム)
@@ -853,6 +860,8 @@ private:
 		// (F5) 武器の形の姿勢 (今と前のフレーム)・撃った反動の強さ (すぐに 0 へ戻る)
 		Chrono::GimmickPose weaponPose{}, weaponPosePrevious{};
 		float weaponKick = 0;
+		// 車輪・履帯の物を回すための、体が前へ進んだ長さ (後ろへ進むと減る。作る画面の見本ではゆっくり進めて回して見せる)
+		float wheelTravel = 0;
 		// どのチャレンジでも同じ効き目: 時計が止まっている残り (リモコン)・体が重い残り (守る・だるま) とその衝撃の source・このフレームの秒
 		// おやつパワー (回復で、しばらく威力が上がる) の残り
 		float snack = 0;
@@ -956,6 +965,8 @@ private:
 	void DrawWeaponStickers(GameContext&);
 	// 変形武器の弾を進める (性質ごとの動きと当たり)・終わるときの爆発・分裂・壁
 	void TickFusedShot(GameContext&, BattleShot&, float dt);
+	// 弾の下の地面の高さ (作る画面の見本では平らな床)
+	float ShotGround(Chrono::Vec) const;
 	void EndFusedShot(GameContext&, BattleShot&);
 	void BurstFusedShot(GameContext&, BattleShot&, bool landed);
 	// チャレンジの得点を足す (コンボの倍率をかけ、at の位置に label と点数を浮かべる)。足した点数を返す
@@ -964,7 +975,21 @@ private:
 	int EmitBattleImpact(
 	    GameContext&, const Chrono::BattleImpact&, std::vector<BattleTarget>* touched = nullptr,
 	    const std::vector<uint32_t>* exclude = nullptr);
-	std::vector<BattleTarget> CollectBattleTargets() const;
+	// (相手の一覧はフレームごとに 1 回だけ作って使い回す。積み木の街には 9000 個ほどの積み木があり、衝撃のたびに作り直すと重い。
+	//  同じフレームの中で壊れた積み木も一覧に残るが、当てるときに壊れていないかを調べる)
+	const std::vector<BattleTarget>& CollectBattleTargets() const;
+	void InvalidateBattleTargets() {
+		targetCacheFrame_ = ~0ull;
+	}
+	mutable std::vector<BattleTarget> targetCache_;
+	mutable uint64_t targetCacheFrame_ = ~0ull;
+	// 相手の一覧の、横 (x・z) の升目 (衝撃の範囲の近くの相手だけを調べる)。升ごとの始まり (CSR) と相手の番号・升の原点と大きさ・一番大きい相手の半径
+	mutable std::vector<int> targetCellStart_, targetCellItems_;
+	mutable float targetGridX_ = 0, targetGridZ_ = 0, targetGridCell_ = 1, targetMaxRadius_ = 0;
+	mutable int targetGridW_ = 0, targetGridH_ = 0;
+	// x0..x1・z0..z1 の四角に掛かる升の相手の番号 (targetCache_ の番号。小さい順) を out に入れる
+	void BattleTargetsNear(float x0, float z0, float x1, float z1, std::vector<int>& out) const;
+	uint64_t battleFrame_ = 0;
 	// from に一番近い相手 (exclude の相手と、maxDistance より遠い相手は除く)。いなければ false
 	bool NearestBattleTarget(
 	    Chrono::Vec from, float maxDistance, BattleTarget& out, const std::vector<uint32_t>* exclude = nullptr) const;
@@ -984,6 +1009,8 @@ private:
 	// 積み木の街 (ChallengeBlocksLand.cpp): 見た目の物と、作ったときの unit と場の真ん中 (違えば作り直す)
 	std::vector<entt::entity> blocksStage_;
 	float blocksStageUnit_ = 0;
+	// (作った積み木のステージの種類。Chrono::BlocksLandKind)
+	int blocksStageKind_ = -1;
 	Chrono::Vec blocksStageAt_{};
 	// 積み木の街か・街を作る/見せる・崖と壁と低い橋で体を止める (from は前のフレームの位置)・
 	// 体を乗せる傾いた面 (真ん中での高さと傾き)・動いた物が街の物に当たったか (弾)・確認用の書き出し (--blocks-land-check)
@@ -1009,6 +1036,8 @@ private:
 		float yaw = 0, size = 0;
 		// 雲 (カメラと山の間にあるときは描かない)
 		bool cloud = false;
+		// 地球の面の上向き (物は地球の丸みに沿って傾けて立てる)
+		Chrono::Vec up{0, 1, 0};
 	};
 	struct BlocksPileState {
 		bool active = false, cameraReady = false;
@@ -1025,6 +1054,8 @@ private:
 		float meter = 1, earth = 1, groundY = 0;
 		// 積み終わった殻が隠す広さ (半分。中の場の積み木は描かない)
 		float cover = 0;
+		// 山の積み木 1 個の、1 m のときの大きさ (場の長さ)・山の裾の半分の広さ (積み木の数)。積み木は積もるにつれて大きくなる (block)
+		float blockBase = 1, slotHalf = 0;
 	};
 	BlocksPileState pile_;
 	// 山の下に置く地球 (半球の形。真ん中から外へ距離の対数で輪を分けて、近くほど細かい。模様もその割合で描いた絵) と月
@@ -1057,6 +1088,8 @@ private:
 	void BlocksPileCamera(float dt, Chrono::Vec& wanted, Chrono::Vec& view);
 	void ShowBlocksStage(entt::registry&, bool show);
 	void BlockBlocksStageBody(Chrono::Vec& at, Chrono::Vec from, float radius) const;
+	// 積み木の街で動けなくなった体を、近くの空いた所 (乗れる面の上で、何にも入らない所) へ移す。見つかれば true
+	bool UnstickBlocksBody(Chrono::Vec& at, float radius) const;
 	float BlocksFootprint(Chrono::Vec at, float fromY, float radius, Chrono::Vec& slope) const;
 	// 積み木の街: 体の形の点 (体の右・上・前の座標、原点は体の真下の地面) を、乗っている面の傾きに合わせて回す (ほかの所ではそのまま)
 	Chrono::Vec BodyTiltApply(Chrono::Vec local) const;

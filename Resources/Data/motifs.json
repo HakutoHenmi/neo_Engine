@@ -161,6 +161,7 @@
    "sockets": [
     {
      "name": "車輪の輪",
+     "spin": true,
      "role": "繰り返し",
      "pattern": "輪",
      "at": [
@@ -361,6 +362,7 @@
    "sockets": [
     {
      "name": "履帯の上の列",
+     "spin": true,
      "role": "繰り返し",
      "pattern": "列",
      "from": [

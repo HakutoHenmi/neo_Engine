@@ -16,12 +16,43 @@
 namespace Game {
 namespace {
 using Builder = CityParts::CityBuilder;
-// 色 (積み木のおもちゃの色が目立つよう、少しくすませる)
-constexpr Vec kFloor{.82f, .79f, .72f}, kFence{.60f, .44f, .31f}, kBridge{.68f, .52f, .38f}, kSpiral{.90f, .80f, .58f},
-    kRoad{.62f, .78f, .56f}, kHill{.60f, .78f, .52f}, kBowl{.84f, .76f, .60f}, kBump{.70f, .84f, .62f};
-constexpr Vec kTowers[] = {{.72f, .79f, .89f}, {.88f, .74f, .72f}};
-constexpr Vec kBoxes[] = {
-    {.84f, .74f, .84f}, {.92f, .82f, .60f}, {.66f, .76f, .88f}, {.88f, .72f, .66f}, {.88f, .72f, .66f}};
+// ステージの色と柄。どの部品も 2 色 (a と b) で柄を付ける:
+//  - 床: 積み木の街は木の板 (x の向きに 4 unit の板を 2 色で並べる)・お菓子の城はいちごとクリームの市松もよう (6 unit)
+//  - 四角い塔と城壁の横の面: 3 unit ごとの浮き出たパネル (積み木の街は窓、お菓子の城は板チョコの升)
+//  - 丸い塔: 高さ 2 unit ごとのしましま (キャンディのしま・ケーキの層)。帯 (橋・坂・道): 4 区切りごとのしましま (キャンディケーン)
+//  - 丘・すり鉢: 真ん中からの距離 3 unit ごとの輪 (積み木の街は芝生の刈り目、お菓子の城は生クリームとチョコのうずまき)
+struct LandColors {
+	Vec floor, floor2, fence, bridge, bridge2, spiral, spiral2, road, road2, hill, hill2, bowl, bowl2, bump;
+	std::vector<Vec> towers, towers2, boxes, panels;
+	bool checker = false;
+	float tile = 4;
+};
+const LandColors& Colors() {
+	// 積み木の街: 積み木のおもちゃの色が目立つよう、少しくすませる
+	static const LandColors city{
+	    {.82f, .79f, .72f}, {.76f, .72f, .64f}, {.60f, .44f, .31f}, {.68f, .52f, .38f}, {.60f, .45f, .32f},
+	    {.90f, .80f, .58f}, {.84f, .72f, .50f}, {.62f, .78f, .56f}, {.92f, .90f, .80f}, {.60f, .78f, .52f},
+	    {.54f, .72f, .46f}, {.84f, .76f, .60f}, {.78f, .69f, .52f}, {.70f, .84f, .62f},
+	    {{.72f, .79f, .89f}, {.88f, .74f, .72f}},
+	    {{.84f, .89f, .96f}, {.95f, .86f, .82f}},
+	    {{.84f, .74f, .84f}, {.92f, .82f, .60f}, {.66f, .76f, .88f}, {.88f, .72f, .66f}, {.88f, .72f, .66f}},
+	    {{.93f, .86f, .93f}, {.98f, .91f, .74f}, {.80f, .88f, .97f}, {.96f, .84f, .78f}, {.96f, .84f, .78f}},
+	    false, 4};
+	// お菓子の城: いちごミルクとクリームの床・チョコの柵と城壁 (板チョコの升)・ビスケットの坂・生クリームの丘・チョコの池・ラズベリーのグミ・
+	// ソーダ・レモン・ミント・ピーチのキャンディの塔 (白とのしま)・クリームといちごの層のケーキの塔・ピンクと白のらせんの坂・レモンといちごの道
+	static const LandColors candy{
+	    {.96f, .84f, .84f}, {.99f, .95f, .90f}, {.42f, .26f, .16f}, {.86f, .66f, .40f}, {.72f, .50f, .28f},
+	    {.95f, .55f, .66f}, {.99f, .96f, .94f}, {.97f, .86f, .52f}, {.96f, .58f, .64f}, {.99f, .97f, .93f},
+	    {.97f, .82f, .86f}, {.38f, .22f, .13f}, {.48f, .30f, .18f}, {.92f, .42f, .55f},
+	    {{.60f, .80f, .96f}, {.97f, .85f, .50f}, {.62f, .90f, .76f}, {.96f, .66f, .62f}, {.99f, .93f, .84f},
+	     {.97f, .80f, .86f}, {.95f, .45f, .52f}, {.70f, .55f, .90f}, {.98f, .70f, .40f}},
+	    {{.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.95f, .62f, .70f},
+	     {.99f, .96f, .92f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}, {.99f, .98f, .96f}},
+	    {{.50f, .31f, .19f}},
+	    {{.60f, .39f, .24f}},
+	    true, 6};
+	return CurrentBlocksLand() == BlocksLandKind::Candy ? candy : city;
+}
 constexpr Vec kUp{0, 1, 0}, kDown{0, -1, 0};
 
 // unit の位置から世界の位置へ
@@ -69,7 +100,9 @@ void ChronoSystem::ShowChallengeStage(entt::registry& r) {
 void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 	const float u = battle_.unit;
 	const V c = battle_.arenaAt;
-	bool built = !blocksStage_.empty() && std::abs(blocksStageUnit_ - u) < 1e-4f && Length(blocksStageAt_ - c) < 1e-3f;
+	// (ステージの種類 (積み木の街・お菓子の城) が変わっても作り直す)
+	bool built = !blocksStage_.empty() && std::abs(blocksStageUnit_ - u) < 1e-4f && Length(blocksStageAt_ - c) < 1e-3f &&
+	             blocksStageKind_ == int(CurrentBlocksLand());
 	for (auto e : blocksStage_)
 		if (!r.valid(e))
 			built = false;
@@ -80,6 +113,7 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 		blocksStage_.clear();
 		blocksStageUnit_ = u;
 		blocksStageAt_ = c;
+		blocksStageKind_ = int(CurrentBlocksLand());
 		const auto& land = Land();
 		const LandSpace s{c, u};
 		auto make = [&](const char* name, Builder& builder, Vec color, bool occluder, V lo, V hi) {
@@ -101,8 +135,14 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 				r.emplace<CameraOccluder>(e, (lo + hi) * .5f, hi - lo, 1.f);
 			blocksStage_.push_back(e);
 		};
+		// 2 色の柄の部品 (a と b の 2 つの物にする)
+		auto make2 = [&](const char* name, Builder& a, Builder& b, Vec ca, Vec cb, bool occluder, V lo, V hi) {
+			make(name, a, ca, occluder, lo, hi);
+			make(name, b, cb, occluder, lo, hi);
+		};
+		const auto& colors = Colors();
 		// 地面のでこぼこ: 1 unit の升を 2 枚の三角形にする。keepFlat でなければ高さが 0 の升は作らない (床の板が見える)
-		auto heightfield = [&](Builder& b, float x0, float z0, float x1, float z1, bool keepFlat, auto&& include) {
+		auto heightfield = [&](auto&& target, float x0, float z0, float x1, float z1, bool keepFlat, auto&& include) {
 			const float lift = keepFlat ? 0.f : .002f;
 			for (float x = x0; x < x1 - 1e-3f; x += 1)
 				for (float z = z0; z < z1 - 1e-3f; z += 1) {
@@ -112,6 +152,7 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 					            h01 = land.Base(x, z + 1);
 					if (!keepFlat && std::max({std::abs(h00), std::abs(h10), std::abs(h11), std::abs(h01)}) < 1e-3f)
 						continue;
+					Builder& b = target(x + .5f, z + .5f);
 					Face(
 					    b, {s.Pos(x, h00 + lift, z), s.Pos(x + 1, h10 + lift, z), s.Pos(x + 1, h11 + lift, z + 1)},
 					    kUp);
@@ -124,10 +165,21 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 		// 床 (すり鉢の四角は穴にして、すり鉢の升で埋める) と縁の柵
 		{
 			const float e = ChallengeBlocksHalf + 1;
-			Builder floor;
+			// 床は柄の升 (tile) ごとの板に分けて 2 色にする (積み木の街は x の向きの板、お菓子の城は市松もよう)
+			Builder floor, floor2;
 			auto slab = [&](float x0, float z0, float x1, float z1) {
-				if (x1 > x0 && z1 > z0)
-					floor.Box(CityParts::CityMetal, V{c.x + x0 * u, c.y - 4, c.z + z0 * u}, s.Pos(x1, 0, z1));
+				const float t = colors.tile;
+				for (float ax = std::floor(x0 / t) * t; ax < x1; ax += t)
+					for (float az = std::floor(z0 / t) * t; az < z1; az += t) {
+						const float bx0 = std::max(ax, x0), bx1 = std::min(ax + t, x1), bz0 = std::max(az, z0),
+						            bz1 = std::min(az + t, z1);
+						if (bx1 <= bx0 || bz1 <= bz0)
+							continue;
+						const int ix = int(std::floor(ax / t)), iz = int(std::floor(az / t));
+						const bool second = colors.checker ? ((ix + iz) & 1) != 0 : (iz & 1) != 0;
+						(second ? floor2 : floor)
+						    .Box(CityParts::CityMetal, V{c.x + bx0 * u, c.y - 4, c.z + bz0 * u}, s.Pos(bx1, 0, bz1));
+					}
 			};
 			if (land.bowls.empty())
 				slab(-e, -e, e, e);
@@ -139,31 +191,39 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 				slab(-e, bz0, bx0, bz1);
 				slab(bx1, bz0, e, bz1);
 			}
-			make("Chrono Blocks floor", floor, kFloor, false, {}, {});
-			Builder bowl;
+			make2("Chrono Blocks floor", floor, floor2, colors.floor, colors.floor2, false, {}, {});
+			// すり鉢: 真ん中からの距離 3 unit ごとの輪
+			Builder bowl, bowl2;
 			for (const auto& w : land.bowls)
-				heightfield(bowl, w.x - w.r, w.z - w.r, w.x + w.r, w.z + w.r, true, all);
-			make("Chrono Blocks bowl", bowl, kBowl, false, {}, {});
+				heightfield(
+				    [&](float x, float z) -> Builder& {
+					    return int(std::hypot(x - w.x, z - w.z) / 3) % 2 ? bowl2 : bowl;
+				    },
+				    w.x - w.r, w.z - w.r, w.x + w.r, w.z + w.r, true, all);
+			make2("Chrono Blocks bowl", bowl, bowl2, colors.bowl, colors.bowl2, false, {}, {});
 			Builder bumps;
 			for (const auto& b : land.bumps)
 				heightfield(
-				    bumps, std::floor(b.x - b.r), std::floor(b.z - b.r), std::ceil(b.x + b.r), std::ceil(b.z + b.r),
-				    false, all);
-			make("Chrono Blocks bumps", bumps, kBump, false, {}, {});
+				    [&](float, float) -> Builder& { return bumps; }, std::floor(b.x - b.r), std::floor(b.z - b.r),
+				    std::ceil(b.x + b.r), std::ceil(b.z + b.r), false, all);
+			make("Chrono Blocks bumps", bumps, colors.bump, false, {}, {});
 			const float f = ChallengeBlocksFence, h = ChallengeBlocksHalf;
 			Builder fence;
 			fence.Box(CityParts::CityMetal, s.Pos(-h - 1, 0, h), s.Pos(h + 1, f, h + 1));
 			fence.Box(CityParts::CityMetal, s.Pos(-h - 1, 0, -h - 1), s.Pos(h + 1, f, -h));
 			fence.Box(CityParts::CityMetal, s.Pos(-h - 1, 0, -h), s.Pos(-h, f, h));
 			fence.Box(CityParts::CityMetal, s.Pos(h, 0, -h), s.Pos(h + 1, f, h));
-			make("Chrono Blocks fence", fence, kFence, false, {}, {});
+			make("Chrono Blocks fence", fence, colors.fence, false, {}, {});
 		}
 		// 丸い丘 (トンネルの通る所は、屋根の上と下・左右の壁・入口の面を別に作る)
 		for (const auto& d : land.domes) {
-			Builder hill;
+			// 丘: 真ん中からの距離 3 unit ごとの輪 (芝生の刈り目・生クリームのうずまき)。トンネルの壁と屋根は a の色
+			Builder hill, hill2;
 			const bool tunnel = d.tunnelHalf > 0;
 			auto outside = [&](float x, float) { return !tunnel || std::abs(x - d.x) >= d.tunnelHalf; };
-			heightfield(hill, d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r, false, outside);
+			heightfield(
+			    [&](float x, float z) -> Builder& { return int(std::hypot(x - d.x, z - d.z) / 3) % 2 ? hill2 : hill; },
+			    d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r, false, outside);
 			if (tunnel) {
 				const float tx0 = d.x - d.tunnelHalf, tx1 = d.x + d.tunnelHalf, top = d.tunnelTop;
 				for (float z = d.z - d.r; z < d.z + d.r - 1e-3f; z += 1) {
@@ -201,8 +261,8 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 							    V{0, 0, covered ? -1.f : 1.f});
 				}
 			}
-			make(
-			    "Chrono Blocks hill", hill, kHill, d.h >= 6, s.Pos(d.x - d.r, 0, d.z - d.r),
+			make2(
+			    "Chrono Blocks hill", hill, hill2, colors.hill, colors.hill2, d.h >= 6, s.Pos(d.x - d.r, 0, d.z - d.r),
 			    s.Pos(d.x + d.r, d.h, d.z + d.r));
 		}
 		// 四角い塔・坂・階段
@@ -210,8 +270,30 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 			const auto& p = land.boxes[i];
 			Builder builder;
 			const float top = std::max(p.h0, p.h1);
+			Builder panels;
 			if (p.rise == BlocksRise::Flat) {
 				builder.Box(CityParts::CityMetal, s.Pos(p.x0, 0, p.z0), s.Pos(p.x1, p.h0, p.z1));
+				// 横の 4 面に、3 unit ごとの浮き出たパネル (面から少しだけ出す。当たりは変えない)
+				constexpr float cell = 3, margin = .35f, out = .06f;
+				auto grid = [&](float len, float height, auto&& put) {
+					const int nu = std::max(1, int(len / cell)), nv = std::max(1, int(height / cell));
+					const float cu = len / float(nu), cv = height / float(nv);
+					for (int i2 = 0; i2 < nu; ++i2)
+						for (int j = 0; j < nv; ++j)
+							put(float(i2) * cu + margin, float(i2 + 1) * cu - margin, float(j) * cv + margin,
+							    float(j + 1) * cv - margin);
+				};
+				const float w = p.x1 - p.x0, dz = p.z1 - p.z0, ht = p.h0;
+				if (ht >= 2) {
+					grid(w, ht, [&](float a0, float a1, float v0, float v1) {
+						panels.Box(CityParts::CityMetal, s.Pos(p.x0 + a0, v0, p.z0 - out), s.Pos(p.x0 + a1, v1, p.z0));
+						panels.Box(CityParts::CityMetal, s.Pos(p.x0 + a0, v0, p.z1), s.Pos(p.x0 + a1, v1, p.z1 + out));
+					});
+					grid(dz, ht, [&](float a0, float a1, float v0, float v1) {
+						panels.Box(CityParts::CityMetal, s.Pos(p.x0 - out, v0, p.z0 + a0), s.Pos(p.x0, v1, p.z0 + a1));
+						panels.Box(CityParts::CityMetal, s.Pos(p.x1, v0, p.z0 + a0), s.Pos(p.x1 + out, v1, p.z0 + a1));
+					});
+				}
 			} else if (p.steps > 0) {
 				const bool alongX = p.rise == BlocksRise::PlusX || p.rise == BlocksRise::MinusX;
 				const bool up = p.rise == BlocksRise::PlusX || p.rise == BlocksRise::PlusZ;
@@ -247,19 +329,25 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 					    outs[k]);
 				}
 			}
-			make(
-			    p.rise == BlocksRise::Flat ? "Chrono Blocks tower" : "Chrono Blocks ramp", builder,
-			    kBoxes[i % std::size(kBoxes)], p.rise == BlocksRise::Flat, s.Pos(p.x0, 0, p.z0),
+			make2(
+			    p.rise == BlocksRise::Flat ? "Chrono Blocks tower" : "Chrono Blocks ramp", builder, panels,
+			    p.rise == BlocksRise::Flat ? colors.boxes[i % colors.boxes.size()] : colors.bridge,
+			    colors.panels[i % colors.panels.size()], p.rise == BlocksRise::Flat, s.Pos(p.x0, 0, p.z0),
 			    s.Pos(p.x1, top, p.z1));
 		}
 		// 丸い塔
 		for (size_t i = 0; i < land.towers.size(); ++i) {
 			const auto& t = land.towers[i];
-			Builder builder;
-			Cylinder(builder, s, t.x, t.z, t.r, 0, t.h, 48, true);
-			make(
-			    "Chrono Blocks round tower", builder, kTowers[i % std::size(kTowers)], true,
-			    s.Pos(t.x - t.r, 0, t.z - t.r), s.Pos(t.x + t.r, t.h, t.z + t.r));
+			// 高さ 2 unit ごとのしましま (上のふたは一番上の段の色)
+			Builder builder, stripe;
+			for (int k = 0; float(k) * 2 < t.h; ++k)
+				Cylinder(
+				    k % 2 ? stripe : builder, s, t.x, t.z, t.r, float(k) * 2, std::min(t.h, float(k + 1) * 2), 48,
+				    float(k + 1) * 2 >= t.h);
+			make2(
+			    "Chrono Blocks round tower", builder, stripe, colors.towers[i % colors.towers.size()],
+			    colors.towers2[i % colors.towers2.size()], true, s.Pos(t.x - t.r, 0, t.z - t.r),
+			    s.Pos(t.x + t.r, t.h, t.z + t.r));
 		}
 		// 帯 (らせんの坂・橋・高架の道): 16 区切りごとに 1 つの物。断面は前後の区切りで共有する
 		for (const auto& rb : land.ribbons) {
@@ -267,7 +355,8 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 			const float hl = rb.half, in = hl - LandRailWidth, T = LandThick, R = LandRailHeight;
 			for (size_t i0 = 0; i0 + 1 < n; i0 += 16) {
 				const size_t i1 = std::min(n - 1, i0 + 16);
-				Builder b;
+				// 4 区切りごとのしましま (キャンディケーン)。手すり・ふた・柱は a の色
+				Builder b, b2;
 				V lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
 				auto P = [&](size_t k, float side, float dy) {
 					const V& p = rb.at[k];
@@ -279,7 +368,7 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 				};
 				for (size_t a = i0; a < i1; ++a) {
 					const size_t z = a + 1;
-					Face(b, {P(a, hl, 0), P(z, hl, 0), P(z, -hl, 0), P(a, -hl, 0)}, kUp);
+					Face((a / 4) % 2 ? b2 : b, {P(a, hl, 0), P(z, hl, 0), P(z, -hl, 0), P(a, -hl, 0)}, kUp);
 					Face(b, {P(a, hl, -T), P(z, hl, -T), P(z, -hl, -T), P(a, -hl, -T)}, kDown);
 					Face(b, {P(a, hl, 0), P(z, hl, 0), P(z, hl, -T), P(a, hl, -T)}, rb.left[a]);
 					Face(b, {P(a, -hl, 0), P(z, -hl, 0), P(z, -hl, -T), P(a, -hl, -T)}, rb.left[a] * -1.f);
@@ -314,14 +403,17 @@ void ChronoSystem::ShowBlocksStage(entt::registry& r, bool show) {
 						const V& p = rb.at[size_t(k)];
 						Cylinder(b, s, p.x, p.z, LandPillarRadius, land.Base(p.x, p.z) - .2f, p.y - T, 10, false);
 					}
-				make(
+				make2(
 				    rb.kind == 1   ? "Chrono Blocks spiral"
 				    : rb.kind == 2 ? "Chrono Blocks road"
 				                   : "Chrono Blocks bridge",
-				    b,
-				    rb.kind == 1   ? kSpiral
-				    : rb.kind == 2 ? kRoad
-				                   : kBridge,
+				    b, b2,
+				    rb.kind == 1   ? colors.spiral
+				    : rb.kind == 2 ? colors.road
+				                   : colors.bridge,
+				    rb.kind == 1   ? colors.spiral2
+				    : rb.kind == 2 ? colors.road2
+				                   : colors.bridge2,
 				    true, lo, hi);
 			}
 		}
@@ -367,8 +459,10 @@ void ChronoSystem::BlockBlocksStageBody(V& at, V from, float radius) const {
 	const int now = probe(from.x, from.z, away);
 	V wall;
 	const int next = probe(at.x, at.z, wall);
-	// 何にも入らない・入っている所が減る (壁から出ていく) なら、そのまま進む
-	if (next == 0 || (now > 0 && next < now))
+	// 何にも入らない・もう入っていて、入っている所が増えない (深く入らない) なら、そのまま進む
+	// (上から坂や橋に落ちて、手すりと壁のように両側に触れたまま着いたとき、減る向きしか許さないと、外へ押し出す向きも
+	//  両側で打ち消し合ってどこへも動けなくなる。増えない向きなら動けるようにして、はまらないようにする)
+	if (next == 0 || (now > 0 && next <= now))
 		return;
 	const V move{at.x - from.x, 0, at.z - from.z};
 	// 壁に沿って滑らせる: 進む向きを壁から離れる側へ 15 度ずつ回し、入らない一番小さい回し方で進む (長さは回した分だけ短く)。
@@ -406,6 +500,49 @@ void ChronoSystem::BlockBlocksStageBody(V& at, V from, float radius) const {
 			at.z += push.z;
 		}
 	}
+}
+
+// 動けなくなった体を、近くの空いた所へ移す (今の所が何かに入っているときだけ): 体のまわりの輪 (体の半径の 0.5〜5 倍、16 方向) を近い順に調べ、乗れる面 (今の足元から 2 unit 上まで) の上で、
+// 真ん中も縁の 8 か所も何にも入らない最初の所へ移す (高さはその面の上)。場の縁の柵の外は選ばない
+bool ChronoSystem::UnstickBlocksBody(V& at, float radius) const {
+	const float u = battle_.unit;
+	const V c = battle_.arenaAt;
+	const auto& land = Land();
+	const float height = BlocksBodyHeight * radius / u, edge = radius * BlocksBodyEdge,
+	            edgeStep = ChallengeBlocksStep + edge / u * BlocksEdgeRise, feetNow = (at.y - ChallengeBodyGround - c.y) / u,
+	            limit = ChallengeBlocksHalf - radius / u;
+	// 今の所の真ん中と縁が何にも入っていなければ、はまっていない (壁や積み木に向かって押しているだけ)。移さない
+	{
+		const float lx = (at.x - c.x) / u, lz = (at.z - c.z) / u;
+		bool inside = land.Blocked(lx, lz, feetNow, ChallengeBlocksStep, height);
+		for (int e = 0; e < 8 && !inside; ++e) {
+			const float b = .78539816f * float(e);
+			inside = land.Blocked(lx + std::cos(b) * edge / u, lz + std::sin(b) * edge / u, feetNow, edgeStep, height);
+		}
+		if (!inside)
+			return false;
+	}
+	for (float r = radius * .5f; r <= radius * 5; r += radius * .25f)
+		for (int k = 0; k < 16; ++k) {
+			const float a = .39269908f * float(k), x = at.x + std::cos(a) * r, z = at.z + std::sin(a) * r;
+			const float lx = (x - c.x) / u, lz = (z - c.z) / u;
+			if (std::abs(lx) > limit || std::abs(lz) > limit)
+				continue;
+			const float feet = land.Stand(lx, lz, feetNow, 2.f);
+			if (feet < -1e8f || land.Blocked(lx, lz, feet, ChallengeBlocksStep, height))
+				continue;
+			bool free = true;
+			for (int e = 0; e < 8 && free; ++e) {
+				const float b = .78539816f * float(e);
+				free = !land.Blocked(
+				    lx + std::cos(b) * edge / u, lz + std::sin(b) * edge / u, feet, edgeStep, height);
+			}
+			if (!free)
+				continue;
+			at = {x, c.y + feet * u + ChallengeBodyGround, z};
+			return true;
+		}
+	return false;
 }
 
 // 体を乗せる面: 体の下の 9 か所 (真ん中と、縁の 8 か所) で、足元 (前のフレームの体の真ん中から求める) から段以内で乗れる面の高さを調べ、
@@ -773,6 +910,69 @@ void ChronoSystem::WriteBlocksLandCheck() const {
 		simulate(
 		    "drop_beside_spiral", world(t.x + std::cos(a) * rr, 30, t.z + std::sin(a) * rr),
 		    [&](V) { return V{-std::cos(a), 0, -std::sin(a)}; }, 240);
+	}
+	// 上から落ちて、はまらないか: 全部の帯 (らせんの坂・橋・道) の上 (幅の端 (手すりの際) から真ん中まで) と、坂・階段の上 (端の際も) へ
+	// 上から落とし、着いてから 8 方向へ 0.5 秒ずつ進んでみる。どの向きへも体の半径の 1/4 も進めなければ「はまった」として数える
+	{
+		int drops = 0, stuck = 0;
+		std::string where;
+		auto drop = [&](V start, const std::string& label, float rad) {
+			V at = start;
+			at.y += ChallengeBodyGround;
+			float fall = 0;
+			V slope;
+			for (int f = 0; f < 90; ++f) {
+				V next = at;
+				BlockBlocksStageBody(next, at, rad);
+				next.y = BlocksSettle(next, at, rad, dt, fall, slope);
+				at = next;
+			}
+			++drops;
+			for (int d = 0; d < 8; ++d) {
+				const float a = .78539816f * float(d);
+				V pos = at;
+				float fl = fall;
+				for (int f = 0; f < 30; ++f) {
+					V next = pos + V{std::cos(a), 0, std::sin(a)} * (speed * dt);
+					next.y = pos.y;
+					BlockBlocksStageBody(next, pos, rad);
+					next.y = BlocksSettle(next, pos, rad, dt, fl, slope);
+					pos = next;
+				}
+				if (std::hypot(pos.x - at.x, pos.z - at.z) > rad * .25f)
+					return;
+			}
+			++stuck;
+			if (where.size() < 400)
+				where += " " + label;
+		};
+		// (体の大きさは、始めの大きさと、育った大きさ (1.6 倍・2.4 倍) で試す)
+		for (const float scale : {1.f, 1.6f, 2.4f}) {
+		const float rad = R * scale;
+		const std::string tag = "x" + std::to_string(int(scale * 10)) + ":";
+		for (size_t ri = 0; ri < land.ribbons.size(); ++ri) {
+			const auto& rb = land.ribbons[ri];
+			for (size_t k = 2; k + 2 < rb.at.size(); k += 5)
+				for (float side : {-.95f, -.6f, 0.f, .6f, .95f}) {
+					const Vec& p = rb.at[k];
+					const Vec& l = rb.left[k];
+					drop(
+					    world(p.x + l.x * side * rb.half, p.y + 8, p.z + l.z * side * rb.half),
+					    tag + "ribbon" + std::to_string(ri) + "@" + std::to_string(k) + "/" + std::to_string(int(side * 100)), rad);
+				}
+		}
+		for (size_t bi = 0; bi < land.boxes.size(); ++bi) {
+			const auto& b = land.boxes[bi];
+			if (b.rise == BlocksRise::Flat)
+				continue;
+			for (float tx : {0.f, .1f, .5f, .9f, 1.f})
+				for (float tz : {0.f, .1f, .5f, .9f, 1.f}) {
+					const float x = b.x0 + (b.x1 - b.x0) * tx, z = b.z0 + (b.z1 - b.z0) * tz;
+					drop(world(x, std::max(b.h0, b.h1) + 8, z), tag + "ramp" + std::to_string(bi), rad);
+				}
+		}
+		}
+		out << "drops count=" << drops << " stuck=" << stuck << where << '\n';
 	}
 	// 弾の試し: 速い弾が橋を上から下へ 1 フレームで抜ける・塔の壁へ横から・らせんの坂の横の面へ横から
 	{
