@@ -16,6 +16,7 @@
 #include "../Systems/UISystem.h"
 #include "../Chrono/QuickChallenge.h"
 #include "../Chrono/ChallengeRules.h"
+#include "../Chrono/BlocksLandRules.h"
 #include "../ObjectTypes.h"
 #include "../Boot/StartupLog.h"
 #include "../../externals/imgui/imgui.h"
@@ -113,13 +114,31 @@ float LeaveZoom(float u) {
 constexpr int kLogoItem = kPropCount, kMenuItem = kLogoItem + 4, kHintItem = kMenuItem + kMenuCount,
               kMusicItem = kHintItem + 1, kItemCount = kMusicItem + 1;
 // 物の元の位置 (中央)
-// チャレンジ直行で選べるチャレンジ (作っていないタワーブレイカーは除く)
-std::vector<Chrono::ChallengeKind> QuickChoices() {
-	std::vector<Chrono::ChallengeKind> out;
-	for (int i = 0; i < Chrono::ChallengeKindCount; ++i)
-		if (Chrono::ChallengeReady(Chrono::ChallengeKind(i)))
-			out.push_back(Chrono::ChallengeKind(i));
+// チャレンジ直行で選べるチャレンジ (作っていないタワーブレイカーは除く)。積み木クラッシャーはステージ (積み木の街・お菓子の城) ごとに並べる
+struct QuickChoice {
+	Chrono::ChallengeKind kind;
+	int land = 0;
+};
+std::vector<QuickChoice> QuickChoices() {
+	std::vector<QuickChoice> out;
+	for (int i = 0; i < Chrono::ChallengeKindCount; ++i) {
+		const auto kind = Chrono::ChallengeKind(i);
+		if (!Chrono::ChallengeReady(kind))
+			continue;
+		if (kind == Chrono::ChallengeKind::Blocks)
+			for (int land = 0; land < Chrono::BlocksLandKindCount; ++land)
+				out.push_back({kind, land});
+		else
+			out.push_back({kind, 0});
+	}
 	return out;
+}
+// 札に出す名前 (積み木クラッシャーはステージの名前も)
+std::string QuickChoiceName(const QuickChoice& c) {
+	std::string name = Chrono::ChallengeOf(c.kind).name;
+	if (c.kind == Chrono::ChallengeKind::Blocks)
+		name += "：" + std::string(Chrono::BlocksLandName(Chrono::BlocksLandKind(c.land)));
+	return name;
 }
 std::array<float, 2> ItemPoint(int index) {
 	if (index < kPropCount)
@@ -217,7 +236,8 @@ void TitleScene::Update() {
 			UI::PlayUISound(UI::UISound::Move);
 		}
 		if ((enter || UI::PadPressed(XINPUT_GAMEPAD_A)) && !choices.empty()) {
-			Chrono::QuickChallenge() = {true, int(choices[size_t(quickChoice_)])};
+			const auto& pick = choices[size_t(quickChoice_)];
+			Chrono::QuickChallenge() = {true, int(pick.kind), pick.land};
 			quickOpen_ = false;
 			UI::PlayUISound(UI::UISound::Confirm);
 			leaving_ = 0;
@@ -406,7 +426,7 @@ void TitleScene::Draw() {
 		const std::string head = "チャレンジ直行 (フル装備)";
 		ui.Text(head, box.x + (box.w - ui.Width(head, 28, S::Jp)) * .5f, box.y + 28, 28, S::Black, S::Jp);
 		const std::string name =
-		    choices.empty() ? std::string() : Chrono::ChallengeOf(choices[size_t(quickChoice_)]).name;
+		    choices.empty() ? std::string() : QuickChoiceName(choices[size_t(quickChoice_)]);
 		const std::string line = "<  " + name + "  >";
 		ui.Text(line, box.x + (box.w - ui.Width(line, 40, S::Jp)) * .5f, box.y + 96, 40, S::Red, S::Jp);
 		const std::string note = "成長を飛ばして、ステージの物を全部持って始める";

@@ -125,19 +125,24 @@ inline constexpr float ChallengeBookDamage = 18;
 
 // ---- 結果: こわした積み木の山 (チリも積もれば山となる) ----
 // こわした積み木を、積み木の街の広場に 1 個ずつ降らせて立体の山に積む (ChallengeBlocks.cpp の BlocksPile)。カメラはてっぺんと一緒に上る。
-// 山は四角い段を重ねた形で、段の一辺は 2 段ごとに 1 つ狭くなる (一本の柱でも、低い台でもない山の形)。一番下の段の一辺 base は、
+// 山は四角い段を重ねた形で、段の一辺は ChallengePileRowsPerStep 段ごとに 1 つ狭くなる (すらりとした段々の塔)。一番下の段の一辺 base は、
 // 全部の段がそろう数がこわした数を越えない一番大きいもの。余った分は山のふもとのまわりに輪にして置く (先に積む)。
 // 段の中は決まった順にばらばらに置き (上から降ってくるように見える)、金の積み木は最後に積むので、山のてっぺんが金になる。
-// 高さは段の数 x ChallengePileBlockCm (タイトルのならびの積み木と同じ 4cm)
-inline constexpr float ChallengePileBlockCm = 4;
+// 高さは段の数 x ChallengePileBlockCm。山の積み木 1 個は 1m とみる (山のまわりの家 (高さ 6〜8m ほどに見える) や木と並べて、見た目に合う高さ)
+inline constexpr float ChallengePileBlockCm = 100;
 // 1 個の置き場所: 山の真ん中からの x・z (積み木の数) と段 (row。0 が地面)
 struct PileSlot {
 	float x = 0, z = 0;
 	int row = 0;
 };
+// 段の一辺は ChallengePileRowsPerStep 段ごとに 1 つ狭くなる (すらりとした段々の塔。少ない数でも高く積み上がる)
+inline constexpr int ChallengePileRowsPerStep = 4;
+inline int ChallengePileFull(int base) {
+	return ChallengePileRowsPerStep * base * (base + 1) * (2 * base + 1) / 6;
+}
 inline int ChallengePileBase(int count) {
 	int base = 0;
-	while ((base + 1) * (base + 2) * (2 * base + 3) / 3 <= count)
+	while (ChallengePileFull(base + 1) <= count)
 		++base;
 	return base;
 }
@@ -169,13 +174,13 @@ inline std::vector<PileSlot> ChallengePileLayout(int count) {
 				out.push_back(c.second);
 	};
 	const int base = ChallengePileBase(count);
-	const int full = base * (base + 1) * (2 * base + 1) / 3;
+	const int full = ChallengePileFull(base);
 	// ふもとの輪 (余った分)。山の外側に一辺を 2 ずつ広げた輪を、地面に置く
 	for (int side = base + 2; int(out.size()) < count - full; side += 2)
 		layer(side, 0, true, count - full);
 	// 山: 下の段から
-	for (int row = 0; base - row / 2 > 0 && int(out.size()) < count; ++row)
-		layer(base - row / 2, row, false, count);
+	for (int row = 0; base - row / ChallengePileRowsPerStep > 0 && int(out.size()) < count; ++row)
+		layer(base - row / ChallengePileRowsPerStep, row, false, count);
 	return out;
 }
 inline int ChallengePileRows(const std::vector<PileSlot>& slots) {
@@ -184,68 +189,129 @@ inline int ChallengePileRows(const std::vector<PileSlot>& slots) {
 		rows = std::max(rows, s.row + 1);
 	return rows;
 }
-// 山の高さのランク: ChallengePileRankCm (cm) を越えるごとに C → B → A → S
-// (40cm は約 110 個・56cm は約 280 個・72cm は約 570 個)
-inline constexpr float ChallengePileRankCm[] = {40, 56, 72};
-inline int ChallengePileRankIndex(float cm) {
+// 山のランク: こわした数が ChallengePileRankCount を越えるごとに C → B → A → S (積み木の街には 9000 個ほどある)
+inline constexpr int ChallengePileRankCount[] = {408, 1300, 2992};
+inline int ChallengePileRankIndex(int count) {
 	int rank = 0;
-	for (float line : ChallengePileRankCm)
-		if (cm >= line)
+	for (int line : ChallengePileRankCount)
+		if (count >= line)
 			++rank;
 	return rank;
 }
-inline const char* ChallengePileRank(float cm) {
+inline const char* ChallengePileRank(int count) {
 	static constexpr const char* names[] = {"C", "B", "A", "S"};
-	return names[ChallengePileRankIndex(cm)];
+	return names[ChallengePileRankIndex(count)];
 }
-// 宇宙まで積もる: 本当の山 (こわした積み木) が積み終わったら、そのまま同じおもちゃの積み木を山の上に積み続けて、山をひと回りずつ
-// 包んでいく (殻。中は見えないので外側の 1 個分だけ)。殻の積み木は前の殻の ChallengePileShellGrow 倍だけ大きい (少しずつしか変わらない)。
-// 殻は本当の山と同じ形 (段の一辺は 2 段ごとに 1 つ狭くなる) で、一番下の段は前の殻より積み木 1 個ぶん広い (どの高さでも前の殻の外)。
-// 一辺は 2g/(g-1) (約 10) に近づくので、カメラが同じ割合で離れれば、積み木はいつも同じ大きさに見えて、山だけが育っていく。
-// 殻の数は、ランクごとの高さ ChallengePileShellMeters (C 空・B 雲・A 空の果て・S 宇宙) にとどくまで
-inline constexpr float ChallengePileShellGrow = 1.25f;
-inline constexpr float ChallengePileShellMeters[] = {300, 3000, 30000, 200000};
-// 1 つの殻: 積み木の大きさ (本当の積み木 1 個が 1)・一番下の段の一辺・段の数・積み木の数
+// 宇宙まで積もる: こわした積み木を、始めの山 (core。1 個 1 m) と、その山をひと回りずつ包む殻 (shells) に分けて積む。
+// 殻の積み木は、前の殻の積み木の grow 倍の大きさ (積むほど積み木が大きくなる。カメラも同じ割合で離れるので、てっぺんの積み木は
+// いつも同じくらいの大きさに見え、街や地面だけが下へ遠ざかっていく)。殻は山と同じ形 (段の一辺は ChallengePileRowsPerStep 段ごとに 1 つ狭くなる。
+// 坂の傾きが同じなので、どの高さでも前の殻の外側) で、一番下の段は前の殻より積み木 1 個ぶん広い。中は見えないので外側の 1 個分だけ。
+// 積み木はどれもこわした積み木 (数は合う)。最後に殻 1 つぶんに足りない積み木は、次の殻の下の段から積む (積みかけの殻)
+// grow は、全部積んだ高さが、こわした数で決まる高さ (ChallengePileTargetMeters) になるように選ぶ
+// (ランクが上がる数 (約 410・1300・3000 個) で、空 (1km)・雲の上 (10km)・宇宙 (100km)。積み木の街を全部こわすと 2000km を越えて、地球が丸く見える)
 struct PileShell {
 	float size = 1;
-	int side = 1, rows = 1, blocks = 0;
+	int side = 1, rows = 1, blocks = 0, full = 0;
 	float Height() const {
 		return float(rows) * size;
 	}
 	float Width() const {
 		return float(side) * size;
 	}
+	// 積み終わった殻か (積みかけの殻は、中の殻を隠さない)
+	bool Complete() const {
+		return blocks >= full;
+	}
 };
 // 殻の段 row の一辺と、その段の積み木の数 (外側の輪。2 以下はうめる)
 inline int ChallengePileShellSide(const PileShell& s, int row) {
-	return std::max(1, s.side - row / 2);
+	return std::max(1, s.side - row / ChallengePileRowsPerStep);
 }
 inline int ChallengePileShellRowBlocks(int side) {
 	return side <= 2 ? side * side : 4 * (side - 1);
 }
-inline std::vector<PileShell> ChallengePileShells(int count) {
-	std::vector<PileShell> out;
-	const auto slots = ChallengePileLayout(count);
-	if (slots.empty())
-		return out;
+// 少ないうち (ChallengePileGiantFrom 個まで) は殻を作らず、1 個 1 m の山だけ
+inline constexpr float ChallengePileGiantFrom = 120;
+inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 408, 1300, 2992, 9336},
+                       ChallengePileTargetM[] = {16, 300, 5000, 100000, 2300000};
+// 殻 1 つで積み木が大きくなる倍率の上限 (急に大きくならないように)
+inline constexpr float ChallengePileGrowMax = 2.2f;
+inline constexpr float ChallengePileTargetMax = 4000000;
+// こわした数で決まる山の高さ (m): 目安の点を、数の対数と高さの対数でなめらかにつなぐ (最後の点より多いときは、最後の区間と同じ伸び方)
+inline float ChallengePileTargetMeters(int count) {
+	const float c = std::max(ChallengePileGiantFrom, float(count));
+	constexpr int n = int(std::size(ChallengePileTargetCount));
+	int k = 0;
+	while (k + 2 < n && c > ChallengePileTargetCount[k + 1])
+		++k;
+	const float t = (std::log(c) - std::log(ChallengePileTargetCount[k])) /
+	                (std::log(ChallengePileTargetCount[k + 1]) - std::log(ChallengePileTargetCount[k]));
+	return std::min(
+	    ChallengePileTargetMax,
+	    std::exp(std::log(ChallengePileTargetM[k]) +
+	             t * (std::log(ChallengePileTargetM[k + 1]) - std::log(ChallengePileTargetM[k]))));
+}
+// 結果の山の分け方: 始めの山の数 (core) と殻
+struct PilePlan {
+	int core = 0;
+	std::vector<PileShell> shells;
+};
+inline const PilePlan& ChallengePilePlan(int count) {
+	static int lastCount = -1;
+	static PilePlan plan;
+	if (count == lastCount)
+		return plan;
+	lastCount = count;
+	plan = {};
+	plan.core = count;
+	if (count <= int(ChallengePileGiantFrom))
+		return plan;
+	// 始めの山: いつも ChallengePileGiantFrom 個 (1 個 1 m)。殻の並び (大きさ) は、こわした数によらず同じ
+	// (だから、こわした数が多いほど、積める殻が多く、山は必ず同じか高くなる)
+	plan.core = int(ChallengePileGiantFrom);
+	const auto core = ChallengePileLayout(plan.core);
 	float half = 0;
-	for (const auto& sl : slots)
+	for (const auto& sl : core)
 		half = std::max({half, std::abs(sl.x), std::abs(sl.z)});
-	float width = 2 * half + 1, height = float(ChallengePileRows(slots)), size = 1;
-	const float target =
-	    ChallengePileShellMeters[ChallengePileRankIndex(height * ChallengePileBlockCm)] * 100 / ChallengePileBlockCm;
-	while (height < target && out.size() < 200) {
+	constexpr int R = ChallengePileRowsPerStep;
+	// 前の殻 (広さ width・高さ height) を包む、積み木の大きさ size の殻
+	auto shell = [&](float width, float height, float size) {
 		PileShell s;
-		s.size = size *= ChallengePileShellGrow;
+		s.size = size;
 		s.side = int(std::ceil(width / size - 1e-3f)) + 2;
-		s.rows = std::max(2 * s.side - 1, int(std::ceil(height / size - 1e-3f)) + 1);
+		s.rows = std::max(R * s.side - (R - 1), int(std::ceil(height / size - 1e-3f)) + 1);
 		for (int r = 0; r < s.rows; ++r)
 			s.blocks += ChallengePileShellRowBlocks(ChallengePileShellSide(s, r));
+		s.full = s.blocks;
+		return s;
+	};
+	// 殻を 1 つずつ: 大きくなる倍率は、殻を積み終えたときの高さが、それまでに使った積み木の数で決まる高さ (ChallengePileTargetMeters) に
+	// 届く一番小さい倍率 (ChallengePileGrowMax まで)。積み木が足りなくなったら、残りで次の殻の下の段から積む (積みかけの殻)
+	float width = 2 * half + 1, height = float(ChallengePileRows(core)), size = 1;
+	int used = plan.core;
+	while (used < count && plan.shells.size() < 200) {
+		float lo = 1.01f, hi = ChallengePileGrowMax;
+		for (int i = 0; i < 40; ++i) {
+			const float mid = (lo + hi) * .5f;
+			const PileShell t = shell(width, height, size * mid);
+			(t.Height() < ChallengePileTargetMeters(used + t.blocks) * 100 / ChallengePileBlockCm ? lo : hi) = mid;
+		}
+		PileShell s = shell(width, height, size * hi);
+		if (s.blocks > count - used) {
+			s.blocks = std::min(s.full, count - used);
+			plan.shells.push_back(s);
+			break;
+		}
+		used += s.blocks;
+		size = s.size;
 		width = s.Width();
 		height = s.Height();
-		out.push_back(s);
+		plan.shells.push_back(s);
 	}
-	return out;
+	return plan;
+}
+inline std::vector<PileShell> ChallengePileShells(int count) {
+	return ChallengePilePlan(count).shells;
 }
 // 殻の積み木の置き場所 (殻の真ん中からの x・z (殻の積み木の数) と段)。下の段から、段の中は決まった順にばらばら
 inline std::vector<PileSlot> ChallengePileShellLayout(const PileShell& s, uint32_t seed) {
@@ -304,6 +370,8 @@ struct BlockSpot {
 	BlockType type = BlockType::Normal;
 	// (積み木の街だけ) この高さより下から始まる面に置く (BlocksLandRules.h)
 	float y = 1;
+	// 普通の積み木の色 (おもちゃの 6 色の番号: 0 赤・1 黄・2 青・3 緑・4 桃・5 白。-1 は番号から決める)。絵や文字を描く並べ方に使う
+	int color = -1;
 };
 // pattern 4 は専用の立体ステージ「積み木の街」(形と配置は BlocksLandRules.h)。ふだんはこれを使い、0〜3 は平らな場の確認用 (--challenge-pattern=番号・実測)
 inline constexpr int ChallengeBlockPatterns = 5, ChallengeBlocksStagePattern = 4;

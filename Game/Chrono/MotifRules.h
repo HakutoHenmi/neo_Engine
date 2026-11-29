@@ -55,7 +55,8 @@ struct MotifBasePart {
 enum class MotifPattern : uint8_t { Ring, Line, Point };
 struct MotifSocket {
 	std::string name;
-	bool emblem = false, mirror = false;
+	// spin: 進むと回る (車輪・履帯)。横 (x) 向きの軸の輪は輪ごと回り、それ以外は物が 1 つずつその場で回る
+	bool emblem = false, mirror = false, spin = false;
 	MotifPattern pattern = MotifPattern::Point;
 	Vec at{}, axis{0, 1, 0}, from{}, to{}, normal{};
 	float radius1 = .3f, radius2 = .3f, angle0 = 0, angle1 = 360;

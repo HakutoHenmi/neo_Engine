@@ -131,6 +131,7 @@ std::vector<Motif> ChronoSystem::LoadMotifs() {
 				socket.name = s.value("name", std::string());
 				socket.emblem = s.value("role", std::string()) == "紋章";
 				socket.mirror = s.value("mirror", false);
+				socket.spin = s.value("spin", false);
 				const std::string pattern = s.value("pattern", std::string());
 				socket.pattern = pattern == "輪"   ? MotifPattern::Ring
 				                 : pattern == "列" ? MotifPattern::Line

@@ -445,6 +445,10 @@ struct WeaponShapeGrid {
 		std::array<Vec, 3> axes{Vec{1, 0, 0}, Vec{0, 1, 0}, Vec{0, 0, 1}};
 		float scale = 1;
 		bool mirrored = false, emblem = false;
+		// 進むと回る物か・回る支点 (形の座標。横 (x) 向きの軸がここを通る)・回る半径 (形の座標)
+		bool spin = false;
+		Vec pivot{};
+		float radius = 0;
 	};
 	std::vector<Model> models;
 	int PieceAt(Vec p) const {

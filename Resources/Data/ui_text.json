@@ -155,11 +155,12 @@
     "taller": "より高い！",
     "small": "まだ小さな山",
     "catch": "チリも積もれば山となる",
-    "echo": "積もり積もって",
+    "reachHill": "見上げるほどの山！",
     "reachSky": "空にとどいた！",
     "reachCloud": "雲の上までとどいた！",
     "reachEdge": "空の果てまでとどいた！",
     "reachSpace": "宇宙までとどいた！",
+    "reachEarth": "地球がまるく見えた！",
     "skip": "とばす",
     "retryChallenge": "チャレンジだけ",
     "refTsumiki": "積み木",
@@ -173,6 +174,18 @@
     "refJitensha": "自転車",
     "refJihanki": "自販機",
     "refKeiCar": "軽自動車",
-    "refMyHouse": "マイホーム"
+    "refMyHouse": "マイホーム",
+    "refDenchu": "電柱",
+    "refDaibutsu": "奈良の大仏",
+    "refMansion": "10階建てのマンション",
+    "refLiberty": "自由の女神",
+    "refTokyoTower": "東京タワー",
+    "refSkytree": "東京スカイツリー",
+    "refFuji": "富士山",
+    "refEverest": "エベレスト",
+    "refAirplane": "飛行機が飛ぶ高さ",
+    "refMeteor": "流れ星が光る高さ",
+    "refIss": "宇宙ステーション",
+    "refEarth": "人工衛星"
   }
 }

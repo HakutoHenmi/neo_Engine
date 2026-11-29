@@ -24,16 +24,21 @@ float BR(float low, float high) {
 	return std::uniform_real_distribution<float>(low, high)(BlockRandom());
 }
 // 積み木の色: 普通はおもちゃの色を並べる。硬いは青灰色、金色は金
-Engine::Vector4 BlockColor(BlockType type, uint32_t id) {
+Engine::Vector4 BlockColor(BlockType type, uint32_t id, int color = -1) {
 	static constexpr Engine::Vector4 toys[] = {{.95f, .42f, .38f, 1}, {.98f, .78f, .3f, 1}, {.4f, .72f, .95f, 1},
 	                                           {.5f, .85f, .45f, 1},  {.95f, .6f, .85f, 1}, {.98f, .95f, .88f, 1}};
+	// お菓子の城: いちご・レモン・ソーダ・ミント・チョコ・クリーム (硬い積み木はビターチョコ)
+	static constexpr Engine::Vector4 sweets[] = {{.96f, .45f, .52f, 1}, {.99f, .86f, .42f, 1}, {.55f, .80f, .98f, 1},
+	                                             {.58f, .90f, .74f, 1}, {.50f, .30f, .18f, 1}, {.99f, .95f, .88f, 1}};
+	const bool candy = CurrentBlocksLand() == BlocksLandKind::Candy;
+	const auto* palette = candy ? sweets : toys;
 	switch (type) {
 	case BlockType::Hard:
-		return {.42f, .48f, .58f, 1};
+		return candy ? Engine::Vector4{.30f, .18f, .11f, 1} : Engine::Vector4{.42f, .48f, .58f, 1};
 	case BlockType::Gold:
 		return {1, .78f, .18f, 1};
 	default:
-		return toys[id % 6];
+		return palette[color >= 0 ? color % 6 : id % 6];
 	}
 }
 } // namespace
@@ -60,7 +65,7 @@ void ChronoSystem::BlocksPileBlocks(std::vector<Engine::Vector4>& colors, std::v
 	for (int pass = 0; pass < 2; ++pass)
 		for (const auto& blk : battle_.blocks)
 			if (!blk.alive && (blk.type == BlockType::Gold) == (pass == 1)) {
-				colors.push_back(BlockColor(blk.type, blk.id));
+				colors.push_back(BlockColor(blk.type, blk.id, blk.color));
 				gold.push_back(pass == 1);
 			}
 }
@@ -321,14 +326,15 @@ void ChronoSystem::TickBlocksPile(float dt) {
 	if (!p.active) {
 		p = {};
 		p.active = true;
-		p.slots = ChallengePileLayout(count);
+		// (始めの山はこわした数の一部 (1 個 1 m)。残りは山をひと回りずつ包む殻 (積むほど積み木が大きくなる))
+		p.slots = ChallengePileLayout(UI::Scale::PileCore(count));
 		BlocksPileBlocks(p.colors, p.gold);
-		p.block = battle_.unit * ChallengeBlockSize * BlocksPileScale;
+		// (積み木 1 個は、始めは 1 m (場の積み木の BlocksPileScale 倍)。積もるにつれて大きくなる: 下の「積み木の大きさ」)
+		p.block = p.blockBase = battle_.unit * ChallengeBlockSize * BlocksPileScale;
 		p.at = ArenaPoint(BlocksPileX, BlocksPileZ);
-		float half = 0;
 		for (const auto& sl : p.slots)
-			half = std::max({half, std::abs(sl.x), std::abs(sl.z)});
-		p.reach = p.cover = (half + 1) * p.block;
+			p.slotHalf = std::max({p.slotHalf, std::abs(sl.x), std::abs(sl.z)});
+		p.reach = p.cover = (p.slotHalf + 1) * p.block;
 		const auto& shells = UI::Scale::PileShells(count);
 		for (int k = 0; k < int(shells.size()); ++k) {
 			BlocksPileShell sh;
@@ -337,7 +343,8 @@ void ChronoSystem::TickBlocksPile(float dt) {
 			sh.slots = ChallengePileShellLayout(sh.shape, PileHash(uint32_t(k) + 17));
 			p.shells.push_back(std::move(sh));
 		}
-		p.meter = p.block / (ChallengePileBlockCm / 100);
+		// (1 m の場の長さ: 始めの積み木 1 個 (1 m) から)
+		p.meter = p.blockBase / (ChallengePileBlockCm / 100);
 		p.earth = float(PileEarthRadius) * p.meter;
 		// (地面は場の床の板の下の面。すり鉢の底より下)
 		p.groundY = p.at.y - battle_.unit * BlocksPileGroundDrop;
@@ -355,9 +362,15 @@ void ChronoSystem::TickBlocksPile(float dt) {
 			const V center = battle_.arenaAt;
 			const float board = (ChallengeBlocksHalf + 3) * battle_.unit;
 			uint32_t seed = 12345;
-			auto ground = [&](V at) {
-				const float d = std::hypot(at.x - center.x, at.z - center.z);
-				return p.groundY - d * d / (2 * p.earth);
+			// 地球の面の上の所と上向き: 場の真ん中から横に at だけ離れた所 (弧の長さ) の、面から lift の高さ。
+			// (地球は場の真ん中の下に中心がある球。遠い物 (雲は 3000km 先まで) も、丸みに沿って面の上に置き、上向きに傾けて立てる)
+			const V earthCenter{center.x, p.groundY - p.earth, center.z};
+			auto onEarth = [&](V at, float lift, V& up) {
+				const V flat{at.x - center.x, 0, at.z - center.z};
+				const float d = Length(flat), th = d / p.earth;
+				const V dir = d > 1e-4f ? flat * (1 / d) : V{1, 0, 0};
+				up = V{dir.x * std::sin(th), std::cos(th), dir.z * std::sin(th)};
+				return earthCenter + up * (p.earth + lift);
 			};
 			// モデルを置く (width は横の大きさ。底を地面から lift の高さに付ける。squash は縦の割合)
 			auto place = [&](const char* id, V at, float width, float lift = 0, float squash = 1, bool cloud = false) {
@@ -367,14 +380,14 @@ void ChronoSystem::TickBlocksPile(float dt) {
 				d.mesh = m.mesh;
 				d.half = V{s, s * squash, s};
 				d.yaw = PileRand(seed) * 6.2831853f;
-				d.at = V{at.x, ground(at) + lift - m.lo.y * s * squash, at.z};
+				d.at = onEarth(at, lift - m.lo.y * s * squash, d.up);
 				d.size = std::max({m.hi.x - m.lo.x, (m.hi.y - m.lo.y) * squash, m.hi.z - m.lo.z}) * s * .5f;
 				d.cloud = cloud;
 				p.decor.push_back(d);
 			};
 			auto block = [&](V at, float half, Vec color) {
 				BlocksPileDecor d;
-				d.at = V{at.x, ground(at) + at.y, at.z};
+				d.at = onEarth(at, at.y, d.up);
 				d.half = V{half, half, half};
 				d.size = half;
 				d.color = Engine::Vector4{color.x, color.y, color.z, 1};
@@ -460,7 +473,7 @@ void ChronoSystem::TickBlocksPile(float dt) {
 	}
 	// 積もった高さ (本当の山と、着いた殻の積み木のてっぺん) と、映す裾の広さ (殻は、積み始める少し前から広げる)・隠れた広さ
 	float top = 0, span = p.reach;
-	for (int i = 0; i < count && finishAge_ >= UI::Scale::PileLand(i, count); ++i)
+	for (int i = 0; i < int(p.slots.size()) && finishAge_ >= UI::Scale::PileLand(i, count); ++i)
 		top = std::max(top, float(p.slots[size_t(i)].row + 1) * p.block);
 	for (int k = 0; k < int(p.shells.size()); ++k) {
 		const auto& sh = p.shells[size_t(k)];
@@ -511,10 +524,10 @@ void ChronoSystem::TickBlocksPile(float dt) {
 		follow(p.top, std::max(p.height, p.block * 2), 3);
 		follow(p.span, span, 4);
 	}
-	// 空から宇宙へ: 積もった高さ (本当の積み木 1 個が 4cm) が 20km から 200km へ上がるにつれて、空を星空に変える
+	// 空から宇宙へ: 積もった高さが 10km から 100km へ上がるにつれて、空を星空に変える (S ランク (約 3000 個) で 100km の宇宙にとどく)
 	{
 		const float meters = p.top / p.meter;
-		p.space = std::clamp((std::log10(std::max(meters, 1.f)) - std::log10(20000.f)) / 1.f, 0.f, 1.f);
+		p.space = std::clamp((std::log10(std::max(meters, 1.f)) - std::log10(10000.f)) / 1.f, 0.f, 1.f);
 	}
 	auto& body = life_.bodies[0];
 	body.at = p.at + V{0, p.height + ChallengeBodyGround, 0};
@@ -583,14 +596,36 @@ void ChronoSystem::DrawPileWorld(GameContext& ctx) {
 			    Length(to - axis * along) < mountainRadius * along / std::max(toMountain, 1e-4f) + d.size)
 				continue;
 		}
-		Engine::Transform t;
-		t.translate = EV(d.at);
-		t.scale = EV(d.half);
-		if (d.mesh) {
-			t.rotate = {0, d.yaw, 0};
-			ctx.renderer->DrawMeshInstanced(d.mesh, lowPalette_, t, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
-		} else
-			ctx.renderer->DrawMeshInstanced(cube_, white_, t, lin(Vec{d.color.x, d.color.y, d.color.z}));
+		// 向き: 上向き (地球の丸みに沿う) のまわりに yaw だけ回す
+		const V right0{std::cos(d.yaw), 0, -std::sin(d.yaw)}, front0{std::sin(d.yaw), 0, std::cos(d.yaw)};
+		V right = right0, front = front0;
+		if (d.up.y < .99999f) {
+			// (真上から上向きへ傾ける回し方: 軸は 真上 x 上向き、角度は 2 つの向きの間)
+			const V tilt = Unit(V{d.up.z, 0, -d.up.x});
+			const float ang = std::acos(std::clamp(d.up.y, -1.f, 1.f)), cs = std::cos(ang), sn = std::sin(ang);
+			auto turn = [&](V v) {
+				const V cross{tilt.y * v.z - tilt.z * v.y, tilt.z * v.x - tilt.x * v.z, tilt.x * v.y - tilt.y * v.x};
+				return v * cs + cross * sn + tilt * (Dot(tilt, v) * (1 - cs));
+			};
+			right = turn(right0);
+			front = turn(front0);
+		}
+		Engine::Matrix4x4 m{};
+		const V rows[3] = {right * d.half.x, d.up * d.half.y, front * d.half.z};
+		for (int a = 0; a < 3; ++a) {
+			m.m[a][0] = rows[a].x;
+			m.m[a][1] = rows[a].y;
+			m.m[a][2] = rows[a].z;
+			m.m[a][3] = 0;
+		}
+		m.m[3][0] = d.at.x;
+		m.m[3][1] = d.at.y;
+		m.m[3][2] = d.at.z;
+		m.m[3][3] = 1;
+		if (d.mesh)
+			ctx.renderer->DrawMeshInstanced(d.mesh, lowPalette_, m, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
+		else
+			ctx.renderer->DrawMeshInstanced(cube_, white_, m, lin(Vec{d.color.x, d.color.y, d.color.z}));
 	}
 	// 月 (宇宙に出たら。山の向こうの空の高い所。遠くの物なので、カメラから同じ割合の距離に置く)
 	if (p.space > .02f) {
@@ -613,7 +648,7 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 	DrawPileWorld(ctx);
 	// (遊んでいる間の、街のまわりの木と家と遠くの板も、そのまま見せる)
 	DrawStageScenery(ctx, false);
-	const int count = int(p.slots.size());
+	const int count = BlocksPileCount(), core = int(p.slots.size());
 	auto cube = [&](V at, V half, Engine::Vector4 c) {
 		Engine::Transform t;
 		t.translate = EV(at);
@@ -622,12 +657,14 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 		    cube_, white_, t, Engine::Vector4{std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f), 1});
 	};
 	auto covered = [&](int k) {
-		return k < int(p.shells.size()) && finishAge_ >= p.shells[size_t(k)].at + UI::Scale::PileShellTime(k) + .05f;
+		// (積みかけの殻は中を隠さない)
+		return k < int(p.shells.size()) && p.shells[size_t(k)].shape.Complete() &&
+		       finishAge_ >= p.shells[size_t(k)].at + UI::Scale::PileShellTime(k) + .05f;
 	};
 	// こわした積み木 (着く少し前に上から落ちてくる)
 	if (!covered(0)) {
 		const float half = p.block * .48f;
-		for (int i = 0; i < count; ++i) {
+		for (int i = 0; i < core; ++i) {
 			const float start = UI::Scale::PileLand(i, count) - UI::Scale::PileDrop;
 			if (finishAge_ < start)
 				break;
@@ -639,8 +676,10 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 			    p.colors[size_t(i)]);
 		}
 	}
-	// 殻: 同じおもちゃの積み木を下の段から積む (色はこわした積み木の色から選ぶ)。一番下の段は地面まで伸ばす (街の板の外で浮かないように)
-	for (int k = 0; k < int(p.shells.size()); ++k) {
+	// 殻: 始めの山に積まなかった、こわした積み木を、下の段から積む (色はその積み木の色。積むほど積み木が大きい)。
+	// 一番下の段は地面まで伸ばす (街の板の外で浮かないように)
+	int first = core;
+	for (int k = 0; k < int(p.shells.size()); first += p.shells[size_t(k)].shape.blocks, ++k) {
 		const auto& sh = p.shells[size_t(k)];
 		const float drop = std::min(UI::Scale::PileDrop, UI::Scale::PileShellTime(k) * .5f + .08f);
 		if (finishAge_ < sh.at - drop)
@@ -655,9 +694,8 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 			const float f = std::clamp((finishAge_ - start) / drop, 0.f, 1.f);
 			const float lift = BlocksPileFall * (1 - f * f);
 			const auto& sl = sh.slots[size_t(i)];
-			const uint32_t pick = PileHash(uint32_t(i) * 2654435761u ^ uint32_t(k) * 40503u);
-			const Engine::Vector4 color =
-			    p.colors.empty() ? BlockColor(BlockType::Normal, pick) : p.colors[pick % p.colors.size()];
+			const size_t index = size_t(first + i);
+			const Engine::Vector4 color = index < p.colors.size() ? p.colors[index] : BlockColor(BlockType::Normal, uint32_t(index));
 			V at = p.at + V{sl.x * size, (float(sl.row) + .5f + lift) * size, sl.z * size};
 			V halfSize{half, half, half};
 			if (sl.row == 0 && lift <= 0) {
@@ -676,7 +714,7 @@ void ChronoSystem::BlocksPileCamera(float dt, V& wanted, V& view) {
 	auto& p = pile_;
 	if (!p.active)
 		return;
-	const int count = int(p.slots.size());
+	const int count = BlocksPileCount();
 	if (finishAge_ > UI::Scale::PileCompareAt(count))
 		p.orbit += dt * BlocksPileOrbit;
 	// (高さ・裾の広さは TickBlocksPile でなめらかにしてある。大きさが何倍にも変わるので、位置ではなくこれらから作る)
@@ -717,6 +755,10 @@ void ChronoSystem::BuildChallenge() {
 	b.blocks.clear();
 	b.debris.clear();
 	b.broken = {};
+	InvalidateBattleTargets();
+	// 前の結果の積み木の山を片付ける (「チャレンジだけやり直す」では Reset を通らないので、残った山の広さ (宇宙まで積むととても広い) の中の
+	// 積み木が描かれず、見えないのに壊せる積み木になる)
+	pile_ = {};
 	b.timeStop = b.heavy = 0;
 	if (b.challenge != ChallengeKind::Blocks)
 		return;
@@ -724,6 +766,20 @@ void ChronoSystem::BuildChallenge() {
 	b.blockPattern = b.forcedPattern >= 0 ? b.forcedPattern : ChallengeBlocksStagePattern;
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--challenge-pattern="))
 		b.blockPattern = std::clamp(_wtoi(arg + 20), 0, ChallengeBlockPatterns - 1);
+	// ステージの種類: --blocks-land=id (city・candy) か、タイトルの隠しコマンドの札で選んだ物。ふだんは積み木の街
+	{
+		CurrentBlocksLand() = BlocksLandKind::City;
+		std::string forced;
+		if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--blocks-land="))
+			for (at += 14; *at && *at != L' ' && *at != L'"'; ++at)
+				forced += char(*at);
+		if (!forced.empty()) {
+			for (int k = 0; k < BlocksLandKindCount; ++k)
+				if (forced == BlocksLandId(BlocksLandKind(k)))
+					CurrentBlocksLand() = BlocksLandKind(k);
+		} else if (QuickChallenge().active)
+			CurrentBlocksLand() = BlocksLandKind(std::clamp(QuickChallenge().land, 0, BlocksLandKindCount - 1));
+	}
 	// 結果の景色のモデルは、ここで先に読んでおく (結果が始まったときに読むと、一瞬止まる)
 	for (const char* id :
 	     {"house_hiraya", "house_kawara", "house_tin",  "my_house",    "apartment", "danchi",  "dagashiya", "sugi",
@@ -741,6 +797,7 @@ void ChronoSystem::BuildChallenge() {
 		ChallengeBlock blk;
 		blk.id = ChallengeBlockIdBase + uint32_t(b.blocks.size());
 		blk.type = spot.type;
+		blk.color = spot.color;
 		blk.size = size;
 		blk.at = center + V{spot.x * u, 0, spot.z * u};
 		// (積み木の街は、spot.y より下から始まる面の上: 橋の下・トンネルの中・塔の上を選べる)
@@ -771,7 +828,9 @@ std::string ChronoSystem::ChallengeStatus() const {
 	for (const auto& blk : b.blocks)
 		if (blk.alive)
 			++left;
-	return std::string(ChallengeBlockPatternName(b.blockPattern)) + "  壊した " +
+	const char* place = b.blockPattern == ChallengeBlocksStagePattern ? BlocksLandName(CurrentBlocksLand())
+	                                                                  : ChallengeBlockPatternName(b.blockPattern);
+	return std::string(place) + "  壊した " +
 	       std::to_string(b.broken[0] + b.broken[1] + b.broken[2]) + "  (金 " + std::to_string(b.broken[2]) +
 	       ")  のこり " + std::to_string(left);
 }
@@ -868,7 +927,7 @@ void ChronoSystem::BreakBlock(GameContext& ctx, ChallengeBlock& blk, V push, con
 	    : blk.type == BlockType::Gold ? "金！"
 	    : blk.type == BlockType::Hard ? "硬い！"
 	                                  : "");
-	const Engine::Vector4 color = BlockColor(blk.type, blk.id);
+	const Engine::Vector4 color = BlockColor(blk.type, blk.id, blk.color);
 	for (int k = 0; k < 4; ++k) {
 		ChallengeDebris d;
 		d.at = blk.at + V{BR(-.3f, .3f), BR(-.3f, .3f), BR(-.3f, .3f)} * blk.size;
@@ -994,6 +1053,49 @@ void ChronoSystem::TickChallenge(GameContext& ctx, float dt) {
 	if (b.blocks.empty() && b.debris.empty())
 		return;
 	const float g = b.unit * 30;
+	// 落ちている積み木があれば、積み木を横 (x・z) の升目に分けておく (落ちる積み木の支えを、近くの積み木だけから探す。
+	// お菓子の城には 19000 個ほどあり、落ちる積み木ごとに全部を調べると重い)
+	const float cellSize = std::max(b.unit * ChallengeBlockSize, 1e-3f);
+	int gridW = 0, gridH = 0;
+	float gridX = 0, gridZ = 0;
+	std::vector<int> cellStart, cellItems;
+	{
+		bool anyFalling = false;
+		for (const auto& blk : b.blocks)
+			if (blk.alive && (blk.falling || blk.loose)) {
+				anyFalling = true;
+				break;
+			}
+		if (anyFalling) {
+			float x0 = 1e30f, z0 = 1e30f, x1 = -1e30f, z1 = -1e30f;
+			for (const auto& blk : b.blocks)
+				if (blk.alive) {
+					x0 = std::min(x0, blk.at.x);
+					z0 = std::min(z0, blk.at.z);
+					x1 = std::max(x1, blk.at.x);
+					z1 = std::max(z1, blk.at.z);
+				}
+			gridX = x0;
+			gridZ = z0;
+			gridW = std::clamp(int((x1 - x0) / cellSize) + 1, 1, 2048);
+			gridH = std::clamp(int((z1 - z0) / cellSize) + 1, 1, 2048);
+			auto cellOf = [&](const ChallengeBlock& blk) {
+				return std::clamp(int((blk.at.z - gridZ) / cellSize), 0, gridH - 1) * gridW +
+				       std::clamp(int((blk.at.x - gridX) / cellSize), 0, gridW - 1);
+			};
+			cellStart.assign(size_t(gridW * gridH + 1), 0);
+			for (const auto& blk : b.blocks)
+				if (blk.alive)
+					++cellStart[size_t(cellOf(blk)) + 1];
+			for (size_t c = 1; c < cellStart.size(); ++c)
+				cellStart[c] += cellStart[c - 1];
+			cellItems.resize(size_t(cellStart.back()));
+			std::vector<int> fill(cellStart.begin(), cellStart.end() - 1);
+			for (int i = 0; i < int(b.blocks.size()); ++i)
+				if (b.blocks[size_t(i)].alive)
+					cellItems[size_t(fill[size_t(cellOf(b.blocks[size_t(i)]))]++)] = i;
+		}
+	}
 	for (auto& blk : b.blocks) {
 		if (!blk.alive)
 			continue;
@@ -1022,11 +1124,22 @@ void ChronoSystem::TickChallenge(GameContext& ctx, float dt) {
 		// 落ちる: 真下の一番高い支え (止まっている積み木の上の面か床) まで
 		if (blk.falling) {
 			float support = InkGround(blk.at);
-			for (const auto& o : b.blocks) {
-				if (!o.alive || &o == &blk || o.falling || o.at.y >= blk.at.y)
-					continue;
-				if (std::abs(o.at.x - blk.at.x) < blk.size * .9f && std::abs(o.at.z - blk.at.z) < blk.size * .9f)
-					support = std::max(support, o.at.y + o.size * .5f);
+			// (升目の近くの升 (動いた積み木もあるので 1 つ外まで) の積み木だけを調べる)
+			if (gridW > 0) {
+				const int cx = int(std::floor((blk.at.x - gridX) / cellSize)),
+				          cz = int(std::floor((blk.at.z - gridZ) / cellSize));
+				for (int z = std::max(0, cz - 2); z <= std::min(gridH - 1, cz + 2); ++z)
+					for (int x = std::max(0, cx - 2); x <= std::min(gridW - 1, cx + 2); ++x) {
+						const size_t c = size_t(z * gridW + x);
+						for (int k = cellStart[c]; k < cellStart[c + 1]; ++k) {
+							const auto& o = b.blocks[size_t(cellItems[size_t(k)])];
+							if (!o.alive || &o == &blk || o.falling || o.at.y >= blk.at.y)
+								continue;
+							if (std::abs(o.at.x - blk.at.x) < blk.size * .9f &&
+							    std::abs(o.at.z - blk.at.z) < blk.size * .9f)
+								support = std::max(support, o.at.y + o.size * .5f);
+						}
+					}
 			}
 			blk.velocity.y -= g * dt;
 			blk.at.y += blk.velocity.y * dt;
@@ -1078,7 +1191,7 @@ void ChronoSystem::DrawChallenge(GameContext& ctx) {
 		if (pile_.active && std::abs(blk.at.x - pile_.at.x) < pile_.cover &&
 		    std::abs(blk.at.z - pile_.at.z) < pile_.cover)
 			continue;
-		Engine::Vector4 c = BlockColor(blk.type, blk.id);
+		Engine::Vector4 c = BlockColor(blk.type, blk.id, blk.color);
 		if (blk.painted)
 			c = mix(c, {1, .35f, .75f, 1}, .35f);
 		if (blk.fragile > 0)

@@ -952,14 +952,18 @@ struct PileView {
 	int count = 0, golds = 0, score = 0;
 	bool newBest = false, hasNext = false, canRetryChallenge = false;
 };
-// 積み木が降り続ける秒 (多いほど長いが、長すぎないように)・降り始める時刻・1 個が落ちる秒
+// こわした数 count のうち、始めの山 (1 個 1 m) に積む数 (残りは山を包む殻: Chrono::ChallengePilePlan)
+inline int PileCore(int count) {
+	return Chrono::ChallengePilePlan(count).core;
+}
+// 始めの山の積み木が降り続ける秒 (多いほど長いが、長すぎないように)・降り始める時刻・1 個が落ちる秒
 inline constexpr float PileStart = 1.1f, PileDrop = .45f;
 inline float PileFallTime(int count) {
-	return std::clamp(1.4f + float(count) * .006f, 2.2f, 5.f);
+	return std::clamp(1.4f + float(PileCore(count)) * .006f, 2.2f, 5.f);
 }
-// i 番目の積み木が山に着く時刻 (始めはゆっくり、だんだん速く積もる)
+// 始めの山の i 番目の積み木が着く時刻 (始めはゆっくり、だんだん速く積もる)。count はこわした数
 inline float PileLand(int i, int count) {
-	return PileStart + PileFallTime(count) * std::pow((float(i) + 1) / float((std::max)(count, 1)), .8f);
+	return PileStart + PileFallTime(count) * std::pow((float(i) + 1) / float((std::max)(PileCore(count), 1)), .8f);
 }
 // 比べる物とランクが出る時刻
 inline float PileCompareAt(int count) {
@@ -980,7 +984,7 @@ inline const std::vector<Chrono::PileShell>& PileShells(int count) {
 inline int PileRows(int count) {
 	static int lastCount = -1, rows = 0;
 	if (lastCount != count) {
-		rows = Chrono::ChallengePileRows(Chrono::ChallengePileLayout(count));
+		rows = Chrono::ChallengePileRows(Chrono::ChallengePileLayout(PileCore(count)));
 		lastCount = count;
 	}
 	return rows;
@@ -1004,7 +1008,7 @@ inline int PileShellLanded(float shellAt, int k, int blocks, float age) {
 inline float PileEnd(int count) {
 	const auto& shells = PileShells(count);
 	if (shells.empty())
-		return PileCompareAt(count) + .9f;
+		return PileCompareAt(count) + 1.3f;
 	const int last = int(shells.size()) - 1;
 	return PileShellAt(count, last) + PileShellTime(last) + .3f;
 }
@@ -1021,45 +1025,70 @@ inline float PileEchoMeters(int count, float age) {
 	}
 	return top * Chrono::ChallengePileBlockCm / 100;
 }
-inline std::string PileMetersText(float m) {
-	char text[32];
-	if (m < 1000)
-		snprintf(text, sizeof(text), "%.0f m", m);
-	else
-		snprintf(text, sizeof(text), "%.1f km", m / 1000);
-	return text;
-}
-// 着いた数と、着いた段の数
+// 着いた数 (始めの山と殻を合わせて) と、始めの山の着いた段の数
 inline void PileLanded(int count, float age, int& landed, int& rows) {
 	static int lastCount = -1;
 	static std::vector<Chrono::PileSlot> slots;
 	if (lastCount != count) {
-		slots = Chrono::ChallengePileLayout(count);
+		slots = Chrono::ChallengePileLayout(PileCore(count));
 		lastCount = count;
 	}
 	landed = rows = 0;
-	for (int i = 0; i < count && age >= PileLand(i, count); ++i) {
+	for (int i = 0; i < int(slots.size()) && age >= PileLand(i, count); ++i) {
 		landed = i + 1;
 		rows = (std::max)(rows, slots[size_t(i)].row + 1);
 	}
+	const auto& shells = PileShells(count);
+	float at = PileShellAt(count, 0);
+	for (int k = 0; k < int(shells.size()) && age >= at; ++k) {
+		landed += PileShellLanded(at, k, shells[size_t(k)].blocks, age);
+		at += PileShellTime(k) * .7f;
+	}
 }
-// 比べる物 (小さい順。タイトルのならびの写真と、結果で出す名前の文字の項目)
+// 比べる物 (低い順)。身近な物はタイトルのならびの写真 (高さはその写真の tall cm)、大きな物は名前だけ (高さ m)
 struct PileReference {
 	const Sprite* sprite;
 	const char* name;
+	float meters = 0;
+	float Meters() const {
+		return sprite ? sprite->tall / 100 : meters;
+	}
 };
-inline const PileReference* PilePick(float cm) {
-	static const PileReference items[] = {{&Tsumiki, "pile.refTsumiki"},         {&Mikan, "pile.refMikan"},
-	                                      {&Nuigurumi, "pile.refNuigurumi"},     {&Kago, "pile.refKago"},
-	                                      {&Danboru, "pile.refDanboru"},         {&Neko, "pile.refNeko"},
-	                                      {&Shitsugaiki, "pile.refShitsugaiki"}, {&Inugoya, "pile.refInugoya"},
-	                                      {&Jitensha, "pile.refJitensha"},       {&Jihanki, "pile.refJihanki"},
-	                                      {&KeiCar, "pile.refKeiCar"},           {&MyHouse, "pile.refMyHouse"}};
+// 山の高さ (m) を越えた一番高い物
+inline const PileReference* PilePick(float m) {
+	static const PileReference items[] = {
+	    {&Tsumiki, "pile.refTsumiki"},       {&Mikan, "pile.refMikan"},       {&Nuigurumi, "pile.refNuigurumi"},
+	    {&Kago, "pile.refKago"},             {&Danboru, "pile.refDanboru"},   {&Neko, "pile.refNeko"},
+	    {&Shitsugaiki, "pile.refShitsugaiki"}, {&Inugoya, "pile.refInugoya"}, {&Jitensha, "pile.refJitensha"},
+	    {&Jihanki, "pile.refJihanki"},       {&KeiCar, "pile.refKeiCar"},     {&MyHouse, "pile.refMyHouse"},
+	    {nullptr, "pile.refDenchu", 12},     {nullptr, "pile.refDaibutsu", 15},
+	    {nullptr, "pile.refMansion", 30},    {nullptr, "pile.refLiberty", 46},
+	    {nullptr, "pile.refTokyoTower", 333}, {nullptr, "pile.refSkytree", 634},
+	    {nullptr, "pile.refFuji", 3776},     {nullptr, "pile.refEverest", 8849},
+	    {nullptr, "pile.refAirplane", 10000}, {nullptr, "pile.refMeteor", 100000},
+	    {nullptr, "pile.refIss", 400000},    {nullptr, "pile.refEarth", 1000000}};
 	const PileReference* pick = nullptr;
 	for (const auto& item : items)
-		if (cm > item.sprite->tall)
+		if (m > item.Meters())
 			pick = &item;
 	return pick;
+}
+// 山の高さの文字 (1m より低ければ cm、1000m からは km)
+inline std::string PileHeightText(float m) {
+	if (m < 1)
+		return SizeText(m * 100);
+	char text[32];
+	if (m < 10)
+		snprintf(text, sizeof(text), "%.2f m", m);
+	else if (m < 100)
+		snprintf(text, sizeof(text), "%.1f m", m);
+	else if (m < 1000)
+		snprintf(text, sizeof(text), "%.0f m", m);
+	else if (m < 100000)
+		snprintf(text, sizeof(text), "%.1f km", m / 1000);
+	else
+		snprintf(text, sizeof(text), "%.0f km", m / 1000);
+	return text;
 }
 // 黒い帯の大きな文字 (終了の合図と同じ見た目)。in は出てくる割合、alpha は消える割合
 inline void PileBand(Canvas& ui, const std::string& label, float cx, float y, float size, float in, float alpha) {
@@ -1077,8 +1106,10 @@ inline void PileResult(Canvas& ui, const PileView& view, float age) {
 	int landed = 0, rows = 0, fullLanded = 0, fullRows = 0;
 	PileLanded(count, age, landed, rows);
 	PileLanded(count, 1e9f, fullLanded, fullRows);
+	// (始めの山の高さ。殻を積む間は PileEchoMeters)
 	const float nowCm = float(rows) * Chrono::ChallengePileBlockCm,
-	            fullCm = float(fullRows) * Chrono::ChallengePileBlockCm;
+	            fullCm = PileShells(count).empty() ? float(fullRows) * Chrono::ChallengePileBlockCm
+	                                               : PileEchoMeters(count, 1e9f) * 100;
 	const float compareAt = PileCompareAt(count), end = PileEnd(count);
 	// 終了の合図 (大きさの結果と同じ)
 	if (age < 1.15f)
@@ -1089,7 +1120,10 @@ inline void PileResult(Canvas& ui, const PileView& view, float age) {
 		Plate(ui, {24 + dx, 20, 420, 396}, Cream, 3, 6);
 		ui.Text(view.stage, 46 + dx, 32, 20, Black, Jp);
 		ui.Text(Str("pile.heading"), 46 + dx, 60, 24, Black, Jp);
-		const std::string value = SizeText(nowCm);
+		// 山の高さは 1 つの数で出す: こわした積み木が積もる間はその高さ、そのあと同じ積み木で山を包んで積み続ける間は、包んだ山のてっぺん
+		const bool shells = count > 0 && !PileShells(count).empty();
+		const float nowM = shells && age >= PileShellAt(count, 0) ? PileEchoMeters(count, age) : nowCm / 100;
+		const std::string value = PileHeightText(nowM);
 		const auto space = value.find(' ');
 		const std::string number = value.substr(0, space),
 		                  unit = space == std::string::npos ? "" : value.substr(space + 1);
@@ -1111,29 +1145,26 @@ inline void PileResult(Canvas& ui, const PileView& view, float age) {
 		stat(
 		    Str("pile.score"),
 		    std::to_string(int(float(view.score) * Clamp01(float(landed) / float((std::max)(1, count))))), "", 46 + dx);
-		// 比べる物: 山の高さを越えた一番大きい実物の写真と「〜より高い！」
-		if (age > compareAt) {
-			const float a = EaseOut((age - compareAt) / .3f);
-			if (const auto* ref = PilePick(fullCm)) {
-				const float h = 46, w = h * ref->sprite->aspect;
-				ui.Photo(SpritePath(ref->sprite->name), {46 + dx, 342 - h * a, w, h * a});
-				ui.Text(Str(ref->name) + Str("pile.taller"), 58 + dx + w, 308, 24, WithAlpha(Black, a), Jp);
+		// 比べる物: 山が積み終わったら、最後の高さを越えた一番高い物 (写真のある物は写真も) と「〜より高い！」
+		const float compareShow = shells ? end - .2f : compareAt;
+		if (age > compareShow) {
+			const float a = EaseOut((age - compareShow) / .3f);
+			const float finalM = shells ? PileEchoMeters(count, 1e9f) : fullCm / 100;
+			if (const auto* ref = PilePick(finalM)) {
+				float w = 0;
+				if (ref->sprite) {
+					const float h = 46;
+					w = h * ref->sprite->aspect + 12;
+					ui.Photo(SpritePath(ref->sprite->name), {46 + dx, 342 - h * a, w - 12, h * a});
+				}
+				ui.Text(Str(ref->name) + Str("pile.taller"), 46 + dx + w, 308, 24, WithAlpha(Black, a), Jp);
 			} else
 				ui.Text(Str("pile.small"), 46 + dx, 308, 24, WithAlpha(Black, a), Jp);
-		}
-		// 宇宙まで積もる山の高さ: 本当の山の高さの下に「積もり積もって ○○」
-		if (count > 0 && !PileShells(count).empty() && age > PileShellAt(count, 0)) {
-			const float a = EaseOut((age - PileShellAt(count, 0)) / .3f);
-			const std::string& head = Str("pile.echo");
-			ui.Text(head, 46 + dx, 370, 22, WithAlpha(Black, a), Jp);
-			ui.Text(
-			    PileMetersText(PileEchoMeters(count, age)), 56 + dx + ui.Width(head, 22, Jp), 354, 40,
-			    WithAlpha(Black, a), Num);
 		}
 		// ランクの判 (大きさの結果と同じ赤い丸)
 		if (age > compareAt + .2f) {
 			const float pop = Overshoot((age - compareAt - .2f) / .28f), r = 52 * pop;
-			const std::string rank = Chrono::ChallengePileRank(fullCm);
+			const std::string rank = Chrono::ChallengePileRank(count);
 			ui.Dot(372 + dx, 120, r, Red);
 			ui.Big(
 			    rank, 372 + dx - ui.BigWidth(rank, 72 * pop, NumBig, NumBigBase) * .5f, 120 - 36 * pop, 72 * pop, White,
@@ -1154,15 +1185,18 @@ inline void PileResult(Canvas& ui, const PileView& view, float age) {
 		if (crossed(compareAt + .5f))
 			PlayUISound(UISound::Confirm);
 	}
-	// 殻まで積み終わったら、どこまでとどいたか (チリも積もれば山となるの帯の下に、同じ黒い帯)
-	if (count > 0 && !PileShells(count).empty() && age > end - .2f) {
-		const float m = PileEchoMeters(count, 1e9f);
-		const char* key = m < 1000     ? "pile.reachSky"
-		                  : m < 10000  ? "pile.reachCloud"
-		                  : m < 100000 ? "pile.reachEdge"
-		                               : "pile.reachSpace";
-		PileBand(ui, Str(key), 862, 104, 38, EaseOut((age - end + .2f) / .2f), 1);
-		if (crossed(end - .2f))
+	// どこまでとどいたか (チリも積もれば山となるの帯の下に、同じ黒い帯。山の高さで決まる。殻を積むときは積み終わってから)
+	const float reachAt = PileShells(count).empty() ? compareAt + .8f : end - .2f;
+	if (count > 0 && age > reachAt) {
+		const float m = fullCm / 100;
+		const char* key = m < 300       ? "pile.reachHill"
+		                  : m < 1000    ? "pile.reachSky"
+		                  : m < 10000   ? "pile.reachCloud"
+		                  : m < 100000  ? "pile.reachEdge"
+		                  : m < 1000000 ? "pile.reachSpace"
+		                                : "pile.reachEarth";
+		PileBand(ui, Str(key), 862, 104, 38, EaseOut((age - reachAt) / .2f), 1);
+		if (crossed(reachAt))
 			PlayGulp(true);
 	}
 	// ボタン (演出が終わってから)。途中は「とばす」(ボタンと同じ黒い札)

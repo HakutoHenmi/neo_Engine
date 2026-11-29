@@ -315,6 +315,10 @@ struct MotifModel {
 	std::array<Vec, 3> axes{Vec{1, 0, 0}, Vec{0, 1, 0}, Vec{0, 0, 1}};
 	float scale = 1;
 	bool mirrored = false, emblem = false;
+	// 進むと回る物か: 横 (x) 向きの軸のまわりに、pivot を通って回る (その場で回る物は pivot = pos)。radius は回る半径 (進んだ長さ ÷ 半径 = 回る角度)
+	bool spin = false;
+	Vec pivot{};
+	float radius = 0;
 };
 namespace MotifShapeDetail {
 inline float VecDot(Vec a, Vec b) {
@@ -413,10 +417,22 @@ inline std::vector<SdfPart> BuildSocketParts(
 			               std::abs(VecDot(m.axes[2], q.normal)) * h.z);
 			m.pos = q.pos + q.normal * (out * MotifModelOut - minHalf * MotifSurfaceInset);
 			m.emblem = socket.emblem;
+			if (socket.spin) {
+				m.spin = true;
+				// 横向きの軸の輪 (車輪) は輪の中心のまわりに輪ごと回る。それ以外はその場で回る
+				const Vec center = Mul(socket.at, scale);
+				const bool wheel = socket.pattern == MotifPattern::Ring && std::abs(Norm(socket.axis).x) > .9f;
+				m.pivot = wheel ? Vec{m.pos.x, center.y, center.z} : m.pos;
+				m.radius = wheel ? std::sqrt((m.pos.y - center.y) * (m.pos.y - center.y) +
+				                             (m.pos.z - center.z) * (m.pos.z - center.z))
+				                 : size;
+				m.radius = std::max(m.radius, size);
+			}
 			placed.push_back(m);
 			if (socket.mirror) {
 				MotifModel l = m;
 				l.pos.x = -l.pos.x;
+				l.pivot.x = -l.pivot.x;
 				for (auto& a : l.axes)
 					a.x = -a.x;
 				l.mirrored = true;
@@ -432,8 +448,10 @@ inline std::vector<SdfPart> BuildSocketParts(
 		p.center.y -= low;
 		p.pivot = p.center;
 	}
-	for (auto& m : placed)
+	for (auto& m : placed) {
 		m.pos.y -= low;
+		m.pivot.y -= low;
+	}
 	if (models)
 		*models = std::move(placed);
 	return parts;

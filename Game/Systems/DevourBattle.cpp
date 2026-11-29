@@ -418,18 +418,75 @@ int ChronoSystem::AddChallengeScore(int points, V at, const std::string& label) 
 
 // ---- 衝撃 (能力の当たり) ----
 // 衝撃を受ける相手の一覧: チャレンジの物
-std::vector<ChronoSystem::BattleTarget> ChronoSystem::CollectBattleTargets() const {
-	std::vector<BattleTarget> out;
+const std::vector<ChronoSystem::BattleTarget>& ChronoSystem::CollectBattleTargets() const {
+	static const std::vector<BattleTarget> none;
 	// (変形武器を作る画面の見本の撃ち方は、相手を持たない: 隠してあるチャレンジの物を狙わない)
 	if (battle_.phase == BattleStep::Craft)
+		return none;
+	auto& out = targetCache_;
+	if (targetCacheFrame_ == battleFrame_)
 		return out;
+	targetCacheFrame_ = battleFrame_;
+	out.clear();
 	out.reserve(battle_.blocks.size());
 	// 積み木 (硬い積み木は重い相手)
 	for (const auto& blk : battle_.blocks)
 		if (blk.alive)
 			out.push_back(
 			    {BattleTargetKind::Block, blk.id, blk.at, blk.size * .6f, blk.type == BlockType::Hard, false});
+	// 横の升目に分ける (升は unit の 4 倍)
+	targetCellStart_.clear();
+	targetCellItems_.clear();
+	targetGridW_ = targetGridH_ = 0;
+	targetMaxRadius_ = 0;
+	if (!out.empty()) {
+		float x0 = 1e30f, z0 = 1e30f, x1 = -1e30f, z1 = -1e30f;
+		for (const auto& t : out) {
+			x0 = std::min(x0, t.at.x);
+			z0 = std::min(z0, t.at.z);
+			x1 = std::max(x1, t.at.x);
+			z1 = std::max(z1, t.at.z);
+			targetMaxRadius_ = std::max(targetMaxRadius_, t.radius);
+		}
+		targetGridCell_ = std::max(battle_.unit * 4, 1e-3f);
+		targetGridX_ = x0;
+		targetGridZ_ = z0;
+		targetGridW_ = std::clamp(int((x1 - x0) / targetGridCell_) + 1, 1, 1024);
+		targetGridH_ = std::clamp(int((z1 - z0) / targetGridCell_) + 1, 1, 1024);
+		auto cellOf = [&](const BattleTarget& t) {
+			const int cx = std::clamp(int((t.at.x - x0) / targetGridCell_), 0, targetGridW_ - 1),
+			          cz = std::clamp(int((t.at.z - z0) / targetGridCell_), 0, targetGridH_ - 1);
+			return cz * targetGridW_ + cx;
+		};
+		targetCellStart_.assign(size_t(targetGridW_ * targetGridH_ + 1), 0);
+		for (const auto& t : out)
+			++targetCellStart_[size_t(cellOf(t)) + 1];
+		for (size_t c = 1; c < targetCellStart_.size(); ++c)
+			targetCellStart_[c] += targetCellStart_[c - 1];
+		targetCellItems_.resize(out.size());
+		std::vector<int> fill(targetCellStart_.begin(), targetCellStart_.end() - 1);
+		for (int i = 0; i < int(out.size()); ++i)
+			targetCellItems_[size_t(fill[size_t(cellOf(out[size_t(i)]))]++)] = i;
+	}
 	return out;
+}
+
+void ChronoSystem::BattleTargetsNear(float x0, float z0, float x1, float z1, std::vector<int>& out) const {
+	out.clear();
+	if (targetGridW_ <= 0)
+		return;
+	const float r = targetMaxRadius_;
+	const int cx0 = std::max(0, int(std::floor((x0 - r - targetGridX_) / targetGridCell_))),
+	          cz0 = std::max(0, int(std::floor((z0 - r - targetGridZ_) / targetGridCell_))),
+	          cx1 = std::min(targetGridW_ - 1, int(std::floor((x1 + r - targetGridX_) / targetGridCell_))),
+	          cz1 = std::min(targetGridH_ - 1, int(std::floor((z1 + r - targetGridZ_) / targetGridCell_)));
+	for (int cz = cz0; cz <= cz1; ++cz)
+		for (int cx = cx0; cx <= cx1; ++cx) {
+			const size_t c = size_t(cz * targetGridW_ + cx);
+			for (int k = targetCellStart_[c]; k < targetCellStart_[c + 1]; ++k)
+				out.push_back(targetCellItems_[size_t(k)]);
+		}
+	std::sort(out.begin(), out.end());
 }
 
 bool ChronoSystem::NearestBattleTarget(
@@ -461,7 +518,24 @@ int ChronoSystem::EmitBattleImpact(
 	++b.tally.emitted[a];
 	++b.tally.effects[a][size_t(impact.effect)];
 	int count = 0;
-	for (const auto& t : CollectBattleTargets()) {
+	// 衝撃の範囲を囲む横の四角の近くの相手だけを調べる (積み木の街には 9000 個ほどある)
+	const auto& targets = CollectBattleTargets();
+	std::vector<int> nearby;
+	{
+		const Vec from = impact.at;
+		float x0 = from.x, z0 = from.z, x1 = from.x, z1 = from.z, grow = impact.reach;
+		if (impact.shape == ImpactShape::Segment) {
+			x0 = std::min(from.x, impact.to.x);
+			x1 = std::max(from.x, impact.to.x);
+			z0 = std::min(from.z, impact.to.z);
+			z1 = std::max(from.z, impact.to.z);
+			grow = impact.width;
+		} else if (impact.shape == ImpactShape::Strip)
+			grow = std::max(impact.reach, impact.back) + impact.width;
+		BattleTargetsNear(x0 - grow, z0 - grow, x1 + grow, z1 + grow, nearby);
+	}
+	for (int index : nearby) {
+		const auto& t = targets[size_t(index)];
 		if (impact.limit > 0 && count >= impact.limit)
 			break;
 		if (impact.only != 0 && t.id != impact.only)
@@ -1484,6 +1558,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	const auto& stage = CurrentDevourStage();
 	const float dt = std::clamp(ctx.dt, 0.f, .05f);
 	b.frameDt = dt;
+	++battleFrame_;
 	if (lifeHitStop_ > 0) {
 		lifeHitStop_ -= dt;
 		ctx.renderer->SetWorldFrozen(true);
@@ -1776,8 +1851,23 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		if (BlocksStageActive())
 			at.y = BlocksSettle(at, body.at, R, dt, b.fallSpeed, b.groundSlope);
 		else {
+			b.stuckTime = 0;
 			at.y = InkGround(at) + 1.25f;
 			b.fallSpeed = 0;
+		}
+		// 積み木の街ではまったら抜け出す: 進もうとしている (入力の 1 割より) のに、落ちていない間ずっと動けなかったら、
+		// 0.5 秒で近くの空いた所へ出す (坂や橋に上から落ちて、どの向きへも進めなくなったときのため)
+		if (BlocksStageActive()) {
+			const float want = Length(V{move.x, 0, move.z}), got = Length(V{at.x - body.at.x, 0, at.z - body.at.z});
+			if (want > R * .002f && got < want * .1f && b.fallSpeed <= 0)
+				b.stuckTime += dt;
+			else
+				b.stuckTime = 0;
+			if (b.stuckTime > .5f) {
+				b.stuckTime = 0;
+				if (UnstickBlocksBody(at, R))
+					b.fallSpeed = 0;
+			}
 		}
 		const V moved = (at - body.at) * (1 / std::max(dt, 1e-4f));
 		body.at = at;
@@ -2168,11 +2258,21 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 						v = BodyTiltApply(v);
 						return right * v.x + V{0, v.y, 0} + f * v.z;
 					};
-					const V local = WeaponShapePose(b.weaponShape, m.pos, b.weaponPose);
-					V origin = local;
 					// (液体が形に寄るのは少し遅れるので、モデルは形になって MotifModelDelay 秒たってから出す。先に出ると体の外に浮いて見える)
 					const float s =
 					    m.scale * grow * std::clamp((b.weaponAge - MotifModelDelay) / MotifModelFade, 0.f, 1.f);
+					// 車輪・履帯の物: 進んだ長さ ÷ 回る半径 だけ、横 (x) 向きの軸のまわりに回す (前へ進むと上の側が前へ動く向き)。
+					// 車輪の輪は輪の中心のまわりに場所ごと回り、その場で回る物は向きだけが回る
+					V pos = m.pos;
+					if (m.spin) {
+						const float a = b.wheelTravel / std::max(m.radius * scale, .05f), c = std::cos(a), sn = std::sin(a);
+						auto roll = [&](V v) { return V{v.x, v.y * c - v.z * sn, v.y * sn + v.z * c}; };
+						pos = m.pivot + roll(m.pos - m.pivot);
+						for (auto& axis : axes)
+							axis = roll(axis);
+					}
+					const V local = WeaponShapePose(b.weaponShape, pos, b.weaponPose);
+					V origin = local;
 					const float offs[3] = {
 					    mid.x * kk + prof->look.center.x, mid.y * kk + prof->look.center.y,
 					    mid.z * kk + prof->look.center.z};

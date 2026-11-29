@@ -566,7 +566,8 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 		g.models.clear();
 		if (motif && !h3)
 			for (const auto& m : models)
-				g.models.push_back({uint8_t(m.item), m.pos * k, m.axes, m.scale * k, m.mirrored, m.emblem});
+				g.models.push_back({uint8_t(m.item), m.pos * k, m.axes, m.scale * k, m.mirrored, m.emblem, m.spin,
+				                    m.pivot * k, m.radius * k});
 		const Vec glo = g.lo, ghi = g.lo + Vec{float(g.nx), float(g.ny), float(g.nz)} * g.cell;
 		// (F5) 部品ごとの動きと支点 (形の座標に直す)
 		g.pieces.clear();
@@ -796,6 +797,10 @@ UI::Rect CraftPlusButton(int boost) {
 constexpr float kHoldDelay = .35f, kHoldRateMin = 8, kHoldRateMax = 60, kHoldRamp = 1.6f;
 // cm に変える演出の秒
 constexpr float kConvertTime = 1.9f;
+// 作る画面を開いてから入力を受け始めるまでの秒と、そのあと何も押していない秒
+constexpr float kCraftInputDelay = .5f, kCraftInputQuiet = .3f;
+// 作る画面の見本で、車輪・履帯の物を回して見せる速さ (1 秒に進む長さ)
+constexpr float kCraftPreviewRoll = 1.5f;
 // 左下の札の下の帯: cm の巻尺 (左の端・右の端・上・高さ)
 constexpr float kTapeLeft = 43, kTapeRight = 747, kTapeTop = 664, kTapeHeight = 33;
 // 升 i の光の玉の進み (0 はまだ、1 は器に着いた)。升ごとに少しずつ遅らせる
@@ -1066,6 +1071,19 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 		if (c.age >= c.hold)
 			FinishWeaponCraft();
 		return;
+	}
+	// 開いてすぐの入力は受けない: 残り時間で自動で開いたとき、成長の間の攻撃の連打 (左クリック・パッド)・R・Enter が
+	// 材料選びに漏れて、最初から材料が入ってしまわないように。kCraftInputDelay 秒たち、そのあと kCraftInputQuiet 秒
+	// マウスのボタン・パッドのボタン・決定のキーを何も押していなかったら受け始める (ImGui のクリックは数フレーム遅れて届くこともある)
+	if (!c.inputReady) {
+		bool busy = false;
+		if (auto* in = Engine::Input::GetInstance())
+			busy = in->IsMouseDown(0) || in->IsMouseDown(1) || in->PadDown(0xFFFF) || in->Down(DIK_RETURN) ||
+			       in->Down(DIK_SPACE) || in->Down(DIK_R) || in->Down(DIK_BACK);
+		c.inputQuiet = busy ? 0.f : c.inputQuiet + dt;
+		if (c.age < kCraftInputDelay || c.inputQuiet < kCraftInputQuiet)
+			return;
+		c.inputReady = true;
 	}
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	const int n = int(c.bags.size());
@@ -1758,7 +1776,7 @@ ChronoSystem::BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	s.at = body.at + dir * (R * .9f);
 	{
 		// (撃ち出す所の地面は、体より少し上の面まで見る: 上り坂や段の前では、その面の上から撃ち出す (坂の中から出すと、すぐ当たって消える))
-		const float ground = InkGround(V{s.at.x, body.at.y + unit * BlocksEdgeRise, s.at.z});
+		const float ground = ShotGround(V{s.at.x, body.at.y + unit * BlocksEdgeRise, s.at.z});
 		s.at.y = std::max(body.at.y + R * .45f, ground + std::max(unit * FuseLaunchHeight, radius * .6f));
 	}
 	// (山なりの弾の上がり方: 一番高い所が FuseArcApex を越えない。速い弾が間の積み木を飛び越えないように)
@@ -1767,7 +1785,7 @@ ChronoSystem::BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	s.velocity = dir * speed + V{0, roll || flying ? 0.f : lift, 0};
 	if (roll) {
 		s.rolling = true;
-		s.at.y = InkGround(s.at) + radius;
+		s.at.y = ShotGround(s.at) + radius;
 	}
 	s.damage = BattleThrowDamage * ChallengePowerNow() * power * (1 + FuseDamageHeavy * float(L(FuseTrait::Heavy)));
 	s.hits = 1 + FusePierceHits * L(FuseTrait::Pierce) + L(FuseTrait::Heavy);
@@ -1898,7 +1916,7 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 			const float g = unit * FuseGravity * (L(FuseTrait::Float) > 0 ? .35f : 1.f), T = FuseMortarTime;
 			const V d = to - s.at;
 			// (着くのは弾の下の面が地面に触れたとき (真ん中が半径の半分の高さ)。真ん中を地面に合わせると、大きな弾ほど手前に落ちる)
-			const float dy = InkGround(to) + s.radius * .5f - s.at.y;
+			const float dy = ShotGround(to) + s.radius * .5f - s.at.y;
 			s.velocity = {d.x / T, (dy + .5f * g * T * T) / T, d.z / T};
 			s.life = T + 2;
 			push(s);
@@ -1918,7 +1936,7 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 				const float a = aim + (float(k % 5) - 2) * .35f, dist = unit * (5 + 2.5f * float(k / 5 + (k % 2)));
 				at = body.at + Forward(a, 0) * dist;
 			}
-			s.at = {at.x, InkGround(at) + unit * FuseRainHeight * (1 + .15f * float(k)), at.z};
+			s.at = {at.x, ShotGround(at) + unit * FuseRainHeight * (1 + .15f * float(k)), at.z};
 			s.velocity = {0, -unit * 16, 0};
 			s.rolling = false;
 			s.bounces = 0;
@@ -1945,7 +1963,7 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 			BattleShot s = MakeFusedShot(aim);
 			const float a = aim + (shots > 1 ? (float(k) / float(shots - 1) - .5f) * 1.2f : 0.f);
 			const V at = body.at + Forward(a, 0) * (R * 1.4f + unit * (2.5f + .8f * float(k % 3)));
-			s.at = {at.x, InkGround(at) + s.radius, at.z};
+			s.at = {at.x, ShotGround(at) + s.radius, at.z};
 			s.velocity = {};
 			s.rolling = false;
 			s.bounces = 0;
@@ -2090,6 +2108,17 @@ void ChronoSystem::TickBattleWeapons(GameContext& ctx, float dt) {
 		if (b.weaponShape == 0)
 			pose = {};
 	}
+	// 車輪・履帯の物を回す: 体の前の向きに進んだ長さを足す (作る画面の見本では、止まっていても回って見えるようにゆっくり進める)
+	{
+		const auto& body = life_.bodies[0];
+		V f{body.forward.x, 0, body.forward.z};
+		const float len = Length(f);
+		const float speed =
+		    b.phase == BattleStep::Craft
+		        ? kCraftPreviewRoll
+		        : (len > .01f ? (body.velocity.x * f.x + body.velocity.z * f.z) / len : 0.f);
+		b.wheelTravel += speed * dt;
+	}
 }
 
 // 爆発と分裂 (当たったとき・落ちたとき)。分裂は 1 回だけ (分かれた弾はもう分かれない)
@@ -2192,7 +2221,7 @@ void ChronoSystem::EndFusedShot(GameContext& ctx, BattleShot& s) {
 			t.visual = s.visual;
 			t.itemRadius = s.radius;
 			t.at = s.at;
-			t.at.y = InkGround(t.at);
+			t.at.y = ShotGround(t.at);
 			V f{s.velocity.x, 0, s.velocity.z};
 			t.dir = Length(f) > .01f ? Unit(f) : V{0, 0, 1};
 			t.radius = R * BattleTowerHalf * .7f * float(s.lv[size_t(FuseTrait::Wall)]);
@@ -2212,6 +2241,14 @@ void ChronoSystem::EndFusedShot(GameContext& ctx, BattleShot& s) {
 }
 
 // 変形武器の弾: 性質ごとに動き、当たる
+// 弾の下の地面の高さ。作る画面の見本では、ステージの起伏ではなく見本の箱の平らな床 (体の立つ高さ) にする
+// (見本のスライムはステージの中に立っているので、坂や段の地面を使うと、向きによって弾がすぐ地面に着いて消え、見本の窓に映らない)
+float ChronoSystem::ShotGround(V at) const {
+	if (battle_.phase == BattleStep::Craft)
+		return life_.bodies[0].at.y - 1.25f;
+	return InkGround(at);
+}
+
 void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	auto& b = battle_;
 	const auto& body = life_.bodies[0];
@@ -2238,7 +2275,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	bool triggered = false;
 	if (pattern == FusePattern::Mine) {
 		s.velocity = {};
-		s.at.y = InkGround(s.at) + s.radius;
+		s.at.y = ShotGround(s.at) + s.radius;
 		BattleTarget close;
 		triggered = s.age > .25f && NearestBattleTarget(s.at, unit * FuseMineReach, close);
 		if (std::fmod(s.age, .5f) < dt)
@@ -2300,7 +2337,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	// 上下: 転がる・浮く・放物線 (衛星と罠は動きを上で決めた)
 	if (stays) {
 	} else if (s.rolling) {
-		s.at.y = InkGround(s.at) + s.radius;
+		s.at.y = ShotGround(s.at) + s.radius;
 		s.velocity.y = 0;
 		if (L(FuseTrait::Roll) == 0) {
 			const float k = std::exp(-ChallengeThrowRoll * dt);
@@ -2314,7 +2351,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	} else if (flying) {
 		// (ふわふわの弾も、地面の積み木 1 段に当たれる高さで揺れる)
 		const float want =
-		    InkGround(s.at) + R * .6f +
+		    ShotGround(s.at) + R * .6f +
 		    (L(FuseTrait::Float) > 0 ? unit * (FuseFloatHeight + FuseFloatWave * std::sin(s.age * 3)) : 0.f);
 		s.at.y += (want - s.at.y) * std::min(1.f, dt * 4);
 		s.velocity.y = 0;
@@ -2327,7 +2364,8 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		// 壁に当たったら、跳ねる・転がる・戻る弾は跳ね返り、ほかは終わる
 		V hit, n;
 		bool wall = false;
-		if (BlocksSweep(before, s.at, unit * ChallengeBlocksStep, hit, n, wall)) {
+		// (作る画面の見本の弾は、ステージの橋・坂・壁に当てない: 見本は無地の箱の中で撃って見せる)
+		if (b.phase != BattleStep::Craft && BlocksSweep(before, s.at, unit * ChallengeBlocksStep, hit, n, wall)) {
 			if (L(FuseTrait::Bounce) > 0 && s.bounces > 0 && !s.rolling && !flying) {
 				// 跳ねる弾: 当たった面 (床・坂・壁) の向きで跳ね返る (坂でも壁でも同じ決まり)。床や坂では跳ねた数を数え、爆発する弾は爆発する
 				const float into = Dot(s.velocity, n);
@@ -2364,16 +2402,16 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	}
 	// 積み木の街: 着地しない弾 (体のまわりを回る衛星・宙を飛ぶ弾・転がる弾) は、地面・坂・橋の中に入らない
 	// (体の高さに合わせて回る衛星や、地面からの高さへ遅れて追いつく弾が、上り坂や丘の中を通らないように)
-	if (BlocksStageActive() && (pattern == FusePattern::Orbit || flying || s.rolling)) {
-		const float floor = InkGround(s.at) + s.radius * .5f;
+	if ((BlocksStageActive() || b.phase == BattleStep::Craft) && (pattern == FusePattern::Orbit || flying || s.rolling)) {
+		const float floor = ShotGround(s.at) + s.radius * .5f;
 		if (s.at.y < floor)
 			s.at.y = floor;
 	}
 	// 床に落ちた: 跳ねる・転がり始める (当たれる数が残っていれば)・終わる。落ちた所に体液
 	if (!s.rolling && !flying && !stays) {
-		const float floor = InkGround(s.at) + s.radius * .5f;
+		const float floor = ShotGround(s.at) + s.radius * .5f;
 		// (着くのは下りているときだけ。上がっている途中に床より下とすると、大きな弾が撃った瞬間に着いて終わる)
-		if (s.at.y < floor && (s.velocity.y <= 0 || s.at.y < InkGround(s.at))) {
+		if (s.at.y < floor && (s.velocity.y <= 0 || s.at.y < ShotGround(s.at))) {
 			s.at.y = floor;
 			if (s.bounces > 0) {
 				--s.bounces;
@@ -2390,7 +2428,8 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		}
 	}
 	// 積み木の街・ステージの縁: 跳ねる・転がる弾は跳ね返る。ほかは終わる
-	{
+	// (作る画面の見本の弾は見ない: 見本のスライムはステージの外にいるので、縁で押し戻すと弾が全部ステージの縁へ飛んで、見本の窓に映らない)
+	if (b.phase != BattleStep::Craft) {
 		const V c = b.arenaAt;
 		bool out = false;
 		V n{};
@@ -2931,6 +2970,7 @@ void ChronoSystem::TickWeaponCheck(GameContext& ctx, float dt, V& input) {
 		b.velocity = {};
 		// 的: 地面の積み木の横一列 (硬さは十分にして、壊れずに当たった数を数える)
 		b.blocks.clear();
+		InvalidateBattleTargets();
 		if (c.sub == 1 || c.sub == 2) {
 			const float ahead = c.sub == 1 ? 4.f : 11.f;
 			for (int k = -3; k <= 3; ++k) {
@@ -2942,6 +2982,7 @@ void ChronoSystem::TickWeaponCheck(GameContext& ctx, float dt, V& input) {
 				b.blocks.push_back(blk);
 			}
 		}
+		InvalidateBattleTargets();
 		UseBattleWeapon(ctx);
 		c.fired = true;
 	}
