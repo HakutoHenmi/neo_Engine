@@ -212,7 +212,8 @@ bool ChronoSystem::SaveSlimeLab() {
 		    {"clears", lifeClears_},
 		    {"devourBests", devourBests_},
 		    {"devourStage", devourStage_},
-		    {"challengeBests", challengeBests_}};
+		    {"challengeBests", challengeBests_},
+		    {"tutorialSeen", tutorialSeen_}};
 		// 図鑑の記録 (Collection::Add が書く) は残す
 		try {
 			std::ifstream old(path);
@@ -269,6 +270,8 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 					if (data.contains("devourBests") && data["devourBests"].is_array())
 						for (size_t i = 0; i < devourBests_.size() && i < data["devourBests"].size(); ++i)
 							devourBests_[i] = std::max(0.f, data["devourBests"][i].get<float>());
+					// 一度だけ出す説明のうち、もう見たもの (TutorialHint の組み合わせ)
+					tutorialSeen_ = std::max(0, data.value("tutorialSeen", 0));
 					// 変形チャレンジの自己ベスト (ステージとチャレンジの組ごと)
 					if (data.contains("challengeBests") && data["challengeBests"].is_object())
 						for (const auto& [key, value] : data["challengeBests"].items())
@@ -2520,7 +2523,7 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 		else if (life_.messageAge > 0)
 			UI::Scale::Notice(
 			    ui, life_.message, 640,
-			    devour_ && !finished_ && devourClock_.flash > 0 && devourTutorial_.step < 0 ? UI::Scale::RankNoticeY
+			    devour_ && !finished_ && devourClock_.flash > 0 && DevourTutorialQuiet() ? UI::Scale::RankNoticeY
 			                                                                                : 130.f);
 		DrawSignalUI(ctx);
 		DrawLifeEnemyMarkers(ctx);

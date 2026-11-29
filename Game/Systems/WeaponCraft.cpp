@@ -8,14 +8,15 @@
 //    スライムの体 (流体の粒子) は撃つ間この形に変形する。材料が 1 つでも違えば、並べる順が違っても違う形になる
 //  - 回数の制限はない。押している間、連射の間隔ごとに撃つ。撃ち方 (扇・連なり・全方位・衛星・大砲・降り注ぎ・槍・置き罠・挟み撃ち) は
 //    性質の組み合わせで決まり (FusePatternOf)、性質でスライムの体も変わる (速さ・体当たり・狙いの補正・歩いた跡の塗り)
-// 操作 (作る画面): 材料: クリック / Enter / A で入れる・右クリック / Backspace / B で 1 つ戻す・R / Y でおまかせ・Space / START で決定。
-//   割り振り: − ＋ / ←→ で 1 つずつ (長押しで速く)・1〜3 / ↑↓ で行・右クリック / B で戻る・Space / START で挑戦
+// 操作 (作る画面): 材料: クリック / Enter / A で入れる・右クリック / Backspace / B で 1 つ戻す・R / Y でおまかせ・Space / LB＋RB の同時押しで決定。
+//   割り振り: − ＋ / ←→ で 1 つずつ (長押しで速く)・1〜3 / ↑↓ で行・右クリック / B で戻る・Space / LB＋RB の同時押しで挑戦 (パッドの START はポーズ)
 #include "ChronoSystemInternal.h"
 #include "../Data/Collection.h"
 #include "../Chrono/WeaponShapeSdf.h"
 #include "../Chrono/WeaponShapeGrammar.h"
 #include "../Chrono/MotifShape.h"
 #include "../Chrono/WeaponShapeMetrics.h"
+#include "../UI/CoachUI.h"
 #include <filesystem>
 #include <tuple>
 #include <fstream>
@@ -809,6 +810,36 @@ float ConvertProgress(float age, int i, int n) {
 	return std::clamp((age - .15f - gap * float(i)) / .55f, 0.f, 1.f);
 }
 constexpr UI::Rect kAutoButton{770, 648, 180, 52}, kGoButton{966, 648, 274, 52};
+// 作る画面の操作のキー (左下の案内・右下のボタン・初めての説明で同じ絵を出す。UpdateWeaponCraft の入力と合わせる)
+const UI::Scale::InputKey kKeyAdd{"mouse_left,keyboard_enter", "xbox_button_a"},
+    kKeyRemove{"mouse_right,keyboard_backspace", "xbox_button_b"}, kKeyAuto{"keyboard_r", "xbox_button_y"},
+    kKeyDecide{"keyboard_space", "xbox_lb,xbox_rb"}, kKeyBoost{"keyboard_arrows_horizontal", "xbox_dpad_horizontal"},
+    kKeyRow{"keyboard_arrows_vertical", "xbox_dpad_vertical"}, kKeySkip{"mouse_left,keyboard_enter", "xbox_button_a"};
+// パッドの「決定」「挑戦」: LB と RB の同時押し (START はポーズを開くので使わない)。
+// 片方を押した瞬間に、もう片方も押していれば決める
+bool PadBothShoulders() {
+	auto* in = Engine::Input::GetInstance();
+	constexpr uint32_t lb = XINPUT_GAMEPAD_LEFT_SHOULDER, rb = XINPUT_GAMEPAD_RIGHT_SHOULDER;
+	return in && in->PadDown(lb) && in->PadDown(rb) && in->PadTrigger(lb | rb);
+}
+// パッドで遊んでいるときに、決定のキーに添える押し方
+std::string DecideHow() {
+	return UI::UsingPad() ? "同時押し" : "";
+}
+// 操作の案内を横に並べる (キーの絵・押し方・名前)。右の端の X を返す
+float CraftPrompts(UI::Canvas& ui, const std::vector<UI::Scale::Prompt>& prompts, float x, float y, float size) {
+	const bool pad = UI::UsingPad();
+	for (size_t i = 0; i < prompts.size(); ++i) {
+		if (i)
+			x += 18;
+		x = UI::Scale::DrawPrompt(ui, prompts[i], x, y, size, pad);
+	}
+	return x;
+}
+// 初めての説明のページの数 (材料選び・割り振り)
+constexpr int kCraftCoachPages = 4, kBoostCoachPages = 2;
+// 説明の 2 ページ目の例の材料 (性質が全部混ざる例: 貫通・速い + 転がる・重い + 追尾)
+constexpr const char* kCraftExample[] = {"enpitsu", "bowling_ball", "kami_hikoki"};
 // 性質の色 (札の性質の印)
 Engine::Vector4 TraitColor(int t) {
 	static constexpr Engine::Vector4 c[] = {
@@ -1085,6 +1116,18 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			return;
 		c.inputReady = true;
 	}
+	// 初めての材料選びと割り振りでは、先に説明を出す (読んでいる間は画面を触らせない。一度だけ)
+	if (coach_.hint == 0 && c.step == 0 && TutorialHintWanted(HintCraft))
+		OpenCoach(HintCraft);
+	if (coach_.hint == 0 && c.step == 2 && TutorialHintWanted(HintBoost))
+		OpenCoach(HintBoost);
+	if (coach_.hint == HintCraft || coach_.hint == HintBoost) {
+		auto* in = Engine::Input::GetInstance();
+		const bool pressed = UI::Pressed(DIK_RETURN) || UI::Pressed(DIK_SPACE) || UI::PadPressed(XINPUT_GAMEPAD_A) ||
+		                     (in && in->IsMouseTrigger(0));
+		TickCoach(dt, coach_.hint == HintCraft ? kCraftCoachPages : kBoostCoachPages, pressed);
+		return;
+	}
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	const int n = int(c.bags.size());
 	const CraftGrid grid = CraftGridFor(n);
@@ -1119,7 +1162,7 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 	c.stepAge += dt;
 	for (auto& flash : c.levelFlash)
 		flash += dt;
-	const bool confirm = UI::Pressed(DIK_SPACE) || UI::PadPressed(XINPUT_GAMEPAD_START) || ui.MouseClick(kGoButton);
+	const bool confirm = UI::Pressed(DIK_SPACE) || PadBothShoulders() || ui.MouseClick(kGoButton);
 	const bool back = UI::Pressed(DIK_BACK) || UI::PadPressed(XINPUT_GAMEPAD_B) ||
 	                  (input && !UI::UsingPad() && input->IsMouseTrigger(1));
 	// ---- 1. 材料を 3 つ選ぶ ----
@@ -1483,14 +1526,14 @@ void ChronoSystem::DrawWeaponCraftSelection(UI::Canvas& ui, int filled) const {
 		                        : c.step == 1   ? std::string("集めた物を cm に変えています…")
 		                                        : std::string("レベルが上がると強くなる");
 		ui.Text(top, 330, 590, 17, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
-		const std::string line1 = c.step == 1 ? std::string("クリックで飛ばす")
-		                          : pad       ? std::string("← → 割り振る (長押しで速く)   ↑↓ 選ぶ")
-		                                      : std::string("− ＋ で割り振る (長押しで速く)   1〜3・↑↓ 選ぶ");
-		const std::string line2 = c.step == 1 ? std::string("")
-		                          : pad       ? std::string("B 材料選びに戻る   START 挑戦")
-		                                      : std::string("右クリック 材料選びに戻る   Space 挑戦");
-		ui.Text(line1, 330, 614, 15, Black, Jp);
-		ui.Text(line2, 330, 636, 15, Black, Jp);
+		// (操作はキーの絵で出す。マウスでは − ＋ のボタンも押せる)
+		if (c.step == 1)
+			CraftPrompts(ui, {{kKeySkip, "飛ばす"}}, 330, 616, 15);
+		else {
+			CraftPrompts(
+			    ui, {{kKeyBoost, "割り振る", pad ? "" : "− ＋ でも"}, {kKeyRow, "行を選ぶ"}}, 330, 612, 15);
+			CraftPrompts(ui, {{kKeyRemove, "材料選びに戻る"}, {kKeyDecide, "挑戦", DecideHow()}}, 330, 644, 15);
+		}
 		return;
 	}
 	if (n > 0) {
@@ -1513,10 +1556,8 @@ void ChronoSystem::DrawWeaponCraftSelection(UI::Canvas& ui, int filled) const {
 		                              : std::string("材料がそろった！「決定」で残りの物を全部 cm に変える");
 		ui.Text(where, 56, 630, 20, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
 	}
-	const std::string help = UI::UsingPad()
-	                             ? "A 入れる   B 戻す   Y おまかせ   START 決定"
-	                             : "クリック・Enter 入れる   右クリック・Backspace 戻す   R おまかせ   Space 決定";
-	ui.Text(help, 56, 664, 17, Black, Jp);
+	CraftPrompts(
+	    ui, {{kKeyAdd, "入れる"}, {kKeyRemove, "1 つ戻す"}, {kKeyAuto, "おまかせ"}, {kKeyDecide, "決定", DecideHow()}}, 56, 660, 16);
 }
 
 void ChronoSystem::DrawWeaponCraftSockets(UI::Canvas& ui, const BattleWeapon& weapon) const {
@@ -1716,7 +1757,6 @@ void ChronoSystem::DrawWeaponCraft(GameContext& ctx) {
 	using namespace UI::Scale;
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	const auto& c = battle_.craft;
-	const float t = c.age;
 	FillAround(ui, {0, 0, 1280, 720}, kPreview, UI::WithAlpha(Yellow, .95f));
 	ui.Big("変形武器をつくろう", 40, 10, 64, Black, JpBig, JpBigBase);
 	ui.Text(
@@ -1734,16 +1774,128 @@ void ChronoSystem::DrawWeaponCraft(GameContext& ctx) {
 	// ---- 右下: 材料を選ぶ間は おまかせ・決定、割り振る間は 戻る・挑戦 (演出の間は出さない) ----
 	if (c.step == 1)
 		return;
+	DrawWeaponCraftButtons(ui, weapon);
+	// 初めての説明 (升の数などの文字も含めて、一番上に重ねる)
+	{
+		UI::Coach::OnTop top(ctx.renderer);
+		DrawCraftCoach(ui);
+	}
+}
+
+void ChronoSystem::DrawWeaponCraftButtons(UI::Canvas& ui, const BattleWeapon& weapon) const {
+	using namespace UI::Scale;
+	const auto& c = battle_.craft;
+	const float t = c.age;
+	const bool pad = UI::UsingPad();
+	// ボタンの左にキーの絵、残りの幅の真ん中に名前
+	auto label = [&](UI::Rect r, const UI::Scale::InputKey& key, const std::string& text, float size,
+	                 Engine::Vector4 ink, float alpha) {
+		const float chip = 34, kx = r.x + 12, right = KeyChip(ui, key, kx, r.y + (r.h - chip) * .5f, chip, pad, alpha);
+		const float w = ui.Width(text, size, Jp), tx = right + std::max(10.f, (r.x + r.w - right - w) * .5f);
+		ui.Text(text, tx, r.y + (r.h - size) * .5f - 3, size, ink, Jp);
+	};
 	Plate(ui, kAutoButton, Cream);
-	ui.Text(
-	    c.step == 0 ? "おまかせ" : "戻る", kAutoButton.x + (c.step == 0 ? 40 : 62), kAutoButton.y + 10, 24, Black, Jp);
+	label(kAutoButton, c.step == 0 ? kKeyAuto : kKeyRemove, c.step == 0 ? "おまかせ" : "戻る", 24, Black, 1);
 	const float pulse = .5f + .5f * std::sin(t * 5);
 	const bool ready = c.step == 2 || weapon.filled >= CraftParts;
 	// (材料がそろうまでは、薄い札に薄い文字)
 	Plate(ui, kGoButton, ready ? Red : Cream, 3, ready ? 5 + 2 * pulse : 3);
-	ui.Text(
-	    c.step == 0 ? "決定！" : "これで挑戦！", kGoButton.x + (c.step == 0 ? 98 : 56), kGoButton.y + 9, 26,
-	    ready ? White : UI::WithAlpha(Black, .3f), Jp);
+	label(
+	    kGoButton, kKeyDecide, c.step == 0 ? "決定！" : "これで挑戦！", 26, ready ? White : UI::WithAlpha(Black, .3f),
+	    ready ? 1.f : .35f);
+}
+
+// 初めての材料選びと割り振りの説明: 説明する所へ窓を縮め、ページを替えると窓が次の所へ動く
+void ChronoSystem::DrawCraftCoach(UI::Canvas& ui) const {
+	namespace S = UI::Scale;
+	namespace C = UI::Coach;
+	const auto& k = coach_;
+	if (k.hint != HintCraft && k.hint != HintBoost)
+		return;
+	const bool pad = UI::UsingPad();
+	auto text = [](const char* key) -> const std::string& {
+		return Data::Text("ui_text.json", std::string("tutorial.") + key);
+	};
+	const bool craft = k.hint == HintCraft;
+	// ページごとの窓
+	auto focus = [&](int page) -> UI::Rect {
+		if (craft) {
+			switch (page) {
+			case 0:
+				return {40, 130, 710, 436};
+			case 1:
+				return {kCard.x + 8, kCard.y + 42, kPreview.x - kCard.x - 16, 236};
+			case 2:
+				return C::Grow(CraftSocket(0), 8);
+			default:
+				return {40, 584, 1200, 116};
+			}
+		}
+		return page == 0 ? UI::Rect{40, 584, 710, 116} : C::Grow(UI::Rect{CraftBoostRow(0).x, CraftBoostRow(0).y, CraftBoostRow(0).w, CraftBoostRow(2).y + CraftBoostRow(2).h - CraftBoostRow(0).y}, 6);
+	};
+	C::Card card;
+	card.head = text(craft ? "craftHead" : "boostHead");
+	card.page = k.page;
+	card.count = craft ? kCraftCoachPages : kBoostCoachPages;
+	card.next = text(k.page + 1 < card.count ? "next" : "close");
+	if (craft) {
+		switch (k.page) {
+		case 0:
+			card.body = text("craft1");
+			card.subs = {text("craft1Sub")};
+			break;
+		case 1: {
+			card.body = text("craft2");
+			// 例の 3 つの物の絵と、それぞれの性質 (collection.json の能力から引く)
+			for (const char* id : kCraftExample) {
+				const int index = Collection::IndexOf(id);
+				if (index < 0)
+					continue;
+				const auto& entry = Collection::Entries()[size_t(index)];
+				std::string traits;
+				for (FuseTrait tr : FuseTraitsOf(BattleActionOf(entry.action, entry.battle)))
+					if (tr != FuseTrait::Count)
+						traits += (traits.empty() ? "" : "・") + std::string(FuseTraitName(tr));
+				card.icons.push_back({Collection::ImagePath(entry), traits});
+			}
+			card.iconJoin = "＋";
+			card.foot = {"→ " + text("craft2Sub"), text("craft2Sub2")};
+			break;
+		}
+		case 2:
+			card.body = text("craft3");
+			card.subs = {text("craft3Sub")};
+			break;
+		default:
+			card.body = text("craft4");
+			card.subs = {text("craft4Sub")};
+			card.keys = {
+			    {kKeyAdd, text("craftAdd")},
+			    {kKeyRemove, text("craftRemove")},
+			    {kKeyAuto, text("craftAuto")},
+			    {kKeyDecide, text("craftDecide"), DecideHow()}};
+			break;
+		}
+	} else if (k.page == 0) {
+		card.body = text("boost1");
+		card.subs = {text("boost1Sub")};
+	} else {
+		card.body = text("boost2");
+		card.subs = {text("boost2Sub")};
+		card.keys = {
+		    {kKeyBoost, text("boostAdd")},
+		    {kKeyRow, text("boostRow")},
+		    {kKeyRemove, text("boostBack")},
+		    {kKeyDecide, text("boostGo"), DecideHow()}};
+	}
+	C::Page page;
+	page.focused = true;
+	page.to = focus(k.page);
+	page.from = k.page == 0 ? C::Screen : focus(k.page - 1);
+	page.age = k.age;
+	page.total = k.total;
+	page.first = k.page == 0;
+	C::Present(ui, card, page, pad);
 }
 
 // ---- チャレンジで使う ----

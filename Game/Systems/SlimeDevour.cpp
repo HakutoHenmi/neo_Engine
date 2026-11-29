@@ -1532,7 +1532,7 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 		hud.pulse = devourSizePulse_;
 		// ランクの知らせ: 残りの割合と、添える次の目標。チュートリアルの札と重なるので、その間は出さない
 		hud.flash =
-		    devourTutorial_.step < 0 ? std::clamp(devourClock_.flash / UI::Scale::RankFlashSeconds, 0.f, 1.f) : 0.f;
+		    DevourTutorialQuiet() ? std::clamp(devourClock_.flash / UI::Scale::RankFlashSeconds, 0.f, 1.f) : 0.f;
 		if (rank > 0)
 			hud.flashNote = rank >= goalCount ? std::string("Sランク達成！")
 			                                  : (rank == 1 ? std::string("クリア！ ") : std::string()) + "次は " +
@@ -1660,7 +1660,7 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 	{
 		UI::Scale::Prompt prompt;
 		float x, y;
-		if (!life_.lab && devourTutorial_.step != 1 && GimmickNearPrompt(prompt) &&
+		if (!life_.lab && !DevourTutorialPaused() && GimmickNearPrompt(prompt) &&
 		    DevourScreen(ctx, body.at + V{0, DevourBodyRadius(body.mass) * .9f + 1, 0}, x, y) && y > 90)
 			UI::Scale::PromptBubble(ui, prompt, x, std::min(y, 540.f), prompt.locked ? 0.f : std::sin(life_.age * 6));
 	}

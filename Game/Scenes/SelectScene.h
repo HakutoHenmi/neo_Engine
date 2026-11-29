@@ -5,6 +5,7 @@
 #include "Graphics/Renderer.h"
 #include "Core/WindowDX.h"
 #include "../UI/ScaleUI.h"
+#include <array>
 #include <chrono>
 #include <vector>
 
@@ -31,7 +32,12 @@ private:
 	void DrawMenu();
 	// 選んでいるステージへ出発する (未解放なら揺らして知らせる)
 	void Confirm();
+	// 出発する (選んだステージを保存して、スライムが跳んで本編へ)
+	void Leave();
 	void PreloadStageMusic(int stage);
+	// 部屋の始め方を選ぶ札 (チュートリアルあり / なし): 入力と描画
+	void UpdateStartChoice();
+	void DrawStartChoice(UI::Canvas&);
 
 	// ウィンドウ・描画のエンジン側オブジェクト
 	Engine::WindowDX* dx_ = nullptr;
@@ -42,6 +48,12 @@ private:
 	float slimeX_ = 0, slimeWidth_ = 140;
 	// 画面を開いてからの秒・未解放を決定したときの揺れ・出発の経過 (負なら出発前)
 	float age_ = 0, shake_ = 0, leaving_ = -1;
+	// 部屋の始め方を選ぶ札: 選んでいる札 (-1 なら閉じている。0 チュートリアルあり・1 なし)・開いてからの秒・
+	// 札ごとの持ち上がり (選ぶと 1 へ近づく)・決めたか (出発の間も札を出しておく)
+	int startChoice_ = -1;
+	float startAge_ = 0;
+	std::array<float, 2> startLift_{};
+	bool startChosen_ = false;
 	std::chrono::steady_clock::time_point lastTime_{};
 };
 

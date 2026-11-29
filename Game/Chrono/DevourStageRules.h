@@ -32,6 +32,15 @@ inline bool StageWalkable(Vec p, float margin, const std::vector<StageLot>& lots
 	}
 	return true;
 }
+// 部屋のステージの始め方 (ステージ選択で選ぶ。同じ起動の間は覚えていて、やり直しでも同じ始め方):
+//   Full: ベッドの下から始め、チュートリアルの説明を全部出す (前に見た説明も出す)
+//   Skip: ベッドの下を飛ばして収納ケースの上から始め、チュートリアルの説明を出さない (カウントダウンだけ)
+// ステージ選択を通らない起動 (確認用の起動オプション) は Full
+enum class RoomStart : uint8_t { Full, Skip };
+inline RoomStart& ChosenRoomStart() {
+	static RoomStart start = RoomStart::Full;
+	return start;
+}
 // map は "room" (部屋) か "slope" (坂の町)。half は部屋の半分の大きさ (坂の町は町の大きさで決まるので 0)
 // battleColor: 戦闘フェーズの専用の広いステージの床の色 (DevourBattle.cpp)
 struct DevourStage {
