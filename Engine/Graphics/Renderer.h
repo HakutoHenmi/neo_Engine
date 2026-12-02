@@ -757,12 +757,25 @@ public:
 	static constexpr uint32_t kTrailFluidStart = 32000, kTrailFluidCapacity = 16000;
 	// 水専用の流体 (たまる水)。プレイヤーのスライムと同じ PBF の計算と体積の描画を、水の性質 (水の相) で使う。
 	// 種類の値 kPoolWaterType で出すと、ほかの水しぶきと分けた専用の粒の範囲に入り、時間で消えない (いっぱいになると古い粒から出口へ戻る)
-	static constexpr uint32_t kPoolFluidStart = kTrailFluidStart + kTrailFluidCapacity, kPoolFluidCapacity = 24576;
+	// kPoolFluidCapacity: 標準の数 (坂の町の放水と水のデモの初期値)。kPoolFluidMaxCapacity: 水のデモで増やせる上限。
+	// 粒のバッファは上限まで取るが、シミュレーションは実際に使った番号までしか回さないので、ほかのシーンの負荷は変わらない
+	static constexpr uint32_t kPoolFluidStart = kTrailFluidStart + kTrailFluidCapacity, kPoolFluidCapacity = 24576,
+	                          kPoolFluidMaxCapacity = 98304;
 	static constexpr float kPoolWaterType = 1.3f;
+	// たまる水の粒の数 (専用の範囲のうち使う数) と、粒の間隔の倍率 (1 = 標準)。
+	// 変えたら流体を空にしてから出し直す (大きさの違う粒を混ぜると PBF の近傍がそろわない)。
+	// 間隔はシミュレーションでは emitColor.y、ボリュームのコンピュートでは debugMode の欄で渡す
+	static constexpr float kPoolWaterSpacingMin = .6f, kPoolWaterSpacingMax = 2.f;
+	uint32_t poolWaterParticles_ = kPoolFluidCapacity;
+	float poolWaterSpacing_ = 1.f;
+	void SetPoolWater(uint32_t particles, float spacing) {
+		poolWaterParticles_ = (std::clamp)(particles, 1u, kPoolFluidMaxCapacity);
+		poolWaterSpacing_ = (std::clamp)(spacing, kPoolWaterSpacingMin, kPoolWaterSpacingMax);
+	}
 	static bool IsPoolWater(float type) {
 		return type > 1.25f && type < 1.35f;
 	}
-	uint32_t gpuFluidMaxParticles_ = kPoolFluidStart + kPoolFluidCapacity;
+	uint32_t gpuFluidMaxParticles_ = kPoolFluidStart + kPoolFluidMaxCapacity;
 	uint32_t gpuFluidEmitCursorPool_ = kPoolFluidStart;
 	// 流体を細かく描く範囲 (箱庭など)。設定するとスライムがいなくても体積の升をこの箱に合わせ、遠くの水の升は使わない
 	bool fluidVolumeFocusActive_ = false;

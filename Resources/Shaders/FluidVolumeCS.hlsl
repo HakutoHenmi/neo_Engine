@@ -153,9 +153,12 @@ void BuildShapes(uint3 id : SV_DispatchThreadID) {
     float3 mean=0;
     float3x3 moment=(float3x3)0;
     uint neighbours=0;
-    const float gridCell=.4f; // ソルバーの SMOOTHING_RADIUS のセルに合わせる (filterAxis がバケット数を運ぶ)。
+    // たまる水は粒の間隔の倍率 (PoolWaterSpacing) で、探す範囲と形の大きさをまとめて拡大・縮小する。
+    // 密度は 1 / 体積なので、体積も 3 乗で大きくすれば、重ねた密度 (水面の高さ) は同じになる
+    const float s=(p.type>1.25f&&p.type<1.35f)?PoolWaterSpacing():1.f;
+    const float gridCell=.4f*s; // ソルバーの SMOOTHING_RADIUS のセルに合わせる (filterAxis がバケット数を運ぶ)。
     int3 cell=(int3)floor(p.position/gridCell);
-    const float searchRadius=1.1f;
+    const float searchRadius=1.1f*s;
     float nearestDistance=searchRadius;
     float3 localPosition=p.position-(float3)cell*gridCell;
     [loop] for(int z=-3;z<=3;++z) [loop] for(int y=-3;y<=3;++y) [loop] for(int x=-3;x<=3;++x) {
@@ -190,13 +193,13 @@ void BuildShapes(uint3 id : SV_DispatchThreadID) {
     float3 axes=sqrt(max(variance,maxVariance*0.0625f));
     axes/=pow(axes.x*axes.y*axes.z,1.0f/3.0f);
     bool spray=water && !supported && neighbours==0;
-    axes=clamp(axes*.65f,max(voxelSize*1.25f,0.28f),1.1f);
+    axes=clamp(axes*.65f*s,max(voxelSize*1.25f,0.28f*s),1.1f*s);
     float3 center=p.position+mean*0.2f;
     // 列の固有ベクトルが、逆の楕円体の変換の行になる。
     float3x3 transform=transpose(vectors);
     // 接触した水は膜であり、空中のしずくではない。体積を保つ。
     if (supported) {
-        float radius=neighbours>0 ? clamp(nearestDistance*1.8f,0.65f,1.1f) : 0.5f;
+        float radius=neighbours>0 ? clamp(nearestDistance*1.8f,0.65f*s,1.1f*s) : 0.5f*s;
         // 広がる消火栓の膜は薄く連続した膜: 広く平たいカーネルでつなげ、
         // まばらな外れは玉にならずに薄くなっていく。
         if(hydrant&&!hosePlain)radius=neighbours>0?clamp(nearestDistance*3.f,1.2f,2.f):.7f;
@@ -207,18 +210,18 @@ void BuildShapes(uint3 id : SV_DispatchThreadID) {
         float3 along=normalize(p.velocity);
         float3 across=normalize(cross(along,abs(along.y)<0.9f ? float3(0,1,0) : float3(1,0,0)));
         transform=float3x3(across,cross(along,across),along);
-        axes=float3(0.32f,0.32f,clamp(nearestDistance*1.25f,0.65f,1.1f));
+        axes=float3(0.32f,0.32f,clamp(nearestDistance*1.25f,0.65f,1.1f))*s;
     }
     shape.row0=float4(transform[0]/axes.x,center.x);
     shape.row1=float4(transform[1]/axes.y,center.y);
     shape.row2=float4(transform[2]/axes.z,center.z);
-    float volume=FluidReconstructionVolume(p.type,p.density);
+    float volume=FluidReconstructionVolume(p.type,p.density)*s*s*s;
     // ボクセルより薄い膜はサンプリングで消えてしまう。支えのある膜には
     // ボクセル 1 個分の再構成の広がりを与える。シミュレーションの質量は変えない。
     // 消火栓の膜は実際の水の体積を保たなければならない。隣との距離から体積を
     // 推定すると、まばらなしぶきが広がるにつれて大きくなった。
     if (supported && neighbours>0 && !(hydrant&&!hosePlain))
-        volume=max(volume,min(nearestDistance,0.65f)*min(nearestDistance,0.65f)*voxelSize);
+        volume=max(volume,min(nearestDistance,0.65f*s)*min(nearestDistance,0.65f*s)*voxelSize);
     float amplitude=(315.0f/(64.0f*3.14159265f))*volume/(axes.x*axes.y*axes.z);
     // 離れた小さなスライムの群れも、ゲーム上は見える質量を表す。
     if (!water && neighbours<3) amplitude=max(amplitude,0.7f);
@@ -339,7 +342,8 @@ void SplatFarWater(uint3 id:SV_DispatchThreadID){
         // 粗いセルは再構成の広がりが大きいだけで、水が増えるわけではない。
         // 粒子ごとに密度の下限を設けると、着地したしぶきの数サンプルが
         // 実際の流れから離れた 1 m 幅の水たまりになってしまう。
-        float volume=FluidReconstructionVolume(p.type,p.density);
+        float poolScale=(p.type>1.25f&&p.type<1.35f)?PoolWaterSpacing():1.f;
+        float volume=FluidReconstructionVolume(p.type,p.density)*poolScale*poolScale*poolScale;
         amplitude=(315.f/(64.f*3.14159265f))*volume*saturate(p.color.a)/(axes.x*axes.y*axes.z);
     }else{
         // 速い空中の噴流には、サンプルの間をボクセル未満で覆う範囲がまだ要る。

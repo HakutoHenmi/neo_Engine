@@ -1,5 +1,6 @@
 #include "WaterDioramaDemoScene.h"
 #include "../Components/RenderComponents.h"
+#include "../UI/GameUI.h"
 #include "Core/Input.h"
 #include "Time/TimeManager.h"
 #include "../../externals/DirectXTex/DirectXTex.h"
@@ -12,8 +13,43 @@
 namespace Game {
 
 WaterDioramaDemoScene::~WaterDioramaDemoScene() {
-	if (auto* renderer = Engine::Renderer::GetInstance())
+	if (auto* renderer = Engine::Renderer::GetInstance()) {
 		renderer->ClearFluidVolumeFocus();
+		// ほかのシーンには標準の大きさと数で渡す
+		renderer->SetPoolWater(Engine::Renderer::kPoolFluidCapacity, 1.f);
+	}
+}
+
+// 粒の大きさか数が変わったら、水を空にして新しい値で出し直す (大きさの違う粒を混ぜない)
+void WaterDioramaDemoScene::ApplyPoolWater(float spacing, uint32_t particles) {
+	spacing = std::clamp(
+	    std::round(spacing / kSpacingStep) * kSpacingStep, Engine::Renderer::kPoolWaterSpacingMin,
+	    Engine::Renderer::kPoolWaterSpacingMax);
+	particles = std::clamp(particles, kCountStep, Engine::Renderer::kPoolFluidMaxCapacity);
+	if (std::abs(spacing - spacing_) < 1e-4f && particles == particles_)
+		return;
+	spacing_ = spacing;
+	particles_ = particles;
+	if (auto* renderer = Engine::Renderer::GetInstance())
+		renderer->SetPoolWater(particles_, spacing_);
+	ResetFluidPreview();
+}
+
+// 粒が標準より多いときは、同じ時間でたまるように出す速さも同じ割合で上げる (標準以下ならシーンの値のまま)。
+// シーンのエミッターは Initialize の後で読み込まれるので、毎フレーム Update から合わせる
+void WaterDioramaDemoScene::ApplyEmitRate() {
+	auto& registry = GetComponents();
+	for (auto entity : GetRegistry().view<FluidEmitterComponent>()) {
+		auto& emitter = registry.get<FluidEmitterComponent>(entity);
+		if (baseEmitRate_ <= 0)
+			baseEmitRate_ = emitter.emitCountPerFrame;
+		// 出口の広さは同じなので、詰められる数 (大きさの 2 乗に反比例) より多くは出さない。
+		// 出しすぎると出口で粒が押し合い、しずくが空へ飛び散る
+		const float ratio = std::clamp(
+		    float(particles_) / float(Engine::Renderer::kPoolFluidCapacity), 1.f,
+		    std::max(1.f, 1.f / (spacing_ * spacing_)));
+		emitter.emitCountPerFrame = int(std::round(float(baseEmitRate_) * ratio));
+	}
 }
 
 void WaterDioramaDemoScene::Initialize(Engine::WindowDX* dx, const Engine::SceneParameters& params) {
@@ -27,6 +63,14 @@ void WaterDioramaDemoScene::Initialize(Engine::WindowDX* dx, const Engine::Scene
 		Engine::Renderer::GetInstance()->SetFluidProfilerEnabled(true);
 		last_ = std::chrono::steady_clock::now();
 	}
+	// 粒は標準の大きさと数から始める (--water-demo-spacing=倍率 / --water-demo-particles=数 で起動時に変えられる)
+	if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--water-demo-spacing="))
+		spacing_ = std::clamp(
+		    float(_wtof(at + 21)), Engine::Renderer::kPoolWaterSpacingMin, Engine::Renderer::kPoolWaterSpacingMax);
+	if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--water-demo-particles="))
+		particles_ = std::clamp(uint32_t(_wtoi(at + 23)), kCountStep, Engine::Renderer::kPoolFluidMaxCapacity);
+	if (auto* renderer = Engine::Renderer::GetInstance())
+		renderer->SetPoolWater(particles_, spacing_);
 	// プレイヤーのいない箱庭: ゲームのシステムは動かさず、流体と描画だけを動かす
 	SetIsPlaying(false);
 	ResetFluidPreview();
@@ -34,6 +78,7 @@ void WaterDioramaDemoScene::Initialize(Engine::WindowDX* dx, const Engine::Scene
 }
 
 void WaterDioramaDemoScene::Update() {
+	ApplyEmitRate();
 	GameScene::Update();
 	const float dt = std::clamp(Engine::TimeManager::GetInstance().GetUnscaledDeltaTime(), 0.f, .1f);
 	auto* input = Engine::Input::GetInstance();
@@ -68,6 +113,13 @@ void WaterDioramaDemoScene::Update() {
 				emitter.enabled = !emitter.enabled;
 			}
 		}
+		// Z・X: 粒の大きさ、C・V: 粒の数
+		const float grow = float(input->Trigger(DIK_X)) - float(input->Trigger(DIK_Z));
+		const int more = int(input->Trigger(DIK_V)) - int(input->Trigger(DIK_C));
+		if (grow != 0 || more != 0)
+			ApplyPoolWater(
+			    spacing_ + grow * kSpacingStep,
+			    uint32_t(std::max(0, int(particles_) + more * int(kCountStep))));
 	}
 	// 触っていない間はゆっくり回る
 	idle_ = steered ? 0.f : idle_ + dt;
@@ -85,6 +137,30 @@ void WaterDioramaDemoScene::Draw() {
 	if (auto* renderer = Engine::Renderer::GetInstance())
 		renderer->SetFluidVolumeFocus({-7.6f, -.6f, -7.6f}, {7.6f, 7.f, 7.6f});
 	GameScene::Draw();
+	// 板 (四角形) は Draw の中でしか描かれないので、操作の案内もここで描く
+	DrawPanel();
+}
+
+// 左上に今の粒の大きさ・数と操作を出す (撮影中は出さない)
+void WaterDioramaDemoScene::DrawPanel() {
+	auto* renderer = Engine::Renderer::GetInstance();
+	if (!renderer || capture_)
+		return;
+	UI::Canvas ui(renderer);
+	ui.Rounded({24, 24, 560, 226}, {.025f, .045f, .055f, .82f}, 16);
+	ui.Label("WATER DIORAMA", 44, 40, 18, UI::Lime);
+	char line[96];
+	snprintf(line, sizeof(line), "粒の大きさ  x%.1f", spacing_);
+	ui.Text(line, 44, 66, 24, UI::Paper, UI::JapaneseFont);
+	snprintf(line, sizeof(line), "粒の数  %u", particles_);
+	ui.Text(line, 300, 66, 24, UI::Paper, UI::JapaneseFont);
+	// 水の体積は 数 × 大きさの 3 乗。標準 (x1.0・24576 粒) の約 2 倍を超えると箱からあふれる
+	const float volume = float(particles_) / float(Engine::Renderer::kPoolFluidCapacity) * spacing_ * spacing_ * spacing_;
+	snprintf(line, sizeof(line), "水の量  標準の %.1f 倍", volume);
+	ui.Text(line, 44, 100, 20, volume > 2.f ? UI::Gold : UI::Paper, UI::JapaneseFont);
+	ui.Text("Z / X  大きさ　　C / V  数", 44, 140, 20, UI::Lime, UI::JapaneseFont);
+	ui.Text("R  空にする　　Space  止める / 流す", 44, 172, 20, UI::Paper, UI::JapaneseFont);
+	ui.Text("右ドラッグ・A / D  回る　　ホイール・W / S  近づく", 44, 204, 18, UI::Paper, UI::JapaneseFont);
 }
 
 void WaterDioramaDemoScene::Capture(const std::wstring& path) {

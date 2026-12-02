@@ -82,6 +82,7 @@ void GameScene::Initialize(Engine::WindowDX* dx, const Engine::SceneParameters& 
 	// 戦闘 BGM を流す (スライム本編は ChronoSystem::Reset がステージの曲を流すので、別の曲を展開しない)
 	if (!chronoMode_)
 		Music::Play(Music::Battle);
+
 	// 本編では GPU の流体を最初の状態に戻す
 	if (chronoMode_)
 		renderer_->ResetGPUFluid();

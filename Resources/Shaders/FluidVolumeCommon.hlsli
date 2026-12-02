@@ -14,6 +14,8 @@ cbuffer VolumeSettings : register(b1) {
     float3 volumeOrigin; float voxelSize;
     uint3 volumeSize; uint particleCount;
     float3 previousOrigin; float historyValid;
+    // debugMode: 描画 (FluidRaymarch) では表示の切り替え。コンピュートでは使わないので、
+    // たまる水の粒の間隔の倍率を入れる (PoolWaterSpacing。FluidVolume.cpp で差し替える)
     float frameDt; float isoValue; float filterAxis; float debugMode;
     float4 phaseColor[3];
     float3 playerBodyCenter; float playerDecoration;
@@ -26,6 +28,9 @@ cbuffer VolumeSettings : register(b1) {
     float4 sunDirection; // xyz: 日光の進む向き。w: 強さ (0 = なし)。
 #endif
 };
+#ifndef FLUID_VOLUME_CORE
+float PoolWaterSpacing() { return debugMode > 0 ? debugMode : 1.0f; }
+#endif
 uint VolumePhase(float type) {
     if (type < 0.5f || (type > 2.5f && type < 3.5f) || type>=4.0f) return 0;
     return type > 1.5f && type < 2.5f ? 1 : 2;
