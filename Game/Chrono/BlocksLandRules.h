@@ -369,7 +369,7 @@ inline const BlocksLand& CityLand() {
 }
 
 // ---- ステージの種類 ----
-// 積み木クラッシャーのステージ: 積み木の街 (ふだん) と、お菓子の城 (タイトルの隠しコマンドの札・--blocks-land=candy で選ぶ)。
+// 積み木クラッシャーのステージ: 積み木の街とお菓子の城 (ふだんはランダム。タイトルの隠しコマンドの札・--blocks-land=id で決められる)。
 // どちらも同じ部品 (四角い塔・丸い塔・丘・すり鉢・こぶ・帯) で作るので、体の止め方・弾の当たり方・見た目の作り方は同じ。色と並べ方だけが違う
 enum class BlocksLandKind : uint8_t { City, Candy, Count };
 inline constexpr int BlocksLandKindCount = int(BlocksLandKind::Count);

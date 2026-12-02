@@ -6,7 +6,8 @@
     { "group": "Game Flow", "label": "City Stage", "scene": "Game", "stage": "", "note": "Slime city stage (main game)" },
     { "group": "Demos", "label": "Slime Player Demo", "scene": "SlimePlayerDemo", "stage": "Resources/Scenes/slime_player_demo.json", "note": "Movement, jumping, all eight forms, hit splitting and reset (F5)" },
     { "group": "Demos", "label": "Assignment Demo", "scene": "Assignment", "stage": "", "note": "Skinning, animation blending, bones, GPU particles" },
-    { "group": "Demos", "label": "Fluid Sandbox", "scene": "Game", "stage": "Resources/Scenes/fluid_sandbox.json", "note": "Glass tank and water preview" }
+    { "group": "Demos", "label": "Fluid Sandbox", "scene": "Game", "stage": "Resources/Scenes/fluid_sandbox.json", "note": "Glass tank and water preview" },
+    { "group": "Demos", "label": "Water Diorama", "scene": "WaterDioramaDemo", "stage": "Resources/Scenes/water_diorama.json", "note": "Water pours from the rocks and fills the box; Z/X particle size, C/V particle count" }
   ],
   "hostedScenes": [
     "Title",

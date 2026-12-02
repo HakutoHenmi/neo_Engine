@@ -239,7 +239,12 @@ float RestDensity(float type,uint original) {
     float volume = (type < 0.5f && coreMode >= 2.0f) ? (coreMode>=4.0f?clamp(coreFlowSpeed/100.0f,.05f,2.0f):max(1.0f, coreFlowSpeed / 100.0f)) : 1.0f;
     return FluidRestDensity(type) / volume;
 }
+// たまる水 (Renderer::kPoolWaterType) の粒の間隔の倍率。シミュレーションの間は emitColor.y が空いているので、
+// Renderer::SetPoolWater の値をそこで受け取る (0 は倍率 1)。放出のパスでは色が入るので、ここを呼ばない
+bool IsPoolWater(float type){return type>1.25f&&type<1.35f;}
+float PoolWaterSpacing(){return emitColor.y>0?emitColor.y:1.f;}
 float ParticleSpacing(float type,uint original){
+    if(IsPoolWater(type))return PoolWaterSpacing();
     return type<.5f&&pad8>.5f?pow(275.f/max(MorphTargets[MorphData[8192+original].target].density,1e-6f),1.f/3.f):1.f;
 }
 float3 ChronoTransportVelocity() {
@@ -1186,7 +1191,9 @@ float3 ProjectCollisions(float3 position, float particleType) {
     if(particleType>1.05f&&particleType<1.25f&&emitColor.w<.5f)position.y=max(position.y,.22f);
     [loop] for (uint k=0; k<min(aabbCount,128U); ++k) {
         if(coreMode>=4&&particleType<.5f&&emitStartIndex!=0&&AABBs[k].max.y<=SlimeGroundHeight(position)+.4f)continue;
-        float3 lo=AABBs[k].min-0.2f, hi=AABBs[k].max+0.2f;
+        // 箱から離す距離は粒の半径ほど (たまる水は粒の大きさに合わせる)
+        float margin=IsPoolWater(particleType)?.2f*PoolWaterSpacing():.2f;
+        float3 lo=AABBs[k].min-margin, hi=AABBs[k].max+margin;
         if (all(position>lo) && all(position<hi)) {
             float3 a=position-lo, b=hi-position;
             float3 distances=min(a,b);

@@ -6926,6 +6926,8 @@ void Renderer::UpdateGPUFluid(float dt) {
 	}
 	// 坂の町の放水の地面の高さの表があるか (emitColor の w はソルバーで使われていない。x は武器の経路の時刻)
 	cb.emitColor.w = terrainEntries ? 1.f : 0.f;
+	// y: たまる水の粒の間隔の倍率 (FluidSimCS の PoolWaterSpacing)
+	cb.emitColor.y = poolWaterSpacing_;
 	list_->SetComputeRoot32BitConstants(0, 48, &cb, 0);
 	// ヒットストップ中でも、表面の再構成のために現在の格子を作る。
 	if (cb.dt <= 0.0f) {
@@ -7197,9 +7199,9 @@ void Renderer::EmitGPUFluid(
 			    (std::min)(effectParticleEnd, startIndex + (attack ? kHydrantAttackParticles : kHydrantGuardParticles));
 			cursorPtr = attack ? &hydrantAttackCursor_ : &hydrantGuardCursor_;
 		} else if (IsPoolWater(type)) {
-			// 水専用の流体: 専用の範囲を順に使う (いっぱいなら古い粒から出口へ戻る)
+			// 水専用の流体: 専用の範囲のうち SetPoolWater の数だけを順に使う (いっぱいなら古い粒から出口へ戻る)
 			startIndex = kPoolFluidStart;
-			endIndex = (std::min)(gpuFluidMaxParticles_, kPoolFluidStart + kPoolFluidCapacity);
+			endIndex = (std::min)(gpuFluidMaxParticles_, kPoolFluidStart + poolWaterParticles_);
 			cursorPtr = &gpuFluidEmitCursorPool_;
 		} else
 			startIndex = kPlayerFluidParticles + kHydrantWaterParticles;

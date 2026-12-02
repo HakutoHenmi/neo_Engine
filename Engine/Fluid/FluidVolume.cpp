@@ -760,6 +760,10 @@ void Renderer::PrepareFluidVolume() {
 		cb.colors[0].y += (1 - cb.colors[0].y) * chronoFluidFlash_;
 		cb.colors[0].z += (1 - cb.colors[0].z) * chronoFluidFlash_;
 	}
+	// コンピュートは debug の欄を使わないので、たまる水の粒の間隔の倍率を入れる (PoolWaterSpacing)。
+	// 描く段の定数 (下の memcpy) の前に、表示の切り替えの値へ戻す
+	const float debugMode = cb.debug;
+	cb.debug = poolWaterSpacing_;
 	auto& fluidUpload = upload_[window_->FrameIndex()];
 	uint32_t settingsOffset = fluidUpload.Allocate(sizeof(cb), 256);
 	if (settingsOffset == UINT32_MAX)
@@ -918,6 +922,7 @@ void Renderer::PrepareFluidVolume() {
 	EndFluidProfile(FluidFiltering);
 	// 描く段へ: axis 3 = 坂の町の放水を箱庭のデモと同じ澄んだ水で描く (速い水の白い泡をほとんど出さない)
 	cb.axis = HydrantVolumeWater() ? 3.f : 2.f;
+	cb.debug = debugMode;
 	std::memcpy(fluidUpload.mapped + settingsOffset, &cb, sizeof(cb));
 	volumeFrameSettings_ = fluidUpload.buffer->GetGPUVirtualAddress() + settingsOffset;
 	volumeDrawCount_ = cb.count + (cb.playerDecoration > 0.001f ? 224 + 24 + 2 : 0);

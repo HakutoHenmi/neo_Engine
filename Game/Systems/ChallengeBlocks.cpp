@@ -767,19 +767,23 @@ void ChronoSystem::BuildChallenge() {
 	b.blockPattern = b.forcedPattern >= 0 ? b.forcedPattern : ChallengeBlocksStagePattern;
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--challenge-pattern="))
 		b.blockPattern = std::clamp(_wtoi(arg + 20), 0, ChallengeBlockPatterns - 1);
-	// ステージの種類: --blocks-land=id (city・candy) か、タイトルの隠しコマンドの札で選んだ物。ふだんは積み木の街
-	{
-		CurrentBlocksLand() = BlocksLandKind::City;
+	// ステージの種類: --blocks-land=id (city・candy) か、タイトルの隠しコマンドの札で選んだ物。ふだんは積み木の街とお菓子の城からランダム
+	// (「チャレンジだけやり直す」(tries > 0) では選び直さず、同じステージのまま)
+	if (b.tries == 0) {
 		std::string forced;
 		if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--blocks-land="))
 			for (at += 14; *at && *at != L' ' && *at != L'"'; ++at)
 				forced += char(*at);
 		if (!forced.empty()) {
+			CurrentBlocksLand() = BlocksLandKind::City;
 			for (int k = 0; k < BlocksLandKindCount; ++k)
 				if (forced == BlocksLandId(BlocksLandKind(k)))
 					CurrentBlocksLand() = BlocksLandKind(k);
 		} else if (QuickChallenge().active)
 			CurrentBlocksLand() = BlocksLandKind(std::clamp(QuickChallenge().land, 0, BlocksLandKindCount - 1));
+		else
+			CurrentBlocksLand() =
+			    BlocksLandKind(std::uniform_int_distribution<int>(0, BlocksLandKindCount - 1)(BlockRandom()));
 	}
 	// 結果の景色のモデルは、ここで先に読んでおく (結果が始まったときに読むと、一瞬止まる)
 	for (const char* id :
