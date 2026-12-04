@@ -13,18 +13,7 @@ namespace Game::Chrono {
 // 使い道の種類 (Candy は吸収していなくても使える飴玉)
 enum class BattleKind : uint8_t { Throw, Ride, Smash, Guard, Heal, Candy, Count };
 // collection.json の battle の文字から種類を引く。building は戦闘で戻す建物 (使い道なし)
-inline BattleKind BattleKindOf(const std::string& name, bool& building) {
-	building = name == "building";
-	if (name == "ride")
-		return BattleKind::Ride;
-	if (name == "smash")
-		return BattleKind::Smash;
-	if (name == "guard")
-		return BattleKind::Guard;
-	if (name == "heal")
-		return BattleKind::Heal;
-	return BattleKind::Throw;
-}
+BattleKind BattleKindOf(const std::string& name, bool& building);
 
 // ---- 物ごとの能力 (collection.json の action。省略すると battle の分類の動き) ----
 // Throw 投げる・Ride 轢く (車)・Smash 叩く (ハンマー)・Guard 守る (盾)・Heal 回復 (ハート) は分類の動き。
@@ -86,44 +75,10 @@ enum class BattleAction : uint8_t {
 	Smell,
 	Count
 };
-inline const char* BattleActionName(BattleAction a) {
-	static constexpr const char* names[] = {"投げる",       "轢く",       "叩く",           "守る",       "回復",
-	                                        "回る翼",       "水鉄砲",     "転がる",         "こま",       "剣",
-	                                        "飛ぶ",         "ばね",       "吸い込む",       "ラジコン",   "歩の突き",
-	                                        "香車の突進",   "桂馬跳び",   "銀の突き",       "金の突き",   "角のビーム",
-	                                        "飛車のビーム", "王の威光",   "ばらまき",       "積み木の塔", "ドミノ倒し",
-	                                        "色ぬり",       "おとり",     "はじく",         "円盤",       "はねる",
-	                                        "追いかける",   "扇投げ",     "突き抜ける",     "一時停止",   "読みふける",
-	                                        "閉じ込める",   "貼り付ける", "消して弱らせる", "熱いお茶",   "起き上がり",
-	                                        "招く",         "お茶で回復", "ふわふわ",       "におい"};
-	return names[std::min(int(a), int(BattleAction::Count) - 1)];
-}
-inline BattleAction BattleActionOf(const std::string& action, const std::string& category) {
-	static constexpr const char* keys[] = {
-	    "throw",   "ride",   "smash",  "guard",  "heal",  "heli", "water", "roll",   "spin",   "sword", "fly",
-	    "spring",  "vacuum", "rc",     "fu",     "kyo",   "kei",  "gin",   "kin",    "kaku",   "hi",    "ou",
-	    "marbles", "tower",  "domino", "paint",  "decoy", "coin", "disc",  "bounce", "homing", "fan",   "pierce",
-	    "pause",   "read",   "cage",   "sticky", "erase", "tea",  "roly",  "beckon", "brew",   "fluff", "smell"};
-	for (int i = 0; i < int(BattleAction::Count); ++i)
-		if (action == keys[i])
-			return BattleAction(i);
-	if (category == "ride")
-		return BattleAction::Ride;
-	if (category == "smash")
-		return BattleAction::Smash;
-	if (category == "guard")
-		return BattleAction::Guard;
-	if (category == "heal")
-		return BattleAction::Heal;
-	return BattleAction::Throw;
-}
+const char* BattleActionName(BattleAction a);
+BattleAction BattleActionOf(const std::string& action, const std::string& category);
 // 能力の長さ (秒)・使った後の待ち時間
-inline float BattleActionTime(BattleAction a) {
-	static constexpr float t[] = {0,    1.f, .74f, 5,   .9f,  1.6f, 1.4f, 1.4f, 2.f, .5f,  1.1f, 1.f, 1.6f, 1.8f, .4f,
-	                              1.2f, .6f, .45f, .5f, .55f, .55f, 3.f,  .3f,  .4f, 1.1f, .5f,  .4f, 0,    0,    0,
-	                              0,    0,   0,    0,   0,    0,    0,    .6f,  0,   4.f,  0,    0,   0,    0};
-	return t[std::min(int(a), int(BattleAction::Count) - 1)];
-}
+float BattleActionTime(BattleAction a);
 // 能力の強さ: 回る翼・こまの 1 回の当たり (0.2 秒ごと)・水の 1 粒・転がる/飛ぶ/ラジコンの当たり・剣・ばねの着地・掃除機の 1 回の当たり
 inline constexpr float BattleHeliDamage = 7, BattleSpinDamage = 8, BattleWaterDamage = 4, BattleRollDamage = 12,
                        BattleFlyDamage = 18, BattleRcDamage = 14, BattleSwordDamage = 22, BattleSpringDamage = 30,
@@ -132,15 +87,7 @@ inline constexpr float BattleHeliDamage = 7, BattleSpinDamage = 8, BattleWaterDa
 inline constexpr float BattleHeliReach = 2.2f, BattleSpinReach = 2.f, BattleSwordReach = 2.8f, BattleSpringReach = 3.2f,
                        BattleVacuumReach = 4.5f;
 // 突進の速さの倍率 (歩く速さに対して): 轢く・転がる・飛ぶ・ラジコン
-inline float BattleDashBoost(BattleAction a) {
-	return a == BattleAction::Roll  ? 2.2f
-	       : a == BattleAction::Fly ? 3.4f
-	       : a == BattleAction::Rc  ? 3.f
-	       : a == BattleAction::Kyo ? 3.6f
-	       : a == BattleAction::Kei ? 4.2f
-	       : a == BattleAction::Fu  ? 2.4f
-	                                : 2.6f;
-}
+float BattleDashBoost(BattleAction a);
 // 将棋の駒の技の強さ (1 回の当たり)・突きの長さ (体の半径に対する倍率)・突きとビームの太さ (体の半径に対する倍率)
 inline constexpr float BattleFuDamage = 32, BattleKyoDamage = 24, BattleKeiDamage = 32, BattleGinDamage = 20,
                        BattleKinDamage = 18, BattleKakuDamage = 24, BattleHiDamage = 24, BattleOuDamage = 38;
@@ -221,11 +168,7 @@ inline float BattleItemScale(float unit, float radius) {
 //      Self 自分に効く (守る・回復など。体のまわりを知らせる)
 enum class ImpactShape : uint8_t { Sphere, Cone, Segment, Strip };
 enum class ImpactEffect : uint8_t { Hit, Pull, PushOut, Wall, Stun, Weaken, Burn, Capture, Zone, Self, Count };
-inline const char* ImpactEffectName(ImpactEffect e) {
-	static constexpr const char* names[] = {"hit",    "pull", "push_out", "wall", "stun",
-	                                        "weaken", "burn", "capture",  "zone", "self"};
-	return names[std::min(int(e), int(ImpactEffect::Count) - 1)];
-}
+const char* ImpactEffectName(ImpactEffect e);
 struct BattleImpact {
 	BattleAction action = BattleAction::Throw;
 	ImpactEffect effect = ImpactEffect::Hit;
@@ -249,44 +192,7 @@ struct BattleImpact {
 	const char* label = nullptr;
 };
 // 相手 (中心 p・半径 radius) が衝撃の形に入るか
-inline bool BattleImpactTouches(const BattleImpact& i, Vec p, float radius) {
-	Vec d = p - i.at;
-	if (i.flat)
-		d.y = 0;
-	switch (i.shape) {
-	case ImpactShape::Sphere:
-		return Length(d) <= i.reach + radius;
-	case ImpactShape::Cone: {
-		const float dist = Length(d);
-		if (dist > i.reach + radius)
-			return false;
-		if (dist <= .01f)
-			return true;
-		Vec aim = i.dir;
-		if (i.flat)
-			aim.y = 0;
-		return Dot(d * (1 / dist), Unit(aim)) >= i.cone;
-	}
-	case ImpactShape::Segment: {
-		Vec a = i.at, b = i.to;
-		if (i.flat) {
-			a.y = b.y = p.y;
-		}
-		const Vec ab = b - a;
-		const float t = std::clamp(Dot(p - a, ab) / std::max(1e-6f, Dot(ab, ab)), 0.f, 1.f);
-		return Length(p - (a + ab * t)) <= i.width + radius;
-	}
-	case ImpactShape::Strip: {
-		Vec f = i.dir;
-		f.y = 0;
-		f = Unit(f);
-		const Vec side{f.z, 0, -f.x};
-		const float along = Dot(d, f);
-		return std::abs(Dot(d, side)) <= i.width + radius && along >= -i.back && along <= i.reach;
-	}
-	}
-	return false;
-}
+bool BattleImpactTouches(const BattleImpact& i, Vec p, float radius);
 // 衝撃の数え方 (確認用): 能力ごとに出した数と、何かに当たった数
 struct BattleImpactTally {
 	std::array<int, size_t(BattleAction::Count)> emitted{}, touched{};

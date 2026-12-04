@@ -4,7 +4,7 @@
 #pragma warning(disable : 4127)
 #include "../../externals/httplib/httplib.h"
 #pragma warning(pop)
-#include "../../externals/nlohmann/json.hpp"
+#include "../ThirdParty/nlohmann/json.hpp"
 
 #include "NetworkProfiler.h"
 #include <iostream>
@@ -159,6 +159,105 @@ NetworkProfiler::~NetworkProfiler() {
 void NetworkProfiler::CommitFrame() {
 	std::lock_guard<std::mutex> lock(dataMutex_);
 	data_.frameNumber++;
+}
+
+} // namespace Engine
+
+namespace Engine {
+
+auto NetworkProfiler::GetInstance() -> NetworkProfiler& {
+	static NetworkProfiler instance;
+	return instance;
+}
+
+void NetworkProfiler::SetFPS(float fps) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.fps = fps;
+}
+
+void NetworkProfiler::SetDeltaTime(float dt) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.deltaTime = dt;
+}
+
+void NetworkProfiler::SetDrawCalls(uint32_t count) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.drawCalls = count;
+}
+
+void NetworkProfiler::SetParticleCount(uint32_t count) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.particleCount = count;
+}
+
+void NetworkProfiler::SetLightCount(uint32_t count) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.lightCount = count;
+}
+
+void NetworkProfiler::SetPlayerPos(float x, float y, float z) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.playerX = x;
+	data_.playerY = y;
+	data_.playerZ = z;
+}
+
+void NetworkProfiler::SetCpuLogicTime(float ms) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.cpuLogicTimeMs = ms;
+}
+
+void NetworkProfiler::SetGpuRenderTime(float ms) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.gpuRenderTimeMs = ms;
+}
+
+void NetworkProfiler::SetSystemRamUsage(float mb) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.systemRamUsageMB = mb;
+}
+
+void NetworkProfiler::SetVideoRamUsage(float mb) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.videoRamUsageMB = mb;
+}
+
+void NetworkProfiler::SetEventMarker(const std::string& marker) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	data_.eventMarker = marker;
+}
+
+auto NetworkProfiler::GetData() -> ProfilerData {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	return data_;
+}
+
+void NetworkProfiler::RegisterAsset(
+    const std::string& name, const std::string& type, float sizeMB, const std::string& details) {
+	std::lock_guard<std::mutex> lock(assetMutex_);
+	AssetInfo info;
+	info.name = name;
+	info.type = type;
+	info.sizeMB = sizeMB;
+	info.details = details;
+	info.refCount = 1;
+	info.status = "loaded";
+	registeredAssets_.push_back(info);
+}
+
+auto NetworkProfiler::GetAssets() -> std::vector<AssetInfo> {
+	std::lock_guard<std::mutex> lock(assetMutex_);
+	return registeredAssets_;
+}
+
+void NetworkProfiler::SetParameterUpdateCallback(ParameterUpdateCallback cb) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	paramUpdateCb_ = cb;
+}
+
+void NetworkProfiler::SetParameterGetCallback(ParameterGetCallback cb) {
+	std::lock_guard<std::mutex> lock(dataMutex_);
+	paramGetCb_ = cb;
 }
 
 } // namespace Engine

@@ -198,19 +198,8 @@ public:
 	uint32_t GetTextureCount() const {
 		return (uint32_t)(texs_.size() > 0 ? texs_.size() : srvGpus_.size());
 	}
-	D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpu(int index = 0) const {
-		if (index >= 0 && index < srvGpus_.size())
-			return srvGpus_[index];
-		return D3D12_GPU_DESCRIPTOR_HANDLE{0};
-	}
-	void SetMaterialSrv(int index, D3D12_GPU_DESCRIPTOR_HANDLE srv) {
-		if (index >= 0) {
-			if (index >= srvGpus_.size()) {
-				srvGpus_.resize(index + 1, D3D12_GPU_DESCRIPTOR_HANDLE{0});
-			}
-			srvGpus_[index] = srv;
-		}
-	}
+	D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpu(int index = 0) const;
+	void SetMaterialSrv(int index, D3D12_GPU_DESCRIPTOR_HANDLE srv);
 
 	// GPU用BVH・メッシュバッファ
 	D3D12_GPU_VIRTUAL_ADDRESS GetBvhNodeBufferAddr() const {

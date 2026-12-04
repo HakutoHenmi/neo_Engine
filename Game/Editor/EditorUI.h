@@ -142,14 +142,8 @@ private:
 		void SetMode(GizmoMode mode) {
 			mode_ = mode;
 		}
-		void BeginDrag(int axis) {
-			dragging_ = true;
-			axis_ = axis;
-		}
-		void EndDrag() {
-			dragging_ = false;
-			axis_ = -1;
-		}
+		void BeginDrag(int axis);
+		void EndDrag();
 
 	private:
 		GizmoMode mode_ = GizmoMode::Translate;

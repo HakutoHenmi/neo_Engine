@@ -67,29 +67,12 @@ inline constexpr std::array<RoomSurface, 26> RoomSurfaces{
      {{264, -110, 300, -10}, RoomShelfTop, RoomShelfTop, 0, 0, 0, 100},
      {{-268, -44, -196, 4}, RoomToyboxTop, RoomToyboxTop, 0, 0, 0, 30}}};
 // 面の中のその点の高さ
-inline float RoomSurfaceHeight(const RoomSurface& s, Vec p) {
-	const auto& f = s.foot;
-	if (s.hill > 0) {
-		float edge = std::min(std::min(p.x - f.x0, f.x1 - p.x), std::min(p.z - f.z0, f.z1 - p.z));
-		return s.base + (s.h0 - s.base) * std::min(1.f, std::max(0.f, edge) / s.hill);
-	}
-	float u = (p.x - f.x0) / (f.x1 - f.x0);
-	return s.h0 + (s.h1 - s.h0) * u;
-}
+float RoomSurfaceHeight(const RoomSurface& s, Vec p);
 inline bool RoomOnSurface(const RoomSurface& s, Vec p) {
 	return p.y >= s.minY && p.x >= s.foot.x0 && p.x <= s.foot.x1 && p.z >= s.foot.z0 && p.z <= s.foot.z1;
 }
 // その点の一番高い面の高さ (面が無ければ床の 0)。p.y より上の面だけが対象なので、ベッドの下では床になる
-inline float RoomGround(Vec p) {
-	float height = 0;
-	for (const auto& s : RoomSurfaces)
-		if (RoomOnSurface(s, p))
-			height = std::max(height, RoomSurfaceHeight(s, p));
-	return height;
-}
+float RoomGround(Vec p);
 // 高い所も含めた一番上の面の高さ (物を置くときに使う)
-inline float RoomTop(Vec p) {
-	p.y = 1e6f;
-	return RoomGround(p);
-}
+float RoomTop(Vec p);
 } // namespace Game::Chrono

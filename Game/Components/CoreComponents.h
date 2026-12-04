@@ -34,23 +34,9 @@ struct TransformComponent : public Component {
 	}
 
 	// エンジン側の Transform 型へ変換する
-	Engine::Transform GetTransform() const {
-		Engine::Transform t;
-		t.translate = {translate.x, translate.y, translate.z};
-		t.rotate = {rotate.x, rotate.y, rotate.z};
-		t.scale = {scale.x, scale.y, scale.z};
-		return t;
-	}
+	Engine::Transform GetTransform() const;
 	// 拡大→回転→平行移動の順でローカル行列を作る
-	Engine::Matrix4x4 ToMatrix() const {
-		using namespace DirectX;
-		XMMATRIX S = XMMatrixScaling(scale.x, scale.y, scale.z);
-		XMMATRIX R = XMMatrixRotationRollPitchYaw(rotate.x, rotate.y, rotate.z);
-		XMMATRIX T = XMMatrixTranslation(translate.x, translate.y, translate.z);
-		Engine::Matrix4x4 out;
-		XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&out), S * R * T);
-		return out;
-	}
+	Engine::Matrix4x4 ToMatrix() const;
 };
 
 // 描画色だけを上書きしたいときに付ける色
@@ -82,18 +68,10 @@ inline constexpr const char* kTagNames[] = {"Untagged", "Player",  "Enemy", "Bul
                                             "Wall",     "Default", "VFX",   "PauseUI"};
 
 // タグ → 文字列 (保存・表示用)
-inline const char* TagToString(TagType tag) {
-	const size_t index = static_cast<size_t>(tag);
-	return index < std::size(kTagNames) ? kTagNames[index] : kTagNames[0];
-}
+const char* TagToString(TagType tag);
 
 // 文字列 → タグ (読み込み用)。知らない文字列は Untagged
-inline TagType StringToTag(const std::string& s) {
-	for (size_t i = 0; i < std::size(kTagNames); ++i)
-		if (s == kTagNames[i])
-			return static_cast<TagType>(i);
-	return TagType::Untagged;
-}
+TagType StringToTag(const std::string& s);
 
 // タグを持たせるコンポーネント
 struct TagComponent : public Component {
@@ -139,18 +117,9 @@ public:
 		hp_ = (std::min)(maxHp_, hp_ + amount);
 	}
 	// HP を消費して技を使う (足りなければ false)
-	bool TryConsumeHp(float cost) {
-		if (hp_ >= cost) {
-			hp_ -= cost;
-			return true;
-		}
-		return false;
-	}
+	bool TryConsumeHp(float cost);
 	// HP が 0 以下なら最大値まで戻す (リスタート用)
-	void RestoreHpIfDepleted() {
-		if (hp_ <= 0)
-			hp_ = maxHp_;
-	}
+	void RestoreHpIfDepleted();
 
 	float recoverableFluid = 0.0f; // 被弾で散った、回収可能な体液量
 	int damageTakenCount = 0;      // 被ダメージ回数（リザルト表示用）
@@ -206,10 +175,7 @@ struct VariableComponent : public Component {
 		type = ComponentType::Variable;
 	}
 
-	float GetValue(const std::string& key, float defaultVal = 0.0f) const {
-		auto it = values.find(key);
-		return (it != values.end()) ? it->second : defaultVal;
-	}
+	float GetValue(const std::string& key, float defaultVal = 0.0f) const;
 };
 
 // モーションエディタで作るキーフレームアニメーション
@@ -238,15 +204,7 @@ struct MotionComponent : public Component {
 	bool isPlaying = false;
 	int selectedKeyframe = -1; // エディタで選択中のキーフレーム番号
 
-	MotionComponent() {
-		type = ComponentType::Motion;
-		// 最初から1つ「Default」クリップを用意しておく
-		MotionClip defaultClip;
-		defaultClip.name = "Default";
-		defaultClip.keyframes.push_back({0.0f, {0, 0, 0}, {0, 0, 0}, {1, 1, 1}});
-		defaultClip.keyframes.push_back({1.0f, {5, 0, 0}, {0, 0, 0}, {1, 1, 1}});
-		clips["Default"] = defaultClip;
-	}
+	MotionComponent();
 };
 
 } // namespace Game

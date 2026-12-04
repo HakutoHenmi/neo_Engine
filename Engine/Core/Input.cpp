@@ -28,6 +28,10 @@ void ApplyDeadzone(SHORT rawX, SHORT rawY, SHORT deadzone, float& outX, float& o
 }
 } // namespace
 
+void Input::SetInstance(Input* input) {
+	instance_ = input;
+}
+
 void Input::Initialize(HINSTANCE hInst, HWND hwnd) {
 	instance_ = this;
 	hwnd_ = hwnd;
@@ -220,3 +224,20 @@ void Engine::Input::SetPadVibration(float low, float high) {
 	vibration.wRightMotorSpeed = h;
 	XInputSetState(static_cast<DWORD>(padIndex_), &vibration);
 }
+
+namespace Engine {
+
+void Input::GetMousePos(float& x, float& y) const {
+	x = absMouseX_;
+	y = absMouseY_;
+}
+
+void Input::SetPointerViewport(float x, float y, float width, float height) {
+	viewportX_ = x;
+	viewportY_ = y;
+	viewportW_ = width;
+	viewportH_ = height;
+	useViewport_ = width > 0 && height > 0;
+}
+
+} // namespace Engine

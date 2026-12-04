@@ -41,51 +41,17 @@ public:
 class SphereEmission final : public IEmissionShape {
 public:
 	void Shape(
-	    const EmissionShapeParams& params, EmissionRandom random, Vector3& position, Vector3& velocity) const override {
-		const float theta = random(0, 3.14159265f * 2.0f);
-		const float phi = std::acos(random(-1.0f, 1.0f));
-		const float r = params.radius * std::pow(random(0.0f, 1.0f), 1.0f / 3.0f);
-		const Vector3 offset = {
-		    r * std::sin(phi) * std::cos(theta), r * std::sin(phi) * std::sin(theta), r * std::cos(phi)};
-		position.x += offset.x;
-		position.y += offset.y;
-		position.z += offset.z;
-		velocity.x += offset.x * 0.5f;
-		velocity.y += offset.y * 0.5f;
-		velocity.z += offset.z * 0.5f;
-	}
+	    const EmissionShapeParams& params, EmissionRandom random, Vector3& position, Vector3& velocity) const override;
 };
 
 // 円錐: 上向きの円錐の中の方向へ、初速の大きさを保って出す。位置は底面の円の中
 class ConeEmission final : public IEmissionShape {
 public:
 	void Shape(
-	    const EmissionShapeParams& params, EmissionRandom random, Vector3& position, Vector3& velocity) const override {
-		const float angle = random(0, params.angle);
-		const float theta = random(0, 3.14159265f * 2.0f);
-		const float r = params.radius * std::tan(angle);
-		Vector3 dir = {r * std::cos(theta), 1.0f, r * std::sin(theta)};
-		const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
-		dir.x /= len;
-		dir.y /= len;
-		dir.z /= len;
-		const float speed = std::sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
-		velocity = {dir.x * speed, dir.y * speed, dir.z * speed};
-		const float baseR = params.radius * std::sqrt(random(0, 1));
-		position.x += baseR * std::cos(theta);
-		position.z += baseR * std::sin(theta);
-	}
+	    const EmissionShapeParams& params, EmissionRandom random, Vector3& position, Vector3& velocity) const override;
 };
 
 // 種類から形状を選ぶ。未知の値 (壊れた JSON など) は点として扱う
-inline const IEmissionShape& EmissionShapeFor(EmissionShape shape) {
-	static const PointEmission point;
-	static const SphereEmission sphere;
-	static const ConeEmission cone;
-	// EmissionShape の順の表
-	static const IEmissionShape* const table[] = {&point, &sphere, &cone};
-	const size_t index = static_cast<size_t>(shape);
-	return *table[index < std::size(table) ? index : 0];
-}
+const IEmissionShape& EmissionShapeFor(EmissionShape shape);
 
 } // namespace Engine

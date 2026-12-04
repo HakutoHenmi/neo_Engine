@@ -1,0 +1,114 @@
+﻿<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}#d{padding:24px;display:inline-block}</style></head><body><div id="d"><pre class="mermaid">---
+title: neo_Engine シーン / システム のクラス設計
+---
+classDiagram
+    direction TB
+
+    class SceneManager {
+        -unordered_map~string, Factory~ factories_
+        -unique_ptr~IScene~ current_
+        +Register(name, Factory factory)
+        +RequestChange(name, params)
+        +ProcessPendingChange()
+        +Update()
+        +Draw()
+    }
+
+    class IScene {
+        &lt;&lt;interface&gt;&gt;
+        +Initialize(WindowDX* dx, params)*
+        +Update()*
+        +Draw()*
+        +DrawUI()
+        +IsEnd() bool
+        +Next() string
+    }
+
+    class TitleScene {
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+    }
+    class SelectScene {
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+    }
+    class GameScene {
+        -entt::registry registry_
+        -Camera camera_
+        -Renderer* renderer_
+        -vector~unique_ptr~ISystem~~ systems_
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+        -RegisterSystems()
+    }
+    class SlimePlayerDemoScene {
+        +Initialize(WindowDX* dx, params)
+    }
+    class WaterDioramaDemoScene {
+        +Initialize(WindowDX* dx, params)
+    }
+
+    class Camera
+    class Renderer
+
+    class ISystem {
+        &lt;&lt;interface&gt;&gt;
+        +Update(registry, GameContext& ctx)*
+        +Draw(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class PhysicsSystem {
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class MotionSystem {
+        +Update(registry, GameContext& ctx)
+    }
+    class ScriptSystem {
+        -GameScene* scene_
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class ChronoSystem {
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class AudioSystem {
+        +Update(registry, GameContext& ctx)
+    }
+    class UISystem {
+        +Update(registry, GameContext& ctx)
+    }
+
+    class GameContext {
+        +float dt
+        +Camera* camera
+        +Renderer* renderer
+        +Input* input
+    }
+
+    SceneManager "1" *-- "0..1" IScene : current
+
+    IScene &lt;|-- TitleScene : extends
+    IScene &lt;|-- SelectScene : extends
+    IScene &lt;|-- GameScene : extends
+    GameScene &lt;|-- SlimePlayerDemoScene : extends
+    GameScene &lt;|-- WaterDioramaDemoScene : extends
+
+    GameScene "1" *-- "*" ISystem : has
+    GameScene *-- Camera : has
+    GameScene o-- Renderer : uses
+
+    ISystem &lt;|-- PhysicsSystem : extends
+    ISystem &lt;|-- MotionSystem : extends
+    ISystem &lt;|-- ScriptSystem : extends
+    ISystem &lt;|-- ChronoSystem : extends
+    ISystem &lt;|-- AudioSystem : extends
+    ISystem &lt;|-- UISystem : extends
+
+    ISystem ..&gt; GameContext : uses
+</pre></div>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";mermaid.initialize({class:{useMaxWidth:false},startOnLoad:false,theme:"default",themeVariables:{fontSize:"16px"}});await mermaid.run();const sv=document.querySelector("#d svg");const vb=sv.viewBox.baseVal;sv.style.maxWidth="none";sv.setAttribute("width",vb.width*1.4);sv.setAttribute("height",vb.height*1.4);const r=document.getElementById("d").getBoundingClientRect();document.title=Math.ceil(r.width)+"x"+Math.ceil(r.height);</script></body></html>

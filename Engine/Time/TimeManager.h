@@ -4,24 +4,9 @@ namespace Engine {
 
 class TimeManager {
 public:
-	static TimeManager& GetInstance() {
-		static TimeManager instance;
-		return instance;
-	}
+	static TimeManager& GetInstance();
 
-	void Update(float dt) {
-		unscaledDt_ = dt;
-		if (unscaledDt_ > 0.1f)
-			unscaledDt_ = 0.1f; // 大きな飛びを避けるため dt に上限を設ける
-
-		// ヒットストップの処理
-		if (hitStopTimer_ > 0.0f) {
-			hitStopTimer_ -= unscaledDt_;
-			scaledDt_ = 0.0f; // 時間を止める
-		} else {
-			scaledDt_ = unscaledDt_ * timeScale_;
-		}
-	}
+	void Update(float dt);
 
 	float GetDeltaTime() const {
 		return scaledDt_;

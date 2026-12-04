@@ -39,7 +39,7 @@
 // Web プロファイラ (外部ツールから値を見たり変えたりする)
 #include "../../Engine/Core/NetworkProfiler.h"
 // JSON の読み書き
-#include "../../externals/nlohmann/json.hpp"
+#include "../../Engine/ThirdParty/nlohmann/json.hpp"
 #include "../../externals/imgui/imgui.h" // ImGui (エディタの画面)
 #include <Windows.h>                     // デバッグ出力 (OutputDebugStringA) を使うため
 #include <algorithm>

@@ -312,6 +312,281 @@
     <ClCompile Include="Game\Editor\DevourAnimEditor.cpp">
       <Filter>8. Editor（エディタ）</Filter>
     </ClCompile>
+    <ClCompile Include="tests\SlimeLifeValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\ScaleUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\BlocksLandRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\ItemProfileRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\GameUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\ChallengeRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\ChronoRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\CinematicRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\CityStageRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourAnimation.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourBattleRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourGimmickRules.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourMorphRules.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourSpillRules.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DevourStageRules.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DomainHighlight.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\DomainRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\InkRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\LiquidTrail.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\MotifRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\MotifShape.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\QuickChallenge.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\RoomRules.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlimeHydrantRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlimeLifeRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlimeSignalRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlimeTentacleRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlimeWeaponRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SlopeTownRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\SwarmRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\WeaponCraftRules.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\WeaponShapeGrammar.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\WeaponShapeMetrics.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Chrono\WeaponShapeSdf.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Components\CoreComponents.cpp">
+      <Filter>1. Main（入口・共通定義）\Components（コンポーネント）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Data\Collection.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Data\GameConfig.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Data\GameData.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Data\SlimeTuning.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorCommandTypes.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorEntityReference.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorInternal.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorUI.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\SlimeTuningUI.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scenes\AssignmentConfig.cpp">
+      <Filter>2. Scenes（シーン）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Scenes\SlimePlayerDemoScene.cpp">
+      <Filter>2. Scenes（シーン）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\ChronoSystemInternal.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\CityBuilder.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\DevourGimmickBehaviors.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\GameControls.cpp">
+      <Filter>3. Systems（システム）\共通</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\GameRumble.cpp">
+      <Filter>3. Systems（システム）\共通</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\CoachUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\CollectionUI.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\CreditsUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\GraphicsUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\LoadingUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\SceneMusic.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\UISound.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\ChallengeCaptureScene.cpp">
+    </ClCompile>
+    <ClCompile Include="tests\ComponentValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\EditorLoadingValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\FluidGameBenchmarkScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\FluidSandboxValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\FluidValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\PackageValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\RigidbodyValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\RtLightingValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\SlimePlayerDemoValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\UIGalleryScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\UIValidationScene.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\StartupValidation.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\WeaponShapeBuild.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\WeaponCraftScreen.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\WeaponFusedShot.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\BattleAbility.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\DevourBattleUpdate.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\DevourBattleDraw.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\SlimeLifeBodies.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\SlimeLifeMovement.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\SlimeLifeDraw.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\SlimeDevourBody.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\SlimeDevourUI.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\SlimeLifeValidationPerf.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\SlimeLifeValidationRoom.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\SlimeLifeValidationDevour.cpp">
+      <Filter>9. Tests（自動テスト）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\ChallengeBlocksLandCheck.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\ChallengeBlocksPile.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorSceneHost.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\RoomStageSets.cpp">
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorSceneFiles.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Editor\EditorInspectorPanel.cpp">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Systems\DevourGimmickKinds.cpp">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\ScaleUIPile.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\Boot\LaunchSettings.h">
@@ -604,6 +879,35 @@
     </ClInclude>
     <ClInclude Include="tests\UIValidationScene.h">
       <Filter>9. Tests（自動テスト）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\WeaponCraftShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\DevourBattleShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\SlimeLifeShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\SlimeDevourShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\ChallengeBlocksShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Editor\EditorShellShared.h">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\RoomStageShared.h">
+    </ClInclude>
+    <ClInclude Include="Game\Editor\EditorInspectorShared.h">
+      <Filter>8. Editor（エディタ）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\DevourGimmickShared.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Systems\ChronoSystemTypes.h">
+      <Filter>3. Systems（システム）\スライム本編</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1088,6 +1392,9 @@
       <Filter>Resources（素材）\shaders</Filter>
     </None>
     <None Include="Resources\Shaders\FluidSimCS.hlsl">
+      <Filter>Resources（素材）\shaders</Filter>
+    </None>
+    <None Include="Resources\Shaders\FluidSimSetup.hlsli">
       <Filter>Resources（素材）\shaders</Filter>
     </None>
     <None Include="Resources\Shaders\FluidSpherePS.hlsl">

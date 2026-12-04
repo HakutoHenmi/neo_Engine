@@ -13,23 +13,14 @@ namespace ECS {
 
 class Coordinator {
 public:
-	void Init() {
-		componentManager_ = std::make_unique<ComponentManager>();
-		entityManager_ = std::make_unique<EntityManager>();
-		systemManager_ = std::make_unique<SystemManager>();
-	}
+	void Init();
 
 	// エンティティの操作
 	Entity CreateEntity() {
 		return entityManager_->CreateEntity();
 	}
 
-	void DestroyEntity(Entity entity) {
-		entityManager_->DestroyEntity(entity);
-
-		componentManager_->EntityDestroyed(entity);
-		systemManager_->EntityDestroyed(entity);
-	}
+	void DestroyEntity(Entity entity);
 
 	// コンポーネントの操作
 	template<typename T> void RegisterComponent() {
@@ -74,12 +65,7 @@ public:
 	}
 
 	// システムを並列に更新する
-	void ParallelUpdate(const std::vector<std::shared_ptr<System>>& systems, float dt) {
-		for (auto& system : systems) {
-			Engine::JobSystem::Execute([system, dt]() { system->Update(dt); });
-		}
-		Engine::JobSystem::Wait();
-	}
+	void ParallelUpdate(const std::vector<std::shared_ptr<System>>& systems, float dt);
 
 private:
 	std::unique_ptr<ComponentManager> componentManager_;

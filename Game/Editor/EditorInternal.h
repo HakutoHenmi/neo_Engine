@@ -3,13 +3,16 @@
 // エディタの外のコードからは読み込まない (公開する機能は EditorUI.h にある)。
 //
 // エディタの実装は役割ごとにファイルを分けている:
-//   EditorSceneIO.cpp   シーンの JSON 読み書き・保存・読み込み・プレハブ
+//   EditorSceneIO.cpp   シーンの JSON の読み込み・復元・プレハブ
+//   EditorSceneFiles.cpp シーンの JSON への書き出しと、ファイル・メモリへの保存と読み込み
 //   EditorCommands.cpp  Undo / Redo・Console のログ・コピー / 貼り付け / 複製
 //   EditorShell.cpp     メインメニュー・ツールバー・ステータスバー・ショートカット・ドック配置・
-//                       シーンランチャー・GameScene 以外のシーンを包む表示
+//                       シーンランチャー
+//   EditorSceneHost.cpp 流体の計測の窓と、GameScene 以外のシーンを包む表示
 //   EditorViewport.cpp  Scene / Game ビュー (エディタカメラ・ギズモ・クリック選択)
 //   EditorHierarchy.cpp Hierarchy ウィンドウと生成メニュー
-//   EditorInspector.cpp Inspector ウィンドウ・Add Component・アセットの入力欄
+//   EditorInspector.cpp Add Component・アセットの入力欄
+//   EditorInspectorPanel.cpp Inspector ウィンドウ (選んだエンティティのコンポーネントの編集)
 //   EditorPanels.cpp    Project・Lighting・Console・Animation ウィンドウ
 //   FluidSandbox.cpp    Fluid Sandbox ウィンドウ
 #pragma once
@@ -64,11 +67,7 @@ namespace EditorInternal {
 namespace fs = std::filesystem;
 
 // 英字を小文字にする (大文字小文字を区別しない検索用)
-inline std::string ToLower(std::string s) {
-	// 1 文字ずつ小文字にする
-	std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-	return s;
-}
+std::string ToLower(std::string s);
 
 // strcpy_s は入力がバッファより長いと invalid parameter で即終了するため、切り詰めてコピーする
 template<size_t N> inline void CopyToBuffer(char (&buffer)[N], const std::string& text) {
@@ -176,7 +175,7 @@ inline constexpr const char* kFluidSandboxWindow = "Fluid Sandbox";
 // ---- ファイルをまたいで使う関数 ----
 // シーンの JSON から復元する (append が true なら今のシーンに追加する) [EditorSceneIO.cpp]
 std::vector<entt::entity> RestoreSceneFromJson(GameScene* scene, const json& j, bool append);
-// 1 つのエンティティを JSON の文字列にする [EditorSceneIO.cpp]
+// 1 つのエンティティを JSON の文字列にする [EditorSceneFiles.cpp]
 std::string SerializeEntity(SceneComponents& registry, entt::entity entity);
 // コピー / 貼り付け / 複製 [EditorCommands.cpp]
 void ExecuteCopy(GameScene* scene);

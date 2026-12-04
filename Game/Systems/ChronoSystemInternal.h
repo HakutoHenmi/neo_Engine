@@ -7,9 +7,11 @@
 //   ChronoInk.cpp         ステージの作成とカメラ
 //   HordeCombat.cpp       群れの敵の作成・描画
 //   SlimeLife.cpp         スライムの生活モード (現在のゲームの本編)
+//   SlimeLifeBodies.cpp・SlimeLifeMovement.cpp・SlimeLifeDraw.cpp  その体と流体・移動・描画
 //   SlimeHydrant.cpp      消火栓に変形したスライムの水
 //   CityStage.cpp         スライムの街のステージ
 //   DevourBattle.cpp      吸収のあとの戦闘フェーズ
+//   DevourBattleUpdate.cpp・DevourBattleDraw.cpp・BattleAbility.cpp  その更新・描画・能力
 #pragma once
 #include "../../Engine/Fluid/FluidMorphShape.h"
 #include "../Chrono/DevourMorphRules.h"
@@ -30,7 +32,7 @@
 #include "../../Engine/Scene/SceneManager.h"
 #include "../../Engine/Graphics/Model.h"
 #include "../../Engine/Core/Audio.h"
-#include "../../externals/nlohmann/json.hpp"
+#include "../../Engine/ThirdParty/nlohmann/json.hpp"
 #include <Windows.h>
 #include <fstream>
 #include <filesystem>
@@ -61,21 +63,33 @@ inline Vec Forward(float yaw, float pitch) {
 inline bool Down(int key) {
 	return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
+// コマンドラインの引数 (確認用の --xxx): 付いているか・続く数値・続く文字列
+inline bool HasArg(const wchar_t* flag) {
+	return wcsstr(GetCommandLineW(), flag) != nullptr;
+}
+inline float ArgFloat(const wchar_t* flag, float fallback) {
+	const wchar_t* at = wcsstr(GetCommandLineW(), flag);
+	return at ? float(_wtof(at + wcslen(flag))) : fallback;
+}
+inline std::string ArgText(const wchar_t* flag) {
+	const wchar_t* at = wcsstr(GetCommandLineW(), flag);
+	if (!at)
+		return {};
+	at += wcslen(flag);
+	std::string out;
+	while (*at && *at != L' ' && *at != L'"')
+		out += char(*at++);
+	return out;
+}
 // 共通で使うモデルのパス (草のブロック・球)
 inline constexpr const char* grass =
     "Resources/Models/Quaternius/Modular Platforms/Single Cube/FBX/Cube_Grass_Single.fbx";
 inline constexpr const char* ball = "Resources/Models/player_ball/ball.obj";
 // 最高記録の保存先 (%LOCALAPPDATA%/LiquidTime/records-v1.json)
-inline std::filesystem::path RecordPath() {
-	wchar_t buffer[32768]{};
-	DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, 32768);
-	return n > 0 && n < 32768 ? std::filesystem::path(buffer) / L"LiquidTime" / L"records-v1.json"
-	                          : std::filesystem::path{};
-}
+std::filesystem::path RecordPath();
 // スライムの生活モードの手応え (ヒットストップ秒・揺れの秒・揺れの大きさ・揺れの速さ・振動の重い側・軽い側・振動の秒)。
 // 自分の攻撃が当たった・倒した・被弾した・壊したなど、プレイヤーが起こした重い瞬間ほど止めて強く揺らす。
 // 敵の攻撃や遠くの爆発は止めず、離れているほど弱める (ChronoSystem::LifeImpact)
-using LifeImpactSpec = ChronoSystem::LifeImpactSpec;
 inline constexpr LifeImpactSpec ImpactHammerHit{.075f, .14f, .18f, 18, .6f, .45f, .16f};
 inline constexpr LifeImpactSpec ImpactBladeHit{.045f, .1f, .09f, 20, .25f, .4f, .09f};
 inline constexpr LifeImpactSpec ImpactKill{.06f, .12f, .12f, 16, .45f, .35f, .14f};

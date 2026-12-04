@@ -411,3 +411,12 @@ void App::Shutdown() {
 }
 
 } // namespace Engine
+
+namespace Engine {
+
+void App::SetStartupMusic(const std::string& scene, const std::string& path) {
+	startupMusicScene_ = scene;
+	startupMusicPath_ = path;
+}
+
+} // namespace Engine

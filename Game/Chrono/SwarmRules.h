@@ -37,90 +37,28 @@ struct SwarmEnemy {
 	bool signalLined = false;
 };
 // id から決まる 0〜1 のばらつき
-inline float SwarmVariation(uint32_t id, uint32_t cycle = 0) {
-	uint32_t hash = id * 747796405u + cycle * 2891336453u + 277803737u;
-	hash = (hash ^ (hash >> 16)) * 2246822519u;
-	return float(hash & 65535u) / 65535.f;
-}
+float SwarmVariation(uint32_t id, uint32_t cycle = 0);
 // 予告の時間 / 突進の速さ / 役割 (飛ぶ・自爆) を決める
-inline float SwarmWindup(const SwarmEnemy& enemy) {
-	return (enemy.bomber   ? 3.3f
-	        : enemy.flying ? 1.3f
-	                       : 1.1f) +
-	       SwarmVariation(enemy.id, enemy.attacks) * (enemy.bomber ? .7f : .5f);
-}
+float SwarmWindup(const SwarmEnemy& enemy);
 inline float SwarmDashSpeed(const SwarmEnemy& enemy) {
 	return ((enemy.flying ? 28.f : 20.f) + SwarmVariation(enemy.id, enemy.attacks) * 4) * std::sqrt(enemy.scale);
 }
-inline void SwarmRole(SwarmEnemy& enemy) {
-	enemy.flying = enemy.id % 10 != 0;
-	enemy.bomber = enemy.flying && enemy.id % 3 == 0;
-	enemy.attackDelay = 1.5f + SwarmVariation(enemy.id) * 3;
-}
+void SwarmRole(SwarmEnemy& enemy);
 // プレイヤーの周りの、遊べる範囲内の出現位置
-inline Vec SwarmSpawnPosition(Vec player, uint32_t id) {
-	float radius = 85 + SwarmVariation(id) * 35;
-	for (int attempt = 0; attempt < 32; ++attempt) {
-		float angle = float(id) * 2.399963f + attempt * 2.399963f;
-		Vec at = player + Vec{std::cos(angle) * radius, 0, std::sin(angle) * radius};
-		if (at.x >= -300 && at.x <= 300 && at.z >= -310 && at.z <= 350)
-			return at;
-	}
-	return {0, player.y, 20};
-}
+Vec SwarmSpawnPosition(Vec player, uint32_t id);
 // 生きているか
 inline bool SwarmAlive(const SwarmEnemy& enemy) {
 	return enemy.health > 0 && enemy.phase != SwarmPhase::Dead;
 }
 // カメラとプレイヤーの間にいる敵を透明にする不透明度
-inline float SwarmCameraOpacity(Vec camera, Vec player, Vec enemy, bool flying) {
-	float radius = flying ? 4.8f : 3.f;
-	auto ease = [](float value) {
-		value = std::clamp(value, 0.f, 1.f);
-		return value * value * (3 - 2 * value);
-	};
-	float opacity = ease((Length(enemy - camera) - radius - 1) / 6);
-	Vec segment = player + Vec{0, 1.5f, 0} - camera;
-	float lengthSquared = Dot(segment, segment);
-	if (lengthSquared > .01f) {
-		float along = Dot(enemy - camera, segment) / lengthSquared;
-		if (along > 0 && along < 1) {
-			float side = Length(enemy - (camera + segment * along));
-			opacity = std::min(opacity, .03f + .97f * ease((side - radius) / 2));
-		}
-	}
-	return opacity;
-}
+float SwarmCameraOpacity(Vec camera, Vec player, Vec enemy, bool flying);
 // 状態を切り替える (時間を 0 に戻す)
-inline void ChangeSwarmPhase(SwarmEnemy& enemy, SwarmPhase next) {
-	enemy.phase = next;
-	enemy.clock = 0;
-}
+void ChangeSwarmPhase(SwarmEnemy& enemy, SwarmPhase next);
 // 各状態の定義
 #include "SwarmStates.inl"
 
 // 1 フレームの更新: 時間を進め、現在の状態を更新する。自爆したら Detonate を返す
-inline SwarmEvent TickSwarm(SwarmEnemy& enemy, Vec player, float dt, float ground = 0, bool canAttack = true) {
-	if (!SwarmAlive(enemy))
-		return SwarmEvent::None;
-	dt = std::clamp(dt, 0.f, .05f);
-	enemy.age += dt;
-	enemy.clock += dt;
-	enemy.flash = std::max(0.f, enemy.flash - dt);
-	Vec delta = player - enemy.at;
-	Vec planar = delta;
-	planar.y = 0;
-	float distance = Length(planar);
-	if (!enemy.flying)
-		delta.y = 0;
-	SwarmStates::Context context{enemy, player, delta, distance, dt, ground, canAttack};
-	SwarmStates::Get(enemy.phase).Update(context);
-	if (context.event == SwarmEvent::Detonate)
-		return context.event;
-	if (enemy.flying)
-		enemy.at.y = std::max(ground + 1.2f, enemy.at.y);
-	return context.event;
-}
+SwarmEvent TickSwarm(SwarmEnemy& enemy, Vec player, float dt, float ground = 0, bool canAttack = true);
 
 // ボスが出る条件 / 外積
 inline bool SwarmBossReady(int creditedKills) {

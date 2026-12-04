@@ -462,3 +462,124 @@ void ChronoSystem::DrawUI(entt::registry& r, GameContext& ctx) {
 }
 
 } // namespace Game
+
+namespace Game {
+
+void ChronoSystem::OpenShelfDetailForTest(int cell) {
+	if (cell >= 0 && cell < int(shelf_.cells.size()) && shelf_.detail != cell) {
+		shelf_.detail = cell;
+		shelf_.detailAt = finishAge_;
+	}
+}
+
+auto ChronoSystem::TownGimmicks() const -> std::vector<TownGimmickView> {
+	std::vector<TownGimmickView> out;
+	for (const auto& g : gimmicks_) {
+		if (g.kind < Chrono::GimmickKind::Glide)
+			continue;
+		int alive = 0;
+		if (g.wireNode >= 0)
+			for (int e : wireNodes_[size_t(g.wireNode)].edges)
+				alive += wireEdges_[size_t(e)].alive ? 1 : 0;
+		out.push_back({int(g.kind), g.at, g.anchor, alive, g.done});
+	}
+	return out;
+}
+
+int ChronoSystem::TownWireEdges(bool aliveOnly) const {
+	int n = 0;
+	for (const auto& e : wireEdges_)
+		n += (!aliveOnly || e.alive) ? 1 : 0;
+	return n;
+}
+
+bool ChronoSystem::DevourRouteMover(uint32_t visual) const {
+	for (const auto& m : devourMovers_)
+		if (m.visual == visual && m.points.size() >= 2)
+			return true;
+	return false;
+}
+
+auto ChronoSystem::DevourMoverCounts() const -> std::pair<size_t, size_t> {
+	size_t routes = 0, dancing = 0;
+	for (const auto& m : devourMovers_)
+		(m.points.size() >= 2 ? routes : dancing) += 1;
+	return {routes, dancing};
+}
+
+void ChronoSystem::DevourTestForm(Chrono::LifeAction form) {
+	devourTestForm_ = int(form);
+	devourItemReady_ = true;
+}
+
+float ChronoSystem::DevourPopLife(int kind) {
+	static constexpr float life[] = {.8f, .9f, 1.1f};
+	return life[kind >= 0 && kind < 2 ? kind : 2];
+}
+
+int ChronoSystem::DevourToolShape() const {
+	if (BattleShapeShown() && battle_.weaponShape > 0 && battle_.weaponForm > 0)
+		return battle_.weaponShape;
+	if (BattleShapeShown() && battle_.toolShape > 0)
+		return battle_.toolShape;
+	return devour_ && GimmickRiding() && gimmickRide_.shape > 0 ? gimmickRide_.shape
+	       : devour_ && devourHeli_.active                      ? Chrono::GimmickHeliShape
+	                                                            : 0;
+}
+
+float ChronoSystem::DevourToolAge() const {
+	if (BattleShapeShown() && battle_.weaponShape > 0 && battle_.weaponForm > 0)
+		return battle_.weaponAge;
+	if (BattleShapeShown() && battle_.toolShape > 0)
+		return battle_.toolAge;
+	return GimmickRiding() ? gimmickRide_.age : devourHeli_.age;
+}
+
+auto ChronoSystem::DevourToolPose(bool previous) const -> const Chrono::GimmickPose& {
+	if (BattleShapeShown() && battle_.weaponShape > 0 && battle_.weaponForm > 0)
+		return previous ? battle_.weaponPosePrevious : battle_.weaponPose;
+	if (BattleShapeShown() && battle_.toolShape > 0)
+		return previous ? battle_.toolPrevious : battle_.toolPose;
+	return GimmickRiding() ? (previous ? gimmickRide_.previous : gimmickRide_.pose)
+	                       : (previous ? devourHeli_.previous : devourHeli_.pose);
+}
+
+auto ChronoSystem::LifeForms() const -> const std::vector<Chrono::LifeAction>& {
+	using A = Chrono::LifeAction;
+	static const std::vector<A> all{A::Hammer, A::Tire, A::Vacuum, A::Spring},
+	    battle{A::Hammer, A::Tire, A::Hydrant, A::Signal},
+	    demo{A::Hammer, A::Tire, A::Hydrant, A::Signal, A::Vacuum, A::Spring, A::Sword, A::Plane};
+	// ステージのアイテムの形 1 つだけの並び (行動ごとに作っておき、行動の番号で引く)
+	static const auto single = [] {
+		std::array<std::vector<A>, Chrono::LifeActionTable.size()> t;
+		for (size_t i = 0; i < t.size(); ++i)
+			t[i] = {A(i)};
+		return t;
+	}();
+	if (devour_)
+		return single[size_t(
+		    devourTestForm_ >= 0 ? devourTestForm_ : int(Chrono::DevourItemForm(CurrentDevourStage().item)))];
+	return slimePlayerDemo_ ? demo : battle;
+}
+
+int ChronoSystem::LifeFormIndex() const {
+	const auto& forms = LifeForms();
+	for (size_t i = 0; i < forms.size(); ++i)
+		if (forms[i] == life_.form)
+			return int(i);
+	return 0;
+}
+
+bool ChronoSystem::DevourWalkable(Chrono::Vec p, float margin) const {
+	// 坂の町は建物の敷地を持たず (家は飲み込む物として体を止める)、町の端だけを調べる
+	if (CurrentDevourStage().map == "slope")
+		return Chrono::SlopeInside(p, margin);
+	float half = CurrentDevourStage().half;
+	if (half > 0 && (std::abs(p.x) + margin > half || std::abs(p.z) + margin > half))
+		return false;
+	// (部屋の本棚やおもちゃ箱のように上に乗れる家具は、その上の面より上にいれば止めない)
+	return Chrono::StageWalkable(
+	    p, margin, stageLots_, [&](size_t i) { return !(stageLots_[i].top > 0 && p.y >= stageLots_[i].top); });
+}
+
+} // namespace Game

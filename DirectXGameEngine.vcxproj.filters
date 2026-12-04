@@ -97,6 +97,117 @@
     <ClCompile Include="Engine\Core\JobSystem.cpp">
       <Filter>Core</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Collision\SpatialPartition.cpp">
+      <Filter>Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Core\CommandHistory.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Core\LoadProfile.cpp">
+    </ClCompile>
+    <ClCompile Include="Engine\Core\UnicodeUtils.cpp">
+    </ClCompile>
+    <ClCompile Include="Engine\ECS\ComponentManager.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\ECS\Components.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\ECS\Coordinator.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\ECS\SystemManager.cpp">
+      <Filter>ECS</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Math\Matrix4x4.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Math\Transform.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Particle\EmissionShapes.cpp">
+      <Filter>Particle</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Core\EventSystem.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Core\PathUtils.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Core\StartupTiming.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\FluidEmission.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\FluidMorphShape.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\FluidTank.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\FluidVolumeDomain.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\SlimeEngulfShape.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\DlssRuntime.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\ShadowCaster.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Math\Spline.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Time\TimeManager.cpp">
+    </ClCompile>
+    <ClCompile Include="Engine\Fluid\FluidVolumePrepare.cpp">
+      <Filter>Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\ModelUfbx.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\ModelBvh.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererDrawCalls.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererEndFrame.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererShaders.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererPipelines.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererTextures.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererMeshes.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererUI.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererPostProcess.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererResources.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererGPUFluid.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererGPUFluidUpdate.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Graphics\RendererGPUFluidGroups.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Collision\QuadTree.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -234,6 +345,21 @@
     </ClInclude>
     <ClInclude Include="Engine\Core\JobSystem.h">
       <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Fluid\FluidVolumeShared.h">
+      <Filter>Fluid</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\ModelShared.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\RendererShared.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\RendererTypes.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Graphics\RendererState.h">
+      <Filter>Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Collision\QuadTree.h" />
   </ItemGroup>

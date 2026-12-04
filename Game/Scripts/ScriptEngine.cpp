@@ -106,3 +106,14 @@ void ScriptEngine::Execute(entt::entity entity, GameScene* scene, float dt) {
 }
 
 } // namespace Game
+
+namespace Game {
+
+auto ScriptEngine::GetRegisteredScriptNames() const -> std::vector<std::string> {
+	std::vector<std::string> names;
+	for (auto const& [name, _] : scriptFactory_)
+		names.push_back(name);
+	return names;
+}
+
+} // namespace Game

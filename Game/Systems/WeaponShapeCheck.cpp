@@ -15,13 +15,6 @@
 
 namespace Game {
 namespace {
-bool HasArg(const wchar_t* flag) {
-	return wcsstr(GetCommandLineW(), flag) != nullptr;
-}
-float ArgFloat(const wchar_t* flag, float fallback) {
-	const wchar_t* at = wcsstr(GetCommandLineW(), flag);
-	return at ? float(_wtof(at + wcslen(flag))) : fallback;
-}
 std::string NameOf(const std::string& id) {
 	const int index = Collection::IndexOf(id);
 	return index < 0 ? id : Collection::Entries()[size_t(index)].name;

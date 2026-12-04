@@ -220,3 +220,12 @@ void SceneManager::Clear() {
 }
 
 } // namespace Engine
+
+namespace Engine {
+
+SceneManager::~SceneManager() {
+	if (instance_ == this)
+		instance_ = nullptr;
+}
+
+} // namespace Engine

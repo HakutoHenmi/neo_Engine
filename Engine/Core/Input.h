@@ -27,6 +27,8 @@ public:
 	static Input* GetInstance() {
 		return instance_;
 	}
+	// 窓を作らずに使う Input (テストなど) を、GetInstance() が返す今の入力にする。nullptr で外す
+	static void SetInstance(Input* input);
 
 	// ===== キーボード =====
 	bool Down(BYTE k) const {
@@ -48,19 +50,10 @@ public:
 	}
 
 	// 絶対座標とボタン状態
-	void GetMousePos(float& x, float& y) const {
-		x = absMouseX_;
-		y = absMouseY_;
-	}
+	void GetMousePos(float& x, float& y) const;
 	// エディタの Game ビュー (クライアント座標の矩形) に画面を表示している間、
 	// マウス座標をその矩形基準で内部解像度へ換算する。Clear で通常 (ウィンドウ全体) に戻す
-	void SetPointerViewport(float x, float y, float width, float height) {
-		viewportX_ = x;
-		viewportY_ = y;
-		viewportW_ = width;
-		viewportH_ = height;
-		useViewport_ = width > 0 && height > 0;
-	}
+	void SetPointerViewport(float x, float y, float width, float height);
 	void ClearPointerViewport() {
 		useViewport_ = false;
 	}

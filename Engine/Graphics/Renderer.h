@@ -26,6 +26,8 @@
 
 // Modelクラスを利用するためインクルード
 #include "Model.h"
+#include "RendererTypes.h"
+#include "RendererState.h"
 
 namespace Game {
 struct BoxColliderComponent;
@@ -34,140 +36,53 @@ struct ContactInfo;
 
 namespace Engine {
 
-class Renderer final {
+class Renderer final : private RendererTypes::RendererState {
 public:
+	// 型と定数は RendererTypes.h にある。Renderer::型名 のままでも使えるよう、ここで別名を付ける
+	using MeshHandle = RendererTypes::MeshHandle;
+	using TextureHandle = RendererTypes::TextureHandle;
+	using SpriteDesc = RendererTypes::SpriteDesc;
+	using CollisionRequest = RendererTypes::CollisionRequest;
+	using DirectionalLight = RendererTypes::DirectionalLight;
+	using PointLight = RendererTypes::PointLight;
+	using SpotLight = RendererTypes::SpotLight;
+	using AreaLight = RendererTypes::AreaLight;
+	static constexpr int kMaxDirLights = RendererTypes::kMaxDirLights;
+	static constexpr int kMaxPointLights = RendererTypes::kMaxPointLights;
+	static constexpr int kMaxSpotLights = RendererTypes::kMaxSpotLights;
+	static constexpr int kMaxAreaLights = RendererTypes::kMaxAreaLights;
+	using LightCB = RendererTypes::LightCB;
+	using PostProcessParams = RendererTypes::PostProcessParams;
+	using GraphicsSettings = RendererTypes::GraphicsSettings;
+	using SceneryLodStats = RendererTypes::SceneryLodStats;
+	static constexpr uint32_t kFluidProfileStageCount = RendererTypes::kFluidProfileStageCount;
+	using FluidProfileStage = RendererTypes::FluidProfileStage;
+	using enum RendererTypes::FluidProfileStage;
+	using FluidProfileStats = RendererTypes::FluidProfileStats;
+	using CustomRenderTarget = RendererTypes::CustomRenderTarget;
+	using PendingPaint = RendererTypes::PendingPaint;
+	using GPUFluidParticle = RendererTypes::GPUFluidParticle;
+	static constexpr float kLiquidBlendPacked = RendererTypes::kLiquidBlendPacked;
+	using FluidMorphTarget = RendererTypes::FluidMorphTarget;
+	using FluidTendril = RendererTypes::FluidTendril;
+	static constexpr size_t kFluidMorphBodyCount = RendererTypes::kFluidMorphBodyCount;
+	static constexpr uint32_t kFluidMorphAllBodies = RendererTypes::kFluidMorphAllBodies;
+	static constexpr uint32_t kFrameCount = RendererTypes::kFrameCount;
+	static constexpr uint32_t kPlayerFluidParticles = RendererTypes::kPlayerFluidParticles;
+	using FluidBodySnapshot = RendererTypes::FluidBodySnapshot;
+	using HydrantWaterSample = RendererTypes::HydrantWaterSample;
+	using HydrantWaterSnapshot = RendererTypes::HydrantWaterSnapshot;
+	static constexpr uint32_t kEffectFluidEnd = RendererTypes::kEffectFluidEnd;
+	static constexpr float kPoolWaterType = RendererTypes::kPoolWaterType;
+	static constexpr uint32_t kShadowMapSize = RendererTypes::kShadowMapSize;
+	using FluidAABB = RendererTypes::FluidAABB;
+	using SpriteDrawCall = RendererTypes::SpriteDrawCall;
+	using Sprite9SliceDesc = RendererTypes::Sprite9SliceDesc;
+
 	std::array<uint32_t, 2> DynamicSrvFrameRange() const {
 		return {srvDynamicEnd_ - WindowDX::kSrvDynamicCountPerFrame, srvDynamicEnd_};
 	}
-	using MeshHandle = uint32_t;
-	using TextureHandle = uint32_t;
 
-	struct SpriteDesc {
-		float x = 0.0f;
-		float y = 0.0f;
-		float w = 64.0f;
-		float h = 64.0f;
-		float rotationRad = 0.0f;
-		Vector4 color{1, 1, 1, 1};
-		Vector4 uvScaleOffset{1.0f, 1.0f, 0.0f, 0.0f}; // UVスケール・オフセット
-		int layer = 0;                                 // 描画レイヤー（大きいほど手前）
-	};
-
-	struct CollisionRequest {
-		Matrix4x4 worldA;
-		Matrix4x4 worldB;
-		Vector3 obbCenter;
-		float _pad0;
-		Vector3 obbExtents;
-		float _pad1;
-		Vector3 obbAxisX;
-		float _pad2;
-		Vector3 obbAxisY;
-		float _pad3;
-		Vector3 obbAxisZ;
-		float _pad4;
-		uint32_t resultIndex;
-		uint32_t numBvhNodes;
-		uint32_t meshB; // グルーピング用
-		uint32_t vertexCount;
-		uint32_t indexCount;
-		uint32_t bvhIndexCount;
-		uint32_t _pad5;
-		uint32_t _pad6;
-	};
-
-	// --- ライト構造体 ---
-	struct DirectionalLight {
-		Vector3 direction{0, -1, 0};
-		float _pad0;
-		Vector3 color{1, 1, 1};
-		float _pad1;
-		uint32_t enabled = 0;
-		float _pad2[3];
-	};
-
-	struct PointLight {
-		Vector3 position{0, 0, 0};
-		float _pad0;
-		Vector3 color{1, 1, 1};
-		float range = 10.0f;
-		Vector3 atten{1.0f, 0.1f, 0.01f};
-		float _pad1;
-		uint32_t enabled = 0;
-		float _pad2[3];
-	};
-
-	struct SpotLight {
-		Vector3 position{0, 0, 0};
-		float _pad0;
-		Vector3 direction{0, -1, 0};
-		float range = 20.0f;
-		Vector3 color{1, 1, 1};
-		float innerCos = 0.98f;
-		Vector3 atten{1.0f, 0.1f, 0.01f};
-		float outerCos = 0.90f;
-		uint32_t enabled = 0;
-		float _pad[3];
-	};
-
-	struct AreaLight {
-		Vector3 position{0, 0, 0};
-		float _pad0;
-		Vector3 color{1, 1, 1};
-		float range = 10.0f;
-		Vector3 right{1, 0, 0};
-		float halfWidth = 1.0f;
-		Vector3 up{0, 1, 0};
-		float halfHeight = 1.0f;
-		Vector3 direction{0, 0, 1};
-		float _pad1;
-		Vector3 atten{1.0f, 0.1f, 0.01f};
-		float _pad2;
-		uint32_t enabled = 0;
-		float _pad3[3];
-	};
-
-	static constexpr int kMaxDirLights = 1;
-	static constexpr int kMaxPointLights = 4;
-	static constexpr int kMaxSpotLights = 4;
-	static constexpr int kMaxAreaLights = 4;
-
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4324)
-#endif
-	struct alignas(256) LightCB {
-		Vector3 ambientColor{0.1f, 0.1f, 0.1f};
-		float _pad0 = 0.0f;
-
-		DirectionalLight dirLights[kMaxDirLights];
-		PointLight pointLights[kMaxPointLights];
-		SpotLight spotLights[kMaxSpotLights];
-		AreaLight areaLights[kMaxAreaLights];
-
-		Matrix4x4 shadowMatrix; // シャドウマッピング用行列
-	};
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-
-	struct PostProcessParams {
-		float time = 0.0f;
-		float noiseStrength = 0.0f;
-		float distortion = 0.0f;
-		float chromaShift = 0.0f;
-		float vignette = 0.0f;
-		float scanline = 0.0f;
-		float san = 0.0f;
-		float grow = 0.0f; // 大きい物を飲んで育っている強さ (ChronoFocus の鼓動の膨らみと金色の縁)
-		float dofFocus = 30.f, dofRange = 30.f, dofStrength = 0.f, dofBossDepth = -1000.f;
-		bool cinematicCamera = false;
-	};
-	struct GraphicsSettings {
-		float bloom = .16f, lensFlare = .035f, grading = .55f, ambientOcclusion = .5f, motionBlur = .2f, dof = 1.f,
-		      exposure = 1.05f;
-		bool dlssQuality = false, rtShadows = false, rtReflections = false, rtIndirect = false;
-	};
 	void ApplyGraphicsSettings(GraphicsSettings settings);
 	void SetDlssQuality(bool enabled);
 	void SetRtShadows(bool enabled);
@@ -241,6 +156,31 @@ public:
 	void SetPostEffect(const std::string& name);
 
 private:
+	// 中だけで使う型と定数 (RendererTypes.h) の別名
+	using Mesh = RendererTypes::Mesh;
+	using DrawCall = RendererTypes::DrawCall;
+	using InstanceData = RendererTypes::InstanceData;
+	using InstancedDrawCall = RendererTypes::InstancedDrawCall;
+	using Texture = RendererTypes::Texture;
+	using UploadRing = RendererTypes::UploadRing;
+	static constexpr uint32_t kSrvStaticMax = RendererTypes::kSrvStaticMax;
+	using FluidProfileFrame = RendererTypes::FluidProfileFrame;
+	using FluidProfileSample = RendererTypes::FluidProfileSample;
+	using TextVertex = RendererTypes::TextVertex;
+	using LineVertex = RendererTypes::LineVertex;
+	static constexpr uint32_t kMaxLineVertices = RendererTypes::kMaxLineVertices;
+	static constexpr UINT kBloomLevels = RendererTypes::kBloomLevels;
+	using BloomTarget = RendererTypes::BloomTarget;
+	using MotionJob = RendererTypes::MotionJob;
+	using RtTriangle = RendererTypes::RtTriangle;
+	using RtGeometry = RendererTypes::RtGeometry;
+	using RtInstance = RendererTypes::RtInstance;
+	using RtFrame = RendererTypes::RtFrame;
+	using CBFrame = RendererTypes::CBFrame;
+	using PendingTexture = RendererTypes::PendingTexture;
+	using SceneryLods = RendererTypes::SceneryLods;
+	using PendingLod = RendererTypes::PendingLod;
+
 	CustomDrawJob customDrawJob_ = nullptr;
 
 public:
@@ -258,14 +198,6 @@ public:
 	static Renderer* GetInstance() {
 		return instance_;
 	}
-	struct SceneryLodStats {
-		uint64_t originalIndices = 0, selectedIndices = 0, originalVertices = 0, selectedVertices = 0,
-		         visibleIndices = 0, shadowIndices = 0;
-		std::array<uint32_t, 3> instances{};
-		// 影のパスで描いた数 (1 つずつの描画・インスタンスの描画の呼び出し・インスタンスの数) と、その三角形の頂点番号の数
-		uint32_t shadowDraws = 0, shadowInstancedCalls = 0, shadowInstances = 0;
-		uint64_t shadowAllIndices = 0;
-	};
 	uint32_t RtTlasBuilds() const {
 		return rtTlasBuilds_;
 	}
@@ -300,12 +232,7 @@ public:
 	}
 	// 環境マップの空を、星空 (宇宙) へ少しずつ変える (0 で空のまま、1 で宇宙)。環境マップを使っているときだけ効く。
 	// useCubemapBackground に 2 + 割合 x 1000 として入れる (SkyboxPS.hlsl が読む)
-	void SetSkySpaceBlend(float blend) {
-		if (cbFrame_.useCubemapBackground == 0)
-			return;
-		const float k = blend < 0 ? 0.f : blend > 1 ? 1.f : blend;
-		cbFrame_.useCubemapBackground = k <= 0 ? 1u : 2u + uint32_t(k * 1000 + .5f);
-	}
+	void SetSkySpaceBlend(float blend);
 	bool GetUseCubemapBackground() const {
 		return cbFrame_.useCubemapBackground != 0;
 	}
@@ -323,47 +250,7 @@ public:
 		return cbFrame_.playerPos;
 	}
 
-	static constexpr uint32_t kFluidProfileStageCount = 16;
-	enum FluidProfileStage : uint32_t {
-		FluidSimulation,
-		FluidShapes,
-		FluidSplat,
-		FluidFiltering,
-		FluidRaymarch,
-		FluidImpostors,
-		FluidShadow,
-		SceneRender,
-		SceneryShadow,
-		RtAcceleration,
-		RtTrace,
-		RtDenoise,
-		DlssPrepare,
-		DlssUpscale,
-		RtComposite,
-		FluidScreenWater
-	};
-	struct FluidProfileStats {
-		bool available = false;
-		bool valid = false;
-		uint32_t framesSinceSample = 0;
-		uint32_t particleSlots = 0;
-		uint32_t substeps = 0;
-		float simulatedDtMs = 0;
-		float cpuSimulationMs = 0;
-		float cpuVolumeMs = 0;
-		std::array<float, kFluidProfileStageCount> lastMs{};
-		std::array<bool, kFluidProfileStageCount> sampledStages{};
-		std::array<float, kFluidProfileStageCount> averageMs{};
-		std::array<float, kFluidProfileStageCount> peakMs{};
-		float totalMs = 0;
-		std::array<float, 120> totalHistory{};
-		uint32_t historyCount = 0;
-	};
-	void SetFluidProfilerEnabled(bool enabled) {
-		if (enabled && !fluidProfilerAvailable_)
-			InitFluidProfiler();
-		fluidProfilerEnabled_ = enabled && fluidProfilerAvailable_;
-	}
+	void SetFluidProfilerEnabled(bool enabled);
 	bool IsFluidProfilerEnabled() const {
 		return fluidProfilerEnabled_;
 	}
@@ -413,17 +300,6 @@ public:
 		return liquidSrv_[0];
 	}
 
-	// 外部（ParticleEditorなど）用のカスタムレンダーターゲット
-	struct CustomRenderTarget {
-		Microsoft::WRL::ComPtr<ID3D12Resource> texture;
-		Microsoft::WRL::ComPtr<ID3D12Resource> depth;
-		D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
-		D3D12_CPU_DESCRIPTOR_HANDLE dsv{};
-		D3D12_GPU_DESCRIPTOR_HANDLE srvGpu{};
-		uint32_t width = 0;
-		uint32_t height = 0;
-	};
-
 	CustomRenderTarget CreateRenderTarget(uint32_t width, uint32_t height);
 	void BeginCustomRenderTarget(const CustomRenderTarget& target);
 	void EndCustomRenderTarget();
@@ -471,11 +347,6 @@ public:
 	}
 	// 名前付きで大きさに上限のある RGBA8 の塗りアトラスを使い回す。アップロードは呼び出し側がまとめる。
 	TextureHandle UpdatePaintTexture(const std::string& name, uint32_t width, uint32_t height, const uint8_t* pixels);
-	struct PendingPaint {
-		TextureHandle handle;
-		uint32_t width, height;
-		std::vector<uint8_t> pixels;
-	};
 	std::vector<PendingPaint> pendingPaint_;
 	void FlushPaintUploads();
 	MeshHandle LoadObjMesh(const std::string& objFilePath);
@@ -486,16 +357,9 @@ public:
 	void SetSkyboxTexture(TextureHandle cubeMap);
 	// 平行光源のシャドウマップ: 正方形の広さと光の向きの奥行き (ワールド単位)、カメラの前方へ
 	// (広さに対する割合で) どれだけずらして中心を置くか。既定値は草原に合わせてある。
-	void SetDirectionalShadowRange(float extent, float depth, float lead = 0) {
-		shadowExtent_ = extent;
-		shadowDepth_ = depth;
-		shadowLead_ = lead;
-	}
+	void SetDirectionalShadowRange(float extent, float depth, float lead = 0);
 	// 和風ポストプロセス用テクスチャ
-	void SetSumiETextures(TextureHandle paper, TextureHandle vignette) {
-		sumiEPaperTex_ = paper;
-		sumiEVignetteTex_ = vignette;
-	}
+	void SetSumiETextures(TextureHandle paper, TextureHandle vignette);
 
 	TextureHandle GetSkyboxTexture() const {
 		return skyboxCubeMapHandle_;
@@ -513,11 +377,7 @@ public:
 	UINT TextureMipLevels(TextureHandle handle) const {
 		return handle < textures_.size() && textures_[handle].res ? textures_[handle].res->GetDesc().MipLevels : 0;
 	}
-	D3D12_GPU_DESCRIPTOR_HANDLE GetTextureSrvGpu(TextureHandle handle) const {
-		if (handle < textures_.size())
-			return textures_[handle].srvGpu;
-		return D3D12_GPU_DESCRIPTOR_HANDLE{0};
-	}
+	D3D12_GPU_DESCRIPTOR_HANDLE GetTextureSrvGpu(TextureHandle handle) const;
 
 	// 通常メッシュ描画
 	void DrawMesh(
@@ -546,54 +406,12 @@ public:
 	    MeshHandle mesh, TextureHandle tex, const Transform& transform, const Vector4& color,
 	    const Vector4& uvScaleOffset, const std::string& shaderName);
 
-	// GPU流体パーティクルシステム
-	struct GPUFluidParticle {
-		Vector3 position;
-		float pad0;
-		Vector3 velocity;
-		float pad1;
-		Vector4 color;
-		float type;
-		Vector3 pad2; // 0=プレイヤー, 1=水しぶき
-	};
-	// 目標はフレーム中は変えない。割り当ては GPU 上で元の粒子の枠ごとに持つ。
-	// 液体の体 (shape.w=1) の blend: 動きの量 (0〜1) と、足元の傾き (体の右・前の向きに 1 進むごとの高さ、-1〜1) を
-	// 1 つの数にまとめる (各 101 段階)。まとめた値は kLiquidBlendPacked 以上 (最大約 203 万で float に正確に入る) で、
-	// それより小さい値は今まで通り動きの量そのもの (傾きなし) として扱う。GPU では FluidMorph.hlsli の MorphSlope で戻す。
-	// 1 粒子 128 バイトの目標とルート定数 (64 DWORD の上限まであと 1) に空きが無いため、液体では使っていない精度を使う
-	static constexpr float kLiquidBlendPacked = 1000000.f;
-	static float PackLiquidBlend(float motion, float slopeRight, float slopeForward) {
-		auto step = [](float v, float lo, float hi) {
-			return std::round((std::clamp)((v - lo) / (hi - lo), 0.f, 1.f) * 100.f);
-		};
-		return kLiquidBlendPacked + step(motion, 0, 1) +
-		       101.f * (step(slopeRight, -1, 1) + 101.f * step(slopeForward, -1, 1));
-	}
+	static float PackLiquidBlend(float motion, float slopeRight, float slopeForward);
 	static float LiquidBlendMotion(float blend) {
 		return blend < kLiquidBlendPacked ? blend : std::fmod(std::round(blend - kLiquidBlendPacked), 101.f) / 100.f;
 	}
-	struct FluidMorphTarget {
-		Vector3 local;
-		float blend;
-		Vector3 origin;
-		float density;
-		Vector3 forward;
-		float omega;
-		Vector4 color;
-		Vector4 material; // 減衰, 粘性, 表面張力, 地面の高さ
-		Vector4 motion;   // 速度 xyz, 空中の混ざり具合
-		Vector4 shape;    // 半径 xyz。w: 1=自由な液体, 0=包み込み, -2/-3/-4=武器のばね
-		Vector4 reserved; // 128 バイトの間隔は、アップロード用リングの 256 バイトの境界を割り切る。
-	};
 	static_assert(sizeof(FluidMorphTarget) == 128);
 	std::vector<FluidMorphTarget> fluidMorphTargets_;
-	// 掃いた液体の表面は、シミュレーションする体の密度場と光学的な性質を共有する。
-	struct FluidTendril {
-		Vector3 start;
-		float radius;
-		Vector3 end;
-		float endRadius;
-	};
 	static_assert(sizeof(FluidTendril) == 32);
 	std::vector<FluidTendril> fluidTendrils_;
 	void SetFluidTendrils(std::vector<FluidTendril> tendrils) {
@@ -617,20 +435,12 @@ public:
 	void InitFluidMorph();
 	// extraEntries: 箱と球の後ろに置いた坂の町の地面の高さの表の数 (見る範囲に含めないと、表は全部 0 と読まれる)
 	void BindFluidMorphResources(ID3D12Resource* aabb, uint32_t offset = 0, uint32_t extraEntries = 0);
-	static constexpr size_t kFluidMorphBodyCount = 16;
-	static constexpr uint32_t kFluidMorphAllBodies = (1u << kFluidMorphBodyCount) - 1;
 	uint32_t fluidMorphRetargetMask_ = kFluidMorphAllBodies;
 	bool fluidMorphSeedPending_ = false;
 	float fluidMorphDt_ = -1;
 	void SetFluidMorphTargets(
 	    std::vector<FluidMorphTarget> targets, uint64_t revision, uint32_t mask = kFluidMorphAllBodies,
-	    bool seed = false, float frameDt = -1) {
-		fluidMorphTargets_ = std::move(targets);
-		fluidMorphRevision_ = revision;
-		fluidMorphRetargetMask_ |= mask;
-		fluidMorphSeedPending_ |= seed;
-		fluidMorphDt_ = frameDt;
-	}
+	    bool seed = false, float frameDt = -1);
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoMorphMeasure_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> morphReadback_[2];
 	bool morphPending_[2]{};
@@ -675,14 +485,6 @@ public:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoFluidDepthRender_[3];
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoFluidRender_[3];
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoFluidDebug_;
-	static constexpr uint32_t kFrameCount = 2;
-	static constexpr uint32_t kPlayerFluidParticles = 6600;
-	// ゲーム中の接触の塗りに使う、フェンスで守ったスナップショット (GPU を決して止めない)。
-	struct FluidBodySnapshot {
-		std::vector<Vector3> offsets;
-		Vector3 core{};
-		uint64_t serial = 0;
-	};
 	const FluidBodySnapshot& GetFluidBodySnapshot() const {
 		return fluidBodySnapshot_;
 	}
@@ -696,28 +498,12 @@ public:
 	static constexpr uint32_t kHydrantWaterParticles = kHydrantAttackParticles + kHydrantGuardParticles;
 	uint32_t hydrantAttackCursor_ = kPlayerFluidParticles,
 	         hydrantGuardCursor_ = kPlayerFluidParticles + kHydrantAttackParticles;
-	struct HydrantWaterSample {
-		Vector3 at{}, velocity{};
-		float type = 0, contactAge = 0;
-	};
-	struct HydrantWaterSnapshot {
-		std::vector<HydrantWaterSample> particles;
-		uint64_t serial = 0;
-	};
 	HydrantWaterSnapshot hydrantWaterSnapshot_;
 	const HydrantWaterSnapshot& GetHydrantWaterSnapshot() const {
 		return hydrantWaterSnapshot_;
 	}
 	bool hydrantWaterReadbackEnabled_ = false;
-	void EnableHydrantWaterReadback(bool enabled) {
-		hydrantWaterReadbackEnabled_ = enabled;
-		if (!enabled) {
-			hydrantWaterSnapshot_.particles.clear();
-			for (auto& pending : hydrantWaterPending_)
-				pending = false;
-			++hydrantWaterSnapshot_.serial;
-		}
-	}
+	void EnableHydrantWaterReadback(bool enabled);
 	Microsoft::WRL::ComPtr<ID3D12Resource> hydrantWaterReadback_[kFrameCount];
 	bool hydrantWaterPending_[kFrameCount]{};
 	// 読み戻した粒の範囲 (坂の町の放水では水専用の流体の範囲を使う)
@@ -731,29 +517,16 @@ public:
 	std::vector<float> hydrantTerrain_;
 	float hydrantTerrainX_ = 0, hydrantTerrainZ_ = 0, hydrantTerrainCell_ = 1;
 	uint32_t hydrantTerrainSize_ = 0;
-	void SetHydrantTerrain(float x, float z, float cell, uint32_t n, std::vector<float> heights) {
-		hydrantTerrainX_ = x;
-		hydrantTerrainZ_ = z;
-		hydrantTerrainCell_ = cell;
-		hydrantTerrainSize_ = n;
-		hydrantTerrain_ = std::move(heights);
-	}
-	void ClearHydrantTerrain() {
-		hydrantTerrain_.clear();
-		hydrantTerrainSize_ = 0;
-	}
+	void SetHydrantTerrain(float x, float z, float cell, uint32_t n, std::vector<float> heights);
+	void ClearHydrantTerrain();
 	bool HydrantTerrainActive() const {
 		return hydrantTerrainSize_ > 1 && hydrantTerrain_.size() == size_t(hydrantTerrainSize_) * hydrantTerrainSize_;
 	}
-	void SetSlimeGround(Vector3 slopeHeight, bool grounded) {
-		slimeGround_ = slopeHeight;
-		slimeGrounded_ = grounded;
-	}
+	void SetSlimeGround(Vector3 slopeHeight, bool grounded);
 	float slimeFaceCamera_ = 0;
 	void SetSlimeFaceCamera(float blend) {
 		slimeFaceCamera_ = blend;
 	}
-	static constexpr uint32_t kEffectFluidEnd = 28000;
 	static constexpr uint32_t kTrailFluidStart = 32000, kTrailFluidCapacity = 16000;
 	// 水専用の流体 (たまる水)。プレイヤーのスライムと同じ PBF の計算と体積の描画を、水の性質 (水の相) で使う。
 	// 種類の値 kPoolWaterType で出すと、ほかの水しぶきと分けた専用の粒の範囲に入り、時間で消えない (いっぱいになると古い粒から出口へ戻る)
@@ -761,17 +534,13 @@ public:
 	// 粒のバッファは上限まで取るが、シミュレーションは実際に使った番号までしか回さないので、ほかのシーンの負荷は変わらない
 	static constexpr uint32_t kPoolFluidStart = kTrailFluidStart + kTrailFluidCapacity, kPoolFluidCapacity = 24576,
 	                          kPoolFluidMaxCapacity = 98304;
-	static constexpr float kPoolWaterType = 1.3f;
 	// たまる水の粒の数 (専用の範囲のうち使う数) と、粒の間隔の倍率 (1 = 標準)。
 	// 変えたら流体を空にしてから出し直す (大きさの違う粒を混ぜると PBF の近傍がそろわない)。
 	// 間隔はシミュレーションでは emitColor.y、ボリュームのコンピュートでは debugMode の欄で渡す
 	static constexpr float kPoolWaterSpacingMin = .6f, kPoolWaterSpacingMax = 2.f;
 	uint32_t poolWaterParticles_ = kPoolFluidCapacity;
 	float poolWaterSpacing_ = 1.f;
-	void SetPoolWater(uint32_t particles, float spacing) {
-		poolWaterParticles_ = (std::clamp)(particles, 1u, kPoolFluidMaxCapacity);
-		poolWaterSpacing_ = (std::clamp)(spacing, kPoolWaterSpacingMin, kPoolWaterSpacingMax);
-	}
+	void SetPoolWater(uint32_t particles, float spacing);
 	static bool IsPoolWater(float type) {
 		return type > 1.25f && type < 1.35f;
 	}
@@ -780,11 +549,7 @@ public:
 	// 流体を細かく描く範囲 (箱庭など)。設定するとスライムがいなくても体積の升をこの箱に合わせ、遠くの水の升は使わない
 	bool fluidVolumeFocusActive_ = false;
 	Vector3 fluidVolumeFocusLow_{}, fluidVolumeFocusHigh_{};
-	void SetFluidVolumeFocus(const Vector3& low, const Vector3& high) {
-		fluidVolumeFocusActive_ = true;
-		fluidVolumeFocusLow_ = low;
-		fluidVolumeFocusHigh_ = high;
-	}
+	void SetFluidVolumeFocus(const Vector3& low, const Vector3& high);
 	void ClearFluidVolumeFocus() {
 		fluidVolumeFocusActive_ = false;
 	}
@@ -808,20 +573,7 @@ public:
 	void PrepareGPUFluidFrame();
 	bool fluidFrameUpdated_ = false;
 	void ResetGPUFluid();
-	void ClearGPUFluid() {
-		gpuFluidActiveParticleCount_ = 0;
-		gpuFluidPhaseMask_ = 0;
-		volumeHistoryValid_ = false;
-		isGPUFluidInitialized_ = false;
-		fluidMorphTargets_.clear();
-		fluidTendrils_.clear();
-		fluidVolumeExtras_.clear();
-		fluidVolumeFocusActive_ = false;
-		fluidMorphApplied_ = ~uint64_t(0);
-		fluidMorphRetargetMask_ = kFluidMorphAllBodies;
-		gpuFluidSplashSpheres_.clear();
-		EnableHydrantWaterReadback(false);
-	}
+	void ClearGPUFluid();
 	void EmitGPUFluid(
 	    const Vector3& pos, const Vector3& velocityDir, const Vector4& color, int count, float type = 0.0f,
 	    bool retainWater = false, float nozzleRadius = 0);
@@ -890,8 +642,6 @@ public:
 	void SetSlimeColor(Vector4 color) {
 		volumeColors_[0] = color;
 	}
-	// 平行光源のシャドウマップの解像度。シェーダーも PCF のテクセルの大きさに同じ値を使う。
-	static constexpr uint32_t kShadowMapSize = 4096;
 	float shadowExtent_ = 100, shadowDepth_ = 100, shadowLead_ = 0;
 	float volumePreviousVoxelSize_ = 0;
 	bool fluidVolumeReady_ = false, volumeHistoryValid_ = false;
@@ -904,21 +654,14 @@ public:
 	    const Vector3& pos, float attraction, const Vector3& scale = {1.0f, 1.0f, 1.0f},
 	    const Vector3& forward = {0.0f, 0.0f, 1.0f}, float mode = 0.0f, float flowSpeed = 0.0f);
 	// 既存のプレイヤーの粒子を変形させる。腕の別メッシュや追加の放出は使わない。
-	void SetGPUFluidTether(const Vector3& tip, bool active) {
-		gpuFluidTetherTip_ = tip;
-		gpuFluidTetherActive_ = active;
-	}
+	void SetGPUFluidTether(const Vector3& tip, bool active);
 	void SetWorldFrozen(bool value) {
 		worldFrozen_ = value;
 	}
 	bool GetWorldFrozen() const {
 		return worldFrozen_;
 	}
-	void SetChronoFluidPresentation(float opacity, float flash, bool paused) {
-		chronoFluidOpacity_ = opacity;
-		chronoFluidFlash_ = flash;
-		chronoFluidPaused_ = paused;
-	}
+	void SetChronoFluidPresentation(float opacity, float flash, bool paused);
 	Vector3 gpuFluidTetherTip_{};
 	bool gpuFluidTetherActive_ = false;
 	float gpuFluidTetherBlend_ = 0.0f;
@@ -935,10 +678,7 @@ public:
 	float chronoFluidOpacity_ = 1, chronoFluidFlash_ = 0;
 	// 結果画面の「おなかの中」: 体の中から見る量と、体の中の物として見せる深さ (ビュー空間の z)
 	float fluidInterior_ = 0, fluidInteriorDepth_ = 0;
-	void SetFluidInterior(float amount, float itemDepth) {
-		fluidInterior_ = amount;
-		fluidInteriorDepth_ = itemDepth;
-	}
+	void SetFluidInterior(float amount, float itemDepth);
 	bool chronoFluidPaused_ = false, worldFrozen_ = false;
 	float gpuFluidCoreFlowSpeed_ = 0.0f;
 
@@ -948,13 +688,6 @@ public:
 	Vector3 gpuFluidDecoyScale_ = {1.0f, 1.0f, 1.0f};
 	Vector3 gpuFluidDecoyForward_ = {0.0f, 0.0f, 1.0f};
 
-	// 流体シミュレーション用のAABBコリジョン
-	struct FluidAABB {
-		Vector3 min;
-		float pad0;
-		Vector3 max;
-		float pad1;
-	};
 	void SetFluidAABBs(const std::vector<FluidAABB>& aabbs) {
 		gpuFluidAABBs_ = aabbs;
 	}
@@ -1018,21 +751,6 @@ public:
 	    MeshHandle mesh, TextureHandle texture, const Matrix4x4& worldMatrix, const std::vector<Matrix4x4>& bones,
 	    const Vector4& mulColor = {1, 1, 1, 1});
 
-	// スプライト描画
-	struct SpriteDrawCall {
-		TextureHandle tex;
-		SpriteDesc desc;
-	};
-
-	struct Sprite9SliceDesc {
-		float x = 0.0f, y = 0.0f, w = 64.0f, h = 64.0f;
-		float left = 0.0f, right = 0.0f, top = 0.0f, bottom = 0.0f; // ピクセル単位の枠の幅
-		Vector4 color{1, 1, 1, 1};
-		float rotationRad = 0.0f;
-		int layer = 0; // 描画レイヤー
-
-		Sprite9SliceDesc() : x(0), y(0), w(64), h(64), left(0), right(0), top(0), bottom(0), rotationRad(0), layer(0) {}
-	};
 	void DrawSprite(TextureHandle texH, const SpriteDesc& s);
 	void DrawSprite9Slice(TextureHandle texH, const Sprite9SliceDesc& s);
 	void FlushSprites(); // スプライトの描画実行
@@ -1172,65 +890,6 @@ public:
 	}
 
 private:
-	struct Mesh {
-		Microsoft::WRL::ComPtr<ID3D12Resource> vb;
-		Microsoft::WRL::ComPtr<ID3D12Resource> ib;
-		D3D12_VERTEX_BUFFER_VIEW vbView{};
-		D3D12_INDEX_BUFFER_VIEW ibView{};
-		uint32_t indexCount = 0;
-	};
-
-	struct DrawCall {
-		MeshHandle mesh;
-		TextureHandle tex;
-		std::vector<TextureHandle> extraTex; // 地形用の追加テクスチャ
-		Matrix4x4 worldMatrix;
-		Vector4 color;
-		std::string shaderName;
-		bool isSkinned = false;
-		std::vector<Matrix4x4> bones;
-		bool isParticle = false;
-		Vector4 uvScaleOffset;
-		float reflectivity = 0.5f;
-		bool useCubemap = false;
-		bool useSkinnedVb = false; // ComputeShaderでスキン済みの場合
-	};
-
-	struct InstanceData {
-		Matrix4x4 world;
-		Vector4 color = {1, 1, 1, 1};
-		Vector4 uvScaleOffset = {1, 1, 0, 0}; // UVスケール・オフセット用
-	};
-
-	struct InstancedDrawCall {
-		MeshHandle mesh = 0;
-		TextureHandle tex = 0;
-		std::vector<TextureHandle> extraTex;
-		std::string shaderName;
-		std::vector<InstanceData> instances;
-	};
-
-private:
-	struct Texture {
-		Microsoft::WRL::ComPtr<ID3D12Resource> res;
-		D3D12_CPU_DESCRIPTOR_HANDLE srvCpu{};
-		D3D12_CPU_DESCRIPTOR_HANDLE srvCpuMaster{}; // 非ShaderVisible
-		D3D12_GPU_DESCRIPTOR_HANDLE srvGpu{};
-	};
-
-	struct UploadRing {
-		Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-		uint8_t* mapped = nullptr;
-		uint32_t sizeBytes = 0;
-		uint32_t offset = 0;
-
-		void Reset() {
-			offset = 0;
-		}
-		uint32_t Allocate(uint32_t bytes, uint32_t alignment);
-	};
-
-private:
 	uint32_t AllocateSrvIndex(uint32_t count = 1);
 	uint32_t AllocateDynamicSrvIndex(uint32_t count = 1);
 	Microsoft::WRL::ComPtr<ID3DBlob> CompileShader(const char* src, const char* entry, const char* target);
@@ -1252,307 +911,31 @@ private:
 private:
 	static Renderer* instance_;
 
-	WindowDX* window_ = nullptr;
-
-	ID3D12Device* dev_ = nullptr;
-	ID3D12GraphicsCommandList* list_ = nullptr;
-	ID3D12CommandQueue* queue_ = nullptr;
-
-	ID3D12DescriptorHeap* srvHeap_ = nullptr;
-	uint32_t srvInc_ = 0;
-
-	uint32_t srvCursor_ = 10;
-	uint32_t srvDynamicCursor_ = 0;
-	uint32_t srvDynamicEnd_ = 0;
-	static constexpr uint32_t kSrvStaticMax = WindowDX::kSrvStaticCount;
-
-	// RTV割り当て用
-	uint32_t rtvCursor_ = 1; // 0番目は finalSceneColor_ 用
-	uint32_t dsvCursor_ = 1; // 0番目は shadowMap_ 用
-
-	UploadRing upload_[kFrameCount]{};
-	UploadRing uiUpload_[kFrameCount]{};
 	static thread_local UploadRing* tUiUpload_;
-	struct FluidProfileFrame {
-		bool pending = false;
-		std::array<bool, kFluidProfileStageCount> used{};
-		uint32_t particleSlots = 0;
-		uint32_t substeps = 0;
-		float simulatedDtMs = 0;
-		float cpuSimulationMs = 0;
-		float cpuVolumeMs = 0;
-	};
-	struct FluidProfileSample {
-		std::array<float, kFluidProfileStageCount> ms{};
-		float totalMs = 0;
-	};
-	Microsoft::WRL::ComPtr<ID3D12QueryHeap> fluidProfilerQueries_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> fluidProfilerReadback_[kFrameCount];
-	FluidProfileFrame fluidProfilerFrames_[kFrameCount]{};
-	std::array<FluidProfileSample, 120> fluidProfilerHistory_{};
-	uint32_t fluidProfilerHistoryCount_ = 0;
-	uint64_t fluidProfilerFrequency_ = 0;
-	bool fluidProfilerAvailable_ = false;
-	bool fluidProfilerEnabled_ = false;
-	FluidProfileStats fluidProfileStats_{};
 	void InitFluidProfiler();
 	void CollectFluidProfile(uint32_t frameIndex);
 	void ResolveFluidProfile(uint32_t frameIndex);
 	void BeginFluidProfile(FluidProfileStage stage);
 	void EndFluidProfile(FluidProfileStage stage);
 
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSig3D_;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigTerrain_; // 地形用
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigDistortion_;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigPP_;
-
-	// コンピュート用
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigCompute_;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigSkinningCS_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoSkinningCS_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoCollision_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> collisionResultBuffer_[kFrameCount];
-	Microsoft::WRL::ComPtr<ID3D12Resource> collisionReadbackBuffer_[kFrameCount];
-	Microsoft::WRL::ComPtr<ID3D12Resource> collisionRequestBuffer_[kFrameCount];
-	Game::ContactInfo* collisionReadbackMapped_[kFrameCount]{};
-	uint32_t collisionResultCount_[kFrameCount]{};
-	uint32_t collisionDispatchCount_ = 0;
-	uint32_t collisionMaxPairs_ = 0;
-	std::vector<CollisionRequest> collisionRequests_; // バッチ用
-
-	std::unordered_map<std::string, Microsoft::WRL::ComPtr<ID3D12PipelineState>> pipelines_;
-	std::vector<std::string> shaderNames_;
-
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSig2D_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> pso2D_;
-
-	// テキスト描画用 (複数フォント対応)
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoText_;
-	std::unordered_map<std::string, std::unique_ptr<DynamicGlyphCache>> glyphCaches_;
-	struct TextVertex {
-		float x, y;       // 位置 (NDC)
-		float u, v;       // テクスチャ座標
-		float r, g, b, a; // 色
-	};
-	// フォントパスごとに頂点を蓄積
-	std::unordered_map<std::string, std::vector<TextVertex>> textVerticesMap_;
-
-	// 3Dライン描画用
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoLine3D_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoLine3DXRay_;
-	struct LineVertex {
-		float x, y, z;    // 位置
-		float r, g, b, a; // 色
-	};
-	static constexpr uint32_t kMaxLineVertices = 65536;
-	std::vector<LineVertex> lineVertices_;
-	std::vector<LineVertex> lineVerticesXRay_;
-
-	D3D12_VIEWPORT viewport_{};
-	D3D12_RECT scissor_{};
-
-	bool ppEnabled_ = true;
-	PostProcessParams ppParams_{};
-	GraphicsSettings graphicsSettings_{};
-	Matrix4x4 previousPostViewProjection_{};
-	Vector3 previousPostCamera_{};
-	bool postHistoryValid_ = false;
-	TextureHandle cinematicLut_ = 0;
-	static constexpr UINT kBloomLevels = 6;
-	struct BloomTarget {
-		Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-		D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
-		D3D12_GPU_DESCRIPTOR_HANDLE srv{};
-		UINT width = 0, height = 0;
-	};
-	BloomTarget bloomDown_[kBloomLevels], bloomUp_[kBloomLevels - 1];
-	BloomTarget gtaoTarget_;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> bloomRtvHeap_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoBloomDown_, psoBloomUp_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoGtao_;
 	bool InitHdrBloom_();
 	void RenderHdrBloom_(uint32_t frame);
 	void RenderGtao_(uint32_t frame);
 	bool RenderOcclusionComposite_(uint32_t frame, bool ambient, bool rtShadow);
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoOcclusionComposite_;
 	void BindPbrTextures_(const std::vector<TextureHandle>& textures);
-	TextureHandle neutralNormal_ = 0;
-	UINT sceneWidth_ = WindowDX::kW, sceneHeight_ = WindowDX::kH;
-	bool dlssActive_ = false;
-	uint32_t temporalFrame_ = 0;
-	uint32_t dlssEvaluatedFrames_ = 0;
-	bool dlssHistoryValid_ = false;
-	bool sceneCameraSet_ = false;
-	uint32_t dlssHistoryResets_ = 0;
-	Matrix4x4 unjitteredProjection_{}, unjitteredViewProjection_{}, previousTemporalViewProjection_{};
-	Vector2 temporalJitter_{};
-	Vector3 previousTemporalForward_{};
-	float previousTemporalFov_ = 0;
-	BloomTarget temporalMotion_, temporalDepth_, dlssOutput_, temporalExposure_;
-	D3D12_GPU_DESCRIPTOR_HANDLE postColorSrv_{};
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> temporalRtvHeap_;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigTemporal_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoTemporalPrepare_, psoTemporalObjects_;
-	std::unordered_map<uint64_t, Matrix4x4> temporalWorlds_;
-	struct MotionJob {
-		uint64_t id;
-		MeshHandle mesh;
-		TextureHandle texture;
-		Matrix4x4 world;
-	};
-	std::vector<MotionJob> temporalJobs_;
 	bool InitTemporalInputs_();
 	bool EvaluateDlss_(uint32_t frame);
 	bool InitRtShadows_();
 	bool RenderRtShadows_(uint32_t frame);
-	struct RtTriangle {
-		Vector4 p[3], n[3];
-	}; // 位置 / u と法線 / v、96 バイト
-	struct RtGeometry {
-		Microsoft::WRL::ComPtr<ID3D12Resource> blas, scratch;
-		uint32_t triangleOffset = 0;
-	};
-	struct RtInstance {
-		MeshHandle mesh;
-		Matrix4x4 world;
-		TextureHandle albedo, normal, roughness;
-		Vector4 color;
-		bool ground;
-	};
-	std::unordered_map<MeshHandle, RtGeometry> rtGeometry_;
-	std::vector<RtInstance> rtInstances_;
-	struct RtFrame {
-		Microsoft::WRL::ComPtr<ID3D12Resource> tlas, scratch, instances, readback, triangles, triangleUpload, materials,
-		    lightingReadback, lightingCounters;
-		std::vector<D3D12_RAYTRACING_INSTANCE_DESC> builtInstances;
-		size_t triangleCount = 0;
-		bool pending = false, lightingPending = false;
-	};
-	RtFrame rtFrames_[kFrameCount];
-	BloomTarget rtShadowTarget_;
-	D3D12_GPU_DESCRIPTOR_HANDLE rtShadowUav_{};
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigRtShadow_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoRtShadow_;
-	uint32_t rtShadowFrames_ = 0, rtShadowPixels_ = 0, rtLitPixels_ = 0;
-	bool rtShadowRendered_ = false;
 	bool InitRtLighting_();
 	bool RenderRtLighting_(uint32_t frame, const std::vector<RtInstance>& instances);
 	void CompositeRtLighting_(uint32_t frame, float nearPlane, float farPlane, bool fluid);
-	std::vector<RtTriangle> rtTriangles_;
-	BloomTarget rtReflectionTarget_, rtIndirectTarget_;
-	D3D12_GPU_DESCRIPTOR_HANDLE rtReflectionUav_{}, rtIndirectUav_{};
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigRtLighting_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoRtLighting_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoRtLightingComposite_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> rtLightingHdr_;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtLightingRtvHeap_;
-	uint32_t rtLightingFrames_ = 0, rtReflectionPixels_ = 0, rtIndirectPixels_ = 0;
-	uint32_t rtReflectionHits_ = 0, rtIndirectHits_ = 0;
-	bool rtLightingRendered_ = false;
-	BloomTarget rtFilteredReflection_[2], rtFilteredIndirect_[2];
-	D3D12_GPU_DESCRIPTOR_HANDLE rtFilteredReflectionUav_[2]{}, rtFilteredIndirectUav_[2]{};
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigRtDenoise_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoRtDenoise_;
-	Matrix4x4 previousRtViewProjection_{};
-	Vector3 previousRtCamera_{};
-	uint32_t rtHistoryIndex_ = 0, rtHistoryMask_ = 0;
-	bool rtLightingHistoryValid_ = false;
 	void DenoiseRtLighting_(uint32_t frame, float nearPlane, float farPlane);
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> ppSceneColor_;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> ppRtvHeap_;
-	D3D12_CPU_DESCRIPTOR_HANDLE ppRtv_{};
-	D3D12_GPU_DESCRIPTOR_HANDLE ppSrvGpu_{};
-	D3D12_RESOURCE_STATES ppSceneState_ = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-
-	// カスタムレンダーターゲットのトラッキング
-	const CustomRenderTarget* currentCustomTarget_ = nullptr;
-
-	// 最終描画先(エディタで表示、または画面にコピーする用)
-	Microsoft::WRL::ComPtr<ID3D12Resource> finalSceneColor_;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> finalRtvHeap_;
-	D3D12_CPU_DESCRIPTOR_HANDLE finalRtv_{};
-	D3D12_GPU_DESCRIPTOR_HANDLE finalSrvGpu_{};
-	D3D12_RESOURCE_STATES finalSceneState_ = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-
-	Microsoft::WRL::ComPtr<ID3D12Resource> backdropColor_;
-	D3D12_CPU_DESCRIPTOR_HANDLE backdropRtv_{};
-	D3D12_CPU_DESCRIPTOR_HANDLE backdropSrvCpu_{};
-	D3D12_CPU_DESCRIPTOR_HANDLE backdropSrvCpuMaster_{};
-	D3D12_GPU_DESCRIPTOR_HANDLE backdropSrv_{};
-
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoPP_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoPPDefault_; // デフォルトPSOバックアップ
-
-	// 最終テクスチャをバックバッファにそのままコピーして映すパイプライン
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoCopy_;
-
-	// シャドウマップ用リソース
-	Microsoft::WRL::ComPtr<ID3D12Resource> shadowMap_;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> shadowDsvHeap_;
-	D3D12_CPU_DESCRIPTOR_HANDLE shadowDsv_{};
-	D3D12_GPU_DESCRIPTOR_HANDLE shadowSrv_{};
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowPso_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowSkinPso_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowInstancedPso_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowCutoutPso_, shadowInstancedCutoutPso_;
-
-	// Skybox / 環境マップ
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSigSkybox_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> psoSkybox_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> skyboxVB_;
-	Microsoft::WRL::ComPtr<ID3D12Resource> skyboxIB_;
-	D3D12_VERTEX_BUFFER_VIEW skyboxVBV_{};
-	D3D12_INDEX_BUFFER_VIEW skyboxIBV_{};
-	uint32_t skyboxIndexCount_ = 0;
-	TextureHandle skyboxCubeMapHandle_ = 0;
-	D3D12_GPU_DESCRIPTOR_HANDLE envMapSrvGpu_{}; // 環境マップSRV (3D描画時バインド用)
-
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4324)
-#endif
-	struct alignas(256) CBFrame {
-		Matrix4x4 view;
-		Matrix4x4 proj;
-		Matrix4x4 viewProj;
-		Vector3 cameraPos;
-		float time = 0.0f;
-		Vector4 windParams = {1.0f, 0.0f, 0.5f, 0.2f}; // x,y:方向, z:速度, w:強さ
-		Vector3 playerPos = {0.0f, 0.0f, 0.0f};
-		uint32_t useCubemapBackground = 1; // 背景も環境マップを使うか
-		// かすみ (EnvironmentSurfacePS の CityFog): x は距離の倍率 (かすみの距離を x 倍に伸ばす。1 が街の大きさ)
-		Vector4 fogParams = {1.0f, 0.0f, 0.0f, 0.0f};
-	} cbFrame_{};
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
-
-	LightCB lightCB_{};
-
-	D3D12_GPU_VIRTUAL_ADDRESS cbFrameAddr_ = 0;
-	D3D12_GPU_VIRTUAL_ADDRESS cbLightAddr_ = 0;
-
-	bool framePPEnabled_ = false;
-	bool backBufferBarrierState_ = false;
-
-	std::vector<DrawCall> drawCalls_; // ドローコールバッファ
-	// 高速化のためのキャッシュ
-	int lastIDCIndex_ = -1;
-	std::vector<InstancedDrawCall> instancedDrawCalls_;         // インスタンスドローコール
-	std::vector<InstancedDrawCall> instancedParticleDrawCalls_; // パーティクル用
-	std::vector<InstancedDrawCall> liquidParticleDrawCalls_;    // 液体パーティクル用
-	std::vector<SpriteDrawCall> spriteDrawCalls_;               // スプライト用
-	std::vector<SpriteDrawCall> overlaySprites_;
-	std::unordered_map<std::string, std::vector<TextVertex>> overlayText_;
-	bool overlayQueue_ = false;
 	void FlushOverlayQueue();
 	bool InitSpritePipeline_();
 	bool InitUIFrame_();
 	bool InitFinalTarget_();
-	bool editorPresented_ = false, preserveEditorLoading_ = false;
-	D3D12_VIEWPORT editorLoadingViewport_{};
-	Microsoft::WRL::ComPtr<ID3D12Resource> editorLoadingBackground_;
 	TextureHandle LoadTexture2DUncached_(const std::string& filePath, bool sRGB);
 	TextureHandle LoadDDSTexture_(const std::string& unifiedPath, bool sRGB);
 	struct TextureUpload;
@@ -1561,78 +944,22 @@ private:
 	bool StageTextureUpload_(TextureUpload& upload) const;
 	static bool DecodeTextureBase_(const std::string& unifiedPath, bool sRGB, TextureUpload& out);
 	bool EnsureMipPipeline_();
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> mipRoot_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> mipPso_;
-	bool mipPipelineTried_ = false;
 	TextureHandle ReserveTexture_(const std::string& cacheKey);
 	void SetTextureResource_(
 	    TextureHandle handle, Microsoft::WRL::ComPtr<ID3D12Resource> tex, DXGI_FORMAT format, UINT mipCount);
-	struct PendingTexture {
-		std::string path;
-		bool sRGB;
-		TextureHandle handle;
-	};
-	std::vector<PendingTexture> pendingTextures_;
-	int assetBatchDepth_ = 0;
-	// アセットのまとめ読み中に記録したメッシュのアップロード: EndAssetBatch で 1 回 GPU を待つまで保持する
-	// (メッシュごとに待つと、ロード画面の表示中は 1 回あたり約 1 フレームかかる)。
-	std::vector<
-	    std::pair<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList>>>
-	    pendingMeshUploads_;
 	void FlushTextureBatch_();
 	// 作成済みのテクスチャへ SRV を作り、キャッシュに登録する
 	TextureHandle RegisterTexture_(
 	    Microsoft::WRL::ComPtr<ID3D12Resource> tex, DXGI_FORMAT format, UINT mipCount, const std::string& cacheKey);
-	Microsoft::WRL::ComPtr<ID3D12CommandAllocator> uiAlloc_[2];
-	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> uiList_;
-	std::atomic<bool> uiThreadActive_{false};
-	bool recordUITextures_ = false;
-	bool ready3D_ = false;
-	std::unordered_map<std::string, TextureHandle> uiTextures_;
-	std::recursive_mutex textMutex_;
-	std::mutex srvMutex_;
 	static thread_local ID3D12GraphicsCommandList* tUiList_;
 	static thread_local bool tUiThread_;
 
-	// モデルは共有ポインタで保持し、描画やキャッシュと寿命を共有する。
-	std::vector<std::shared_ptr<Model>> models_;
-	struct SceneryLods {
-		std::array<uint32_t, 3> meshes{};
-		Vector3 center{};
-		float radius = 1;
-		bool foliage = false;
-	};
-	std::unordered_map<uint32_t, SceneryLods> sceneryLods_;
 	struct LodJob;
-	struct PendingLod {
-		uint32_t mesh;
-		bool grassCards, authoredLeaves;
-	};
-	std::vector<PendingLod> pendingLods_;
 	bool BuildDistanceLods_(LodJob& job) const;
 	void FinishDistanceLods_(std::vector<LodJob>& jobs);
-	bool distanceLodEnabled_ = true;
-	SceneryLodStats sceneryLodStats_{}, lastSceneryLodStats_{};
 	uint32_t SelectDistanceLod(uint32_t mesh, const Matrix4x4& world);
 	bool TooSmallOnScreen(uint32_t mesh, const Matrix4x4& world) const;
 	bool SceneryVisible(uint32_t mesh, const Matrix4x4& world, const Matrix4x4& viewProjection) const;
-	bool sceneryOptimized_ = true;
-	uint32_t rtTlasBuilds_ = 0;
-	std::vector<Texture> textures_;
-
-	std::unordered_map<std::string, TextureHandle> textureCache_;
-	std::unordered_map<std::string, MeshHandle> meshCache_;
-
-	// コリジョン同期用
-	TextureHandle sumiEPaperTex_ = 0;
-	TextureHandle sumiEVignetteTex_ = 0;
-
-	// ポストプロセス用G-Buffer
-	Microsoft::WRL::ComPtr<ID3D12Resource> ppSceneDepth_;
-	D3D12_GPU_DESCRIPTOR_HANDLE ppDepthSrvGpu_{};
-	D3D12_CPU_DESCRIPTOR_HANDLE ppDepthDsv_{};
-	D3D12_RESOURCE_STATES ppDepthState_ = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> ppDepthDsvHeap_;
 };
 
 } // namespace Engine

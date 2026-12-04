@@ -21,7 +21,6 @@
 #include <iostream>
 
 namespace Engine {
-Input* Input::instance_ = nullptr;
 Audio* Audio::GetInstance() {
 	return nullptr;
 }
@@ -38,7 +37,7 @@ int main() {
 	_CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
 	using namespace Game::UI;
 	Engine::Input input;
-	Engine::Input::instance_ = &input;
+	Engine::Input::SetInstance(&input);
 	input.usingGamepad_ = true;
 	input.padIndex_ = 0;
 	Canvas ui(nullptr);
@@ -153,6 +152,6 @@ int main() {
 	frame(XINPUT_GAMEPAD_A);
 	assert(Scale::UpdatePause(ui, menu) == 1);
 
-	Engine::Input::instance_ = nullptr;
+	Engine::Input::SetInstance(nullptr);
 	std::cout << "PASS: controller shortcuts, mouse-only hints, credits, result/pause focus and single activation\n";
 }

@@ -352,6 +352,7 @@
   "Shaders/FluidScreenWater.hlsl",
   "Shaders/FluidRenderSupport.hlsli",
   "Shaders/FluidSimCS.hlsl",
+  "Shaders/FluidSimSetup.hlsli",
   "Shaders/FluidSurfacePS.hlsl",
   "Shaders/FluidVolumeCS.hlsl",
   "Shaders/FluidVolumeCommon.hlsli",
