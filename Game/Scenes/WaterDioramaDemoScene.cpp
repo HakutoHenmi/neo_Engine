@@ -118,8 +118,7 @@ void WaterDioramaDemoScene::Update() {
 		const int more = int(input->Trigger(DIK_V)) - int(input->Trigger(DIK_C));
 		if (grow != 0 || more != 0)
 			ApplyPoolWater(
-			    spacing_ + grow * kSpacingStep,
-			    uint32_t(std::max(0, int(particles_) + more * int(kCountStep))));
+			    spacing_ + grow * kSpacingStep, uint32_t(std::max(0, int(particles_) + more * int(kCountStep))));
 	}
 	// 触っていない間はゆっくり回る
 	idle_ = steered ? 0.f : idle_ + dt;
@@ -155,7 +154,8 @@ void WaterDioramaDemoScene::DrawPanel() {
 	snprintf(line, sizeof(line), "粒の数  %u", particles_);
 	ui.Text(line, 300, 66, 24, UI::Paper, UI::JapaneseFont);
 	// 水の体積は 数 × 大きさの 3 乗。標準 (x1.0・24576 粒) の約 2 倍を超えると箱からあふれる
-	const float volume = float(particles_) / float(Engine::Renderer::kPoolFluidCapacity) * spacing_ * spacing_ * spacing_;
+	const float volume =
+	    float(particles_) / float(Engine::Renderer::kPoolFluidCapacity) * spacing_ * spacing_ * spacing_;
 	snprintf(line, sizeof(line), "水の量  標準の %.1f 倍", volume);
 	ui.Text(line, 44, 100, 20, volume > 2.f ? UI::Gold : UI::Paper, UI::JapaneseFont);
 	ui.Text("Z / X  大きさ　　C / V  数", 44, 140, 20, UI::Lime, UI::JapaneseFont);

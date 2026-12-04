@@ -21,11 +21,7 @@ struct ChronoSystem::GimmickRideStep {
 	V wish, right, next;
 	bool end = false;
 	// 乗り始めの位置から決まった位置へ、形を作りながら寄せる
-	V Settle(V to) const {
-		V at = Lerp(ride.from, to, form);
-		at.y = to.y + 1.25f;
-		return at;
-	}
+	V Settle(V to) const;
 };
 
 // ギミックの種類ごとの動きのインターフェース

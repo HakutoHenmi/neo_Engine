@@ -165,6 +165,44 @@
     <ClCompile Include="externals\imgui\imgui_tables.cpp" />
     <ClCompile Include="externals\imgui\imgui_widgets.cpp" />
     <ClCompile Include="externals\ufbx\ufbx.c" />
+    <ClCompile Include="Engine\Collision\SpatialPartition.cpp" />
+    <ClCompile Include="Engine\Core\CommandHistory.cpp" />
+    <ClCompile Include="Engine\Core\LoadProfile.cpp" />
+    <ClCompile Include="Engine\Core\UnicodeUtils.cpp" />
+    <ClCompile Include="Engine\ECS\ComponentManager.cpp" />
+    <ClCompile Include="Engine\ECS\Components.cpp" />
+    <ClCompile Include="Engine\ECS\Coordinator.cpp" />
+    <ClCompile Include="Engine\ECS\SystemManager.cpp" />
+    <ClCompile Include="Engine\Math\Matrix4x4.cpp" />
+    <ClCompile Include="Engine\Math\Transform.cpp" />
+    <ClCompile Include="Engine\Particle\EmissionShapes.cpp" />
+    <ClCompile Include="Engine\Core\EventSystem.cpp" />
+    <ClCompile Include="Engine\Core\PathUtils.cpp" />
+    <ClCompile Include="Engine\Core\StartupTiming.cpp" />
+    <ClCompile Include="Engine\Fluid\FluidEmission.cpp" />
+    <ClCompile Include="Engine\Fluid\FluidMorphShape.cpp" />
+    <ClCompile Include="Engine\Fluid\FluidTank.cpp" />
+    <ClCompile Include="Engine\Fluid\FluidVolumeDomain.cpp" />
+    <ClCompile Include="Engine\Fluid\SlimeEngulfShape.cpp" />
+    <ClCompile Include="Engine\Graphics\DlssRuntime.cpp" />
+    <ClCompile Include="Engine\Graphics\ShadowCaster.cpp" />
+    <ClCompile Include="Engine\Math\Spline.cpp" />
+    <ClCompile Include="Engine\Time\TimeManager.cpp" />
+    <ClCompile Include="Engine\Fluid\FluidVolumePrepare.cpp" />
+    <ClCompile Include="Engine\Graphics\ModelUfbx.cpp" />
+    <ClCompile Include="Engine\Graphics\ModelBvh.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererDrawCalls.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererEndFrame.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererShaders.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererPipelines.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererTextures.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererMeshes.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererUI.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererPostProcess.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererResources.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererGPUFluid.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererGPUFluidUpdate.cpp" />
+    <ClCompile Include="Engine\Graphics\RendererGPUFluidGroups.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Engine\ECS\Components.h" />
@@ -232,6 +270,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Engine\Core\IState.h" />
+    <ClInclude Include="Engine\Fluid\FluidVolumeShared.h" />
+    <ClInclude Include="Engine\Graphics\ModelShared.h" />
+    <ClInclude Include="Engine\Graphics\RendererShared.h" />
+    <ClInclude Include="Engine\Graphics\RendererTypes.h" />
+    <ClInclude Include="Engine\Graphics\RendererState.h" />
   </ItemGroup>
   <Import Project="scripts\build\code_quality.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

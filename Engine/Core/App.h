@@ -31,10 +31,7 @@ public:
 	void SetSceneRegistrar(SceneRegistrar f) {
 		registrar_ = std::move(f);
 	}
-	void SetStartupMusic(const std::string& scene, const std::string& path) {
-		startupMusicScene_ = scene;
-		startupMusicPath_ = path;
-	}
+	void SetStartupMusic(const std::string& scene, const std::string& path);
 	void SetInitialSceneKey(const std::string& key) {
 		initialSceneKey_ = key;
 	}

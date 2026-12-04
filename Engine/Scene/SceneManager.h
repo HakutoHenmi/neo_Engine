@@ -23,10 +23,7 @@ public:
 	SceneManager() {
 		instance_ = this;
 	}
-	~SceneManager() {
-		if (instance_ == this)
-			instance_ = nullptr;
-	}
+	~SceneManager();
 
 public:
 	static SceneManager* GetInstance();

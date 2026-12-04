@@ -1,0 +1,92 @@
+// DevourRules.cpp
+// 飲み込んだ物の価値・成長・消化と、飛びかかりの進み方。
+#include "DevourRules.h"
+
+namespace Game::Chrono {
+
+float DevourMassToCover(float radius) {
+	float scale = std::max(1.f, radius / (DevourStartRadius * DevourCoverRatio));
+	return LifeStartMass * scale * scale;
+}
+
+float DevourReward(float radius) {
+	float k = radius / DevourStartRadius;
+	return DevourGrowth * k * k;
+}
+
+float DevourLeapProgress(float age) {
+	float u = std::clamp((age - DevourWindup) / (DevourLeap + DevourCover), 0.f, 1.f);
+	return 1 - (1 - u) * (1 - u);
+}
+
+float DevourStiffness(float age, float wall) {
+	auto smooth = [](float a, float b, float x) {
+		float u = std::clamp((x - a) / (b - a), 0.f, 1.f);
+		return u * u * (3 - 2 * u);
+	};
+	float mouth =
+	    12 + 10 * smooth(DevourWindup, DevourLandAt, age) - 14 * smooth(DevourCoverEnd, DevourPounceTime, age);
+	return DevourBodyStiffness + std::max(0.f, mouth - DevourBodyStiffness) * std::clamp(wall, 0.f, 1.f);
+}
+
+float DevourFormBlend(float age) {
+	float u = std::clamp(age / (DevourWindup + DevourLeap * .7f), 0.f, 1.f);
+	return u * u * (3 - 2 * u);
+}
+
+float DevourGrow(LifeBody& body, float amount) {
+	float gain = std::clamp(amount, 0.f, std::max(0.f, DevourMaxMass - body.mass));
+	body.mass += gain;
+	body.maxHealth += gain;
+	body.health += gain;
+	return gain;
+}
+
+float DevourSwallow(float mass, float& pending, float amount) {
+	float gain = std::clamp(amount, 0.f, std::max(0.f, DevourMaxMass - mass - pending));
+	pending += gain;
+	return gain;
+}
+
+void DevourDigest(LifeBody& body, float& pending, float dt) {
+	if (pending <= 0)
+		return;
+	float step = pending <= body.mass * 1e-3f ? pending : pending * (1 - std::exp(-DevourDigestRate * dt));
+	DevourGrow(body, step);
+	pending -= step;
+}
+
+float DevourComboPitch(int combo) {
+	constexpr int scale[] = {0, 2, 4, 7, 9, 12};
+	int step = std::max(0, combo - 1);
+	return std::pow(2.f, float(scale[step < 6 ? step : 3 + (step - 3) % 3]) / 12);
+}
+
+float DevourFoodValue(float mass, float radius, float knee) {
+	if (knee <= 0)
+		return 1;
+	float size = radius / (DevourBodyRadius(mass) * DevourCoverRatio), u = size / knee;
+	if (size > DevourBigFrom)
+		return 1 + (DevourBigBonus - 1) * std::min(1.f, (size - DevourBigFrom) / (1 - DevourBigFrom));
+	return std::clamp(u * u, .1f, 1.f);
+}
+
+float DevourHeavyTime(float mass, float radius) {
+	float size = radius / (DevourBodyRadius(mass) * DevourCoverRatio);
+	return size <= DevourBigFrom ? 0 : .5f + 1.f * std::min(1.f, (size - DevourBigFrom) / (1 - DevourBigFrom));
+}
+
+float DevourSquash(float age, float weight) {
+	constexpr float down = .07f;
+	if (age < 0 || age >= .7f)
+		return 0;
+	float peak = .12f + .22f * weight;
+	if (age < down) {
+		float u = age / down;
+		return peak * u * (2 - u);
+	}
+	float t = age - down;
+	return peak * std::exp(-7 * t) * std::cos(14 * t);
+}
+
+} // namespace Game::Chrono

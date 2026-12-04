@@ -17,7 +17,7 @@ static bool Check(HRESULT hr, const char* step) {
     return false;
 }
 
-// Model.cpp reads the base colour texture (or the FBX diffuse one) from the file next to the model
+// Model.cpp / ModelUfbx.cpp read the base colour texture (or the FBX diffuse one) from the file next to the model
 static int Refs(int argc, wchar_t** argv) {
     for (int i = 2; i < argc; ++i) {
         const std::filesystem::path model(argv[i]);

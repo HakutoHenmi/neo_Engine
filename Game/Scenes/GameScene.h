@@ -139,10 +139,7 @@ public:
 	bool IsEditorPaused() const {
 		return editorPaused_;
 	}
-	void StepEditorFrame() {
-		if (editorPaused_)
-			++editorStepFrames_;
-	}
+	void StepEditorFrame();
 	// エディタでの選択 (単体と複数)
 	entt::entity GetSelectedEntity() const {
 		return selectedEntity_;
@@ -263,10 +260,7 @@ private:
 	// ワールド行列の計算結果のキャッシュ (同じフレームで何度も計算しないため)
 	mutable std::unordered_map<entt::entity, Engine::Matrix4x4> matrixCache_;
 	mutable uint64_t matrixFrameCount_ = 0;
-	void ClearMatrixCache() const {
-		matrixCache_.clear();
-		matrixFrameCount_++;
-	}
+	void ClearMatrixCache() const;
 
 	std::string sceneSnapshot_;        // PLAY 開始時のシーンの保存内容 (停止時にここへ戻す)
 	std::string initialSceneSnapshot_; // 起動時 (JSON 読み込み直後) の状態

@@ -1,0 +1,112 @@
+---
+title: neo_Engine シーン / システム のクラス設計
+---
+classDiagram
+    direction TB
+
+    class SceneManager {
+        -unordered_map~string, Factory~ factories_
+        -unique_ptr~IScene~ current_
+        +Register(name, Factory factory)
+        +RequestChange(name, params)
+        +ProcessPendingChange()
+        +Update()
+        +Draw()
+    }
+
+    class IScene {
+        <<interface>>
+        +Initialize(WindowDX* dx, params)*
+        +Update()*
+        +Draw()*
+        +DrawUI()
+        +IsEnd() bool
+        +Next() string
+    }
+
+    class TitleScene {
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+    }
+    class SelectScene {
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+    }
+    class GameScene {
+        -entt::registry registry_
+        -Camera camera_
+        -Renderer* renderer_
+        -vector~unique_ptr~ISystem~~ systems_
+        +Initialize(WindowDX* dx, params)
+        +Update()
+        +Draw()
+        -RegisterSystems()
+    }
+    class SlimePlayerDemoScene {
+        +Initialize(WindowDX* dx, params)
+    }
+    class WaterDioramaDemoScene {
+        +Initialize(WindowDX* dx, params)
+    }
+
+    class Camera
+    class Renderer
+
+    class ISystem {
+        <<interface>>
+        +Update(registry, GameContext& ctx)*
+        +Draw(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class PhysicsSystem {
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class MotionSystem {
+        +Update(registry, GameContext& ctx)
+    }
+    class ScriptSystem {
+        -GameScene* scene_
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class ChronoSystem {
+        +Update(registry, GameContext& ctx)
+        +Reset(registry)
+    }
+    class AudioSystem {
+        +Update(registry, GameContext& ctx)
+    }
+    class UISystem {
+        +Update(registry, GameContext& ctx)
+    }
+
+    class GameContext {
+        +float dt
+        +Camera* camera
+        +Renderer* renderer
+        +Input* input
+    }
+
+    SceneManager "1" *-- "0..1" IScene : current
+
+    IScene <|-- TitleScene : extends
+    IScene <|-- SelectScene : extends
+    IScene <|-- GameScene : extends
+    GameScene <|-- SlimePlayerDemoScene : extends
+    GameScene <|-- WaterDioramaDemoScene : extends
+
+    GameScene "1" *-- "*" ISystem : has
+    GameScene *-- Camera : has
+    GameScene o-- Renderer : uses
+
+    ISystem <|-- PhysicsSystem : extends
+    ISystem <|-- MotionSystem : extends
+    ISystem <|-- ScriptSystem : extends
+    ISystem <|-- ChronoSystem : extends
+    ISystem <|-- AudioSystem : extends
+    ISystem <|-- UISystem : extends
+
+    ISystem ..> GameContext : uses

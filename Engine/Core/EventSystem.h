@@ -23,14 +23,7 @@ public:
 		floatListeners_[eventName].push_back(std::move(callback));
 	}
 
-	void Emit(const std::string& eventName, float value = 0.0f) {
-		auto it = floatListeners_.find(eventName);
-		if (it != floatListeners_.end()) {
-			for (auto& cb : it->second) {
-				cb(value);
-			}
-		}
-	}
+	void Emit(const std::string& eventName, float value = 0.0f);
 
 	// === 文字列値イベント ===
 	using StringCallback = std::function<void(const std::string&)>;
@@ -39,14 +32,7 @@ public:
 		stringListeners_[eventName].push_back(std::move(callback));
 	}
 
-	void EmitString(const std::string& eventName, const std::string& value = "") {
-		auto it = stringListeners_.find(eventName);
-		if (it != stringListeners_.end()) {
-			for (auto& cb : it->second) {
-				cb(value);
-			}
-		}
-	}
+	void EmitString(const std::string& eventName, const std::string& value = "");
 
 	// === 引数なしイベント（トリガー用） ===
 	using VoidCallback = std::function<void()>;
@@ -55,28 +41,13 @@ public:
 		voidListeners_[eventName].push_back(std::move(callback));
 	}
 
-	void EmitVoid(const std::string& eventName) {
-		auto it = voidListeners_.find(eventName);
-		if (it != voidListeners_.end()) {
-			for (auto& cb : it->second) {
-				cb();
-			}
-		}
-	}
+	void EmitVoid(const std::string& eventName);
 
 	// === 全リスナー解除（シーン切り替え時） ===
-	void Clear() {
-		floatListeners_.clear();
-		stringListeners_.clear();
-		voidListeners_.clear();
-	}
+	void Clear();
 
 	// === 特定イベントのリスナー解除 ===
-	void Unsubscribe(const std::string& eventName) {
-		floatListeners_.erase(eventName);
-		stringListeners_.erase(eventName);
-		voidListeners_.erase(eventName);
-	}
+	void Unsubscribe(const std::string& eventName);
 
 private:
 	std::unordered_map<std::string, std::vector<FloatCallback>> floatListeners_;

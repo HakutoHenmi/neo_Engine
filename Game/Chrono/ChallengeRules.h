@@ -17,63 +17,27 @@ namespace Game::Chrono {
 // チャレンジの種類 (challenges.json の id と同じ順)
 enum class ChallengeKind : uint8_t { Blocks, Tower, Count };
 inline constexpr int ChallengeKindCount = int(ChallengeKind::Count);
-inline const char* ChallengeKindId(ChallengeKind kind) {
-	static constexpr const char* ids[] = {"blocks", "tower"};
-	return ids[std::min(int(kind), ChallengeKindCount - 1)];
-}
+const char* ChallengeKindId(ChallengeKind kind);
 // 画面に出す文章: 名前・ひとこと・遊び方・おすすめの能力 (collection.json の action の名前)
 struct ChallengeInfo {
 	ChallengeKind kind = ChallengeKind::Blocks;
 	std::string id, name, tagline, goal;
 	std::vector<std::string> recommend;
 };
-inline const std::vector<ChallengeInfo>& Challenges() {
-	static const std::vector<ChallengeInfo> list = [] {
-		const char* file = "challenges.json";
-		const auto& json = Data::Load(file);
-		std::vector<ChallengeInfo> out(static_cast<size_t>(ChallengeKindCount));
-		std::vector<bool> seen(static_cast<size_t>(ChallengeKindCount), false);
-		for (const auto& c : Data::Require(json, "challenges", file)) {
-			ChallengeInfo info;
-			info.id = c.at("id").get<std::string>();
-			int index = -1;
-			for (int i = 0; i < ChallengeKindCount; ++i)
-				if (info.id == ChallengeKindId(ChallengeKind(i)))
-					index = i;
-			if (index < 0)
-				throw std::runtime_error(std::string(file) + ": unknown challenge " + info.id);
-			info.kind = ChallengeKind(index);
-			info.name = c.at("name").get<std::string>();
-			info.tagline = c.value("tagline", std::string());
-			info.goal = c.at("goal").get<std::string>();
-			info.recommend = c.value("recommend", std::vector<std::string>{});
-			out[size_t(index)] = std::move(info);
-			seen[size_t(index)] = true;
-		}
-		for (int i = 0; i < ChallengeKindCount; ++i)
-			if (!seen[size_t(i)])
-				throw std::runtime_error(
-				    std::string(file) + ": missing challenge " + ChallengeKindId(ChallengeKind(i)));
-		return out;
-	}();
-	return list;
-}
+const std::vector<ChallengeInfo>& Challenges();
 inline const ChallengeInfo& ChallengeOf(ChallengeKind kind) {
 	return Challenges()[size_t(std::min(int(kind), ChallengeKindCount - 1))];
 }
 // id からチャレンジ (知らない id なら -1)
-inline int ChallengeIndexOf(const std::string& id) {
-	for (int i = 0; i < ChallengeKindCount; ++i)
-		if (id == ChallengeKindId(ChallengeKind(i)))
-			return i;
-	return -1;
-}
+int ChallengeIndexOf(const std::string& id);
 
 // ---- 時間 ----
 // 残りがこの秒数になったら自動でチャレンジへ移る (最低限チャレンジを遊べるように)
 inline constexpr float ChallengeAutoAt = 30;
 // 自分で移るときの長押しの秒 (うっかり押して移らないように)
 inline constexpr float ChallengeMoveHold = .8f;
+// 武器づくりへ進むのに要る材料の数 (建物を除いて飲んだ物。小さい物は束で 1 つ)。少ないと武器を作れずに詰む
+inline constexpr int ChallengeMinItems = 3;
 // チャレンジの時間: 成長の残り時間 (自動で移ったときは ChallengeAutoAt 秒)。少なすぎると遊べないので下限を付ける
 inline constexpr float ChallengeMinTime = 10;
 inline float ChallengeTimeFor(float growthLeft) {
@@ -124,7 +88,7 @@ inline constexpr float ChallengeTowerGap = .4f;
 inline constexpr float ChallengeBookDamage = 18;
 
 // ---- 結果: こわした積み木の山 (チリも積もれば山となる) ----
-// こわした積み木を、積み木の街の広場に 1 個ずつ降らせて立体の山に積む (ChallengeBlocks.cpp の BlocksPile)。カメラはてっぺんと一緒に上る。
+// こわした積み木を、積み木の街の広場に 1 個ずつ降らせて立体の山に積む (ChallengeBlocksPile.cpp の BlocksPile)。カメラはてっぺんと一緒に上る。
 // 山は四角い段を重ねた形で、段の一辺は ChallengePileRowsPerStep 段ごとに 1 つ狭くなる (すらりとした段々の塔)。一番下の段の一辺 base は、
 // 全部の段がそろう数がこわした数を越えない一番大きいもの。余った分は山のふもとのまわりに輪にして置く (先に積む)。
 // 段の中は決まった順にばらばらに置き (上から降ってくるように見える)、金の積み木は最後に積むので、山のてっぺんが金になる。
@@ -140,68 +104,13 @@ inline constexpr int ChallengePileRowsPerStep = 4;
 inline int ChallengePileFull(int base) {
 	return ChallengePileRowsPerStep * base * (base + 1) * (2 * base + 1) / 6;
 }
-inline int ChallengePileBase(int count) {
-	int base = 0;
-	while (ChallengePileFull(base + 1) <= count)
-		++base;
-	return base;
-}
-inline std::vector<PileSlot> ChallengePileLayout(int count) {
-	std::vector<PileSlot> out;
-	if (count <= 0)
-		return out;
-	out.reserve(size_t(count));
-	auto scramble = [](uint32_t v) {
-		v ^= v >> 16;
-		v *= 0x7feb352du;
-		v ^= v >> 15;
-		v *= 0x846ca68bu;
-		return v ^ (v >> 16);
-	};
-	// 1 つの段 (一辺 side・高さ row。ring なら外周だけ) を、決まった順にばらばらに並べて足す
-	auto layer = [&](int side, int row, bool ring, int limit) {
-		std::vector<std::pair<uint32_t, PileSlot>> cells;
-		for (int i = 0; i < side; ++i)
-			for (int j = 0; j < side; ++j) {
-				if (ring && i > 0 && j > 0 && i < side - 1 && j < side - 1)
-					continue;
-				const PileSlot cell{float(i) - float(side - 1) * .5f, float(j) - float(side - 1) * .5f, row};
-				cells.push_back({scramble(uint32_t(i * 73 + j * 9151 + row * 524287 + side * 31)), cell});
-			}
-		std::sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-		for (const auto& c : cells)
-			if (int(out.size()) < limit)
-				out.push_back(c.second);
-	};
-	const int base = ChallengePileBase(count);
-	const int full = ChallengePileFull(base);
-	// ふもとの輪 (余った分)。山の外側に一辺を 2 ずつ広げた輪を、地面に置く
-	for (int side = base + 2; int(out.size()) < count - full; side += 2)
-		layer(side, 0, true, count - full);
-	// 山: 下の段から
-	for (int row = 0; base - row / ChallengePileRowsPerStep > 0 && int(out.size()) < count; ++row)
-		layer(base - row / ChallengePileRowsPerStep, row, false, count);
-	return out;
-}
-inline int ChallengePileRows(const std::vector<PileSlot>& slots) {
-	int rows = 0;
-	for (const auto& s : slots)
-		rows = std::max(rows, s.row + 1);
-	return rows;
-}
+int ChallengePileBase(int count);
+std::vector<PileSlot> ChallengePileLayout(int count);
+int ChallengePileRows(const std::vector<PileSlot>& slots);
 // 山のランク: こわした数が ChallengePileRankCount を越えるごとに C → B → A → S (積み木の街には 9000 個ほどある)
 inline constexpr int ChallengePileRankCount[] = {408, 1300, 2992};
-inline int ChallengePileRankIndex(int count) {
-	int rank = 0;
-	for (int line : ChallengePileRankCount)
-		if (count >= line)
-			++rank;
-	return rank;
-}
-inline const char* ChallengePileRank(int count) {
-	static constexpr const char* names[] = {"C", "B", "A", "S"};
-	return names[ChallengePileRankIndex(count)];
-}
+int ChallengePileRankIndex(int count);
+const char* ChallengePileRank(int count);
 // 宇宙まで積もる: こわした積み木を、始めの山 (core。1 個 1 m) と、その山をひと回りずつ包む殻 (shells) に分けて積む。
 // 殻の積み木は、前の殻の積み木の grow 倍の大きさ (積むほど積み木が大きくなる。カメラも同じ割合で離れるので、てっぺんの積み木は
 // いつも同じくらいの大きさに見え、街や地面だけが下へ遠ざかっていく)。殻は山と同じ形 (段の一辺は ChallengePileRowsPerStep 段ごとに 1 つ狭くなる。
@@ -238,116 +147,20 @@ inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 408
 inline constexpr float ChallengePileGrowMax = 2.2f;
 inline constexpr float ChallengePileTargetMax = 4000000;
 // こわした数で決まる山の高さ (m): 目安の点を、数の対数と高さの対数でなめらかにつなぐ (最後の点より多いときは、最後の区間と同じ伸び方)
-inline float ChallengePileTargetMeters(int count) {
-	const float c = std::max(ChallengePileGiantFrom, float(count));
-	constexpr int n = int(std::size(ChallengePileTargetCount));
-	int k = 0;
-	while (k + 2 < n && c > ChallengePileTargetCount[k + 1])
-		++k;
-	const float t = (std::log(c) - std::log(ChallengePileTargetCount[k])) /
-	                (std::log(ChallengePileTargetCount[k + 1]) - std::log(ChallengePileTargetCount[k]));
-	return std::min(
-	    ChallengePileTargetMax, std::exp(
-	                                std::log(ChallengePileTargetM[k]) +
-	                                t * (std::log(ChallengePileTargetM[k + 1]) - std::log(ChallengePileTargetM[k]))));
-}
+float ChallengePileTargetMeters(int count);
 // 結果の山の分け方: 始めの山の数 (core) と殻
 struct PilePlan {
 	int core = 0;
 	std::vector<PileShell> shells;
 };
-inline const PilePlan& ChallengePilePlan(int count) {
-	static int lastCount = -1;
-	static PilePlan plan;
-	if (count == lastCount)
-		return plan;
-	lastCount = count;
-	plan = {};
-	plan.core = count;
-	if (count <= int(ChallengePileGiantFrom))
-		return plan;
-	// 始めの山: いつも ChallengePileGiantFrom 個 (1 個 1 m)。殻の並び (大きさ) は、こわした数によらず同じ
-	// (だから、こわした数が多いほど、積める殻が多く、山は必ず同じか高くなる)
-	plan.core = int(ChallengePileGiantFrom);
-	const auto core = ChallengePileLayout(plan.core);
-	float half = 0;
-	for (const auto& sl : core)
-		half = std::max({half, std::abs(sl.x), std::abs(sl.z)});
-	constexpr int R = ChallengePileRowsPerStep;
-	// 前の殻 (広さ width・高さ height) を包む、積み木の大きさ size の殻
-	auto shell = [&](float width, float height, float size) {
-		PileShell s;
-		s.size = size;
-		s.side = int(std::ceil(width / size - 1e-3f)) + 2;
-		s.rows = std::max(R * s.side - (R - 1), int(std::ceil(height / size - 1e-3f)) + 1);
-		for (int r = 0; r < s.rows; ++r)
-			s.blocks += ChallengePileShellRowBlocks(ChallengePileShellSide(s, r));
-		s.full = s.blocks;
-		return s;
-	};
-	// 殻を 1 つずつ: 大きくなる倍率は、殻を積み終えたときの高さが、それまでに使った積み木の数で決まる高さ (ChallengePileTargetMeters) に
-	// 届く一番小さい倍率 (ChallengePileGrowMax まで)。積み木が足りなくなったら、残りで次の殻の下の段から積む (積みかけの殻)
-	float width = 2 * half + 1, height = float(ChallengePileRows(core)), size = 1;
-	int used = plan.core;
-	while (used < count && plan.shells.size() < 200) {
-		float lo = 1.01f, hi = ChallengePileGrowMax;
-		for (int i = 0; i < 40; ++i) {
-			const float mid = (lo + hi) * .5f;
-			const PileShell t = shell(width, height, size * mid);
-			(t.Height() < ChallengePileTargetMeters(used + t.blocks) * 100 / ChallengePileBlockCm ? lo : hi) = mid;
-		}
-		PileShell s = shell(width, height, size * hi);
-		if (s.blocks > count - used) {
-			s.blocks = std::min(s.full, count - used);
-			plan.shells.push_back(s);
-			break;
-		}
-		used += s.blocks;
-		size = s.size;
-		width = s.Width();
-		height = s.Height();
-		plan.shells.push_back(s);
-	}
-	return plan;
-}
+const PilePlan& ChallengePilePlan(int count);
 inline std::vector<PileShell> ChallengePileShells(int count) {
 	return ChallengePilePlan(count).shells;
 }
 // 殻の積み木の置き場所 (殻の真ん中からの x・z (殻の積み木の数) と段)。下の段から、段の中は決まった順にばらばら
-inline std::vector<PileSlot> ChallengePileShellLayout(const PileShell& s, uint32_t seed) {
-	std::vector<PileSlot> out;
-	out.reserve(size_t(s.blocks));
-	auto scramble = [](uint32_t v) {
-		v ^= v >> 16;
-		v *= 0x7feb352du;
-		v ^= v >> 15;
-		v *= 0x846ca68bu;
-		return v ^ (v >> 16);
-	};
-	for (int row = 0; row < s.rows; ++row) {
-		const int side = ChallengePileShellSide(s, row);
-		std::vector<std::pair<uint32_t, PileSlot>> cells;
-		for (int i = 0; i < side; ++i)
-			for (int j = 0; j < side; ++j) {
-				if (side > 2 && i > 0 && j > 0 && i < side - 1 && j < side - 1)
-					continue;
-				cells.push_back(
-				    {scramble(uint32_t(i * 97 + j * 7919 + row * 104729) ^ seed),
-				     {float(i) - float(side - 1) * .5f, float(j) - float(side - 1) * .5f, row}});
-			}
-		std::sort(cells.begin(), cells.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-		for (const auto& c : cells)
-			out.push_back(c.second);
-	}
-	return out;
-}
+std::vector<PileSlot> ChallengePileShellLayout(const PileShell& s, uint32_t seed);
 // 殻の積み木が landed 個着いたときの高さ (本当の積み木 1 個が 1。下の段から積むので、最後に着いた積み木の段まで)
-inline float ChallengePileShellTop(const PileShell& s, int landed) {
-	int row = 0, total = 0;
-	while (row < s.rows && total < landed)
-		total += ChallengePileShellRowBlocks(ChallengePileShellSide(s, row++));
-	return float(row) * s.size;
-}
+float ChallengePileShellTop(const PileShell& s, int landed);
 
 // ---- 積み木クラッシャー ----
 // 積み木は 3 種類: 普通 (小さくても壊せる)・硬い (当たりから armor を引いて削る。弱い当たりは効かない)・金色 (高得点。まわりを囲まれている)
@@ -375,87 +188,8 @@ struct BlockSpot {
 };
 // pattern 4 は専用の立体ステージ「積み木の街」(形と配置は BlocksLandRules.h)。ふだんはこれを使い、0〜3 は平らな場の確認用 (--challenge-pattern=番号・実測)
 inline constexpr int ChallengeBlockPatterns = 5, ChallengeBlocksStagePattern = 4;
-inline const char* ChallengeBlockPatternName(int pattern) {
-	static constexpr const char* names[] = {"長い壁", "円形", "高い塔", "硬い密集地", "積み木の街"};
-	return names[std::clamp(pattern, 0, ChallengeBlockPatterns - 1)];
-}
+const char* ChallengeBlockPatternName(int pattern);
 
-inline std::vector<BlockSpot> ChallengeBlockLayout(int pattern) {
-	std::vector<BlockSpot> out;
-	const float s = ChallengeBlockSize;
-	auto add = [&](float x, float z, int level, BlockType type) { out.push_back({x, z, level, type}); };
-	switch (std::clamp(pattern, 0, ChallengeBlockPatterns - 1)) {
-	case 0: {
-		// 長い壁: 前に 3 枚。真ん中の壁の中央は硬く、その奥に金色を埋める。奥の壁の両端の上にも金色
-		for (int wall = 0; wall < 3; ++wall) {
-			const float z = 8 + 8 * float(wall);
-			for (int i = 0; i < 20; ++i)
-				for (int level = 0; level < 3; ++level) {
-					const float x = (float(i) - 9.5f) * s;
-					BlockType type = BlockType::Normal;
-					if (wall == 1 && std::abs(x) < 3.5f)
-						type = BlockType::Hard;
-					if (wall == 1 && level == 1 && std::abs(x) < .6f)
-						type = BlockType::Gold;
-					if (wall == 2 && level == 2 && (i == 2 || i == 17))
-						type = BlockType::Gold;
-					add(x, z, level, type);
-				}
-		}
-		break;
-	}
-	case 1: {
-		// 円形: 外の輪 (普通・2 段) と内の輪 (硬い・3 段)。真ん中に金色の柱
-		const float cx = 0, cz = 18;
-		for (int i = 0; i < 48; ++i) {
-			const float a = 6.2831853f * float(i) / 48;
-			for (int level = 0; level < 2; ++level)
-				add(cx + std::cos(a) * 10, cz + std::sin(a) * 10, level, BlockType::Normal);
-		}
-		for (int i = 0; i < 24; ++i) {
-			const float a = 6.2831853f * (float(i) + .5f) / 24;
-			for (int level = 0; level < 3; ++level)
-				add(cx + std::cos(a) * 4.5f, cz + std::sin(a) * 4.5f, level, BlockType::Hard);
-		}
-		for (int level = 0; level < 3; ++level)
-			add(cx, cz, level, BlockType::Gold);
-		break;
-	}
-	case 2: {
-		// 高い塔: 3x3 の塔を 6 本。芯は硬く、2 本のてっぺんの真ん中が金色
-		const float towers[][2] = {{-12, 10}, {0, 13}, {12, 10}, {-8, 24}, {8, 24}, {0, 32}};
-		for (int t = 0; t < 6; ++t)
-			for (int i = -1; i <= 1; ++i)
-				for (int j = -1; j <= 1; ++j)
-					for (int level = 0; level < 5; ++level) {
-						BlockType type = (i == 0 && j == 0) ? BlockType::Hard : BlockType::Normal;
-						if (i == 0 && j == 0 && level == 4 && (t == 1 || t == 5))
-							type = BlockType::Gold;
-						add(towers[t][0] + float(i) * s, towers[t][1] + float(j) * s, level, type);
-					}
-		break;
-	}
-	default: {
-		// 硬い密集地: 6x6 の硬い固まり (2 段) を普通の積み木の囲い (8x8 の縁・2 段) が守る。固まりの真ん中の下の段に金色が 4 つ
-		const float cz = 18;
-		for (int i = 0; i < 8; ++i)
-			for (int j = 0; j < 8; ++j) {
-				const bool edge = i == 0 || j == 0 || i == 7 || j == 7;
-				for (int level = 0; level < 2; ++level) {
-					BlockType type = edge ? BlockType::Normal : BlockType::Hard;
-					if (!edge && level == 0 && (i == 3 || i == 4) && (j == 3 || j == 4))
-						type = BlockType::Gold;
-					add((float(i) - 3.5f) * s, cz + (float(j) - 3.5f) * s, level, type);
-				}
-			}
-		// 左右に低い壁も置く (小さくても稼げる場所)
-		for (int side = -1; side <= 1; side += 2)
-			for (int i = 0; i < 10; ++i)
-				add(float(side) * 14, 8 + float(i) * 2, 0, BlockType::Normal);
-		break;
-	}
-	}
-	return out;
-}
+std::vector<BlockSpot> ChallengeBlockLayout(int pattern);
 
 } // namespace Game::Chrono

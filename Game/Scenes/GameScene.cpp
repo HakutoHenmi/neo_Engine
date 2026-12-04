@@ -282,3 +282,17 @@ void GameScene::Update() {
 }
 
 } // namespace Game
+
+namespace Game {
+
+void GameScene::StepEditorFrame() {
+	if (editorPaused_)
+		++editorStepFrames_;
+}
+
+void GameScene::ClearMatrixCache() const {
+	matrixCache_.clear();
+	matrixFrameCount_++;
+}
+
+} // namespace Game

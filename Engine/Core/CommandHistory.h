@@ -30,14 +30,8 @@ class FunctionCommand final : public ICommand {
 public:
 	FunctionCommand(std::string name, std::function<void()> undo, std::function<void()> redo)
 	    : name_(std::move(name)), undo_(std::move(undo)), redo_(std::move(redo)) {}
-	void Execute() override {
-		if (redo_)
-			redo_();
-	}
-	void Undo() override {
-		if (undo_)
-			undo_();
-	}
+	void Execute() override;
+	void Undo() override;
 	std::string Name() const override {
 		return name_;
 	}
@@ -52,45 +46,14 @@ public:
 	explicit CommandHistory(size_t maxDepth = 100) : maxDepth_(maxDepth) {}
 
 	// 実行してから記録する
-	void Execute(std::unique_ptr<ICommand> command) {
-		if (!command)
-			return;
-		command->Execute();
-		Record(std::move(command));
-	}
+	void Execute(std::unique_ptr<ICommand> command);
 	// 実行済みの操作を記録する (ドラッグ編集のように、操作中に値がすでに変わっているとき)
-	void Record(std::unique_ptr<ICommand> command) {
-		if (!command)
-			return;
-		undo_.push_back(std::move(command));
-		while (undo_.size() > maxDepth_)
-			undo_.pop_front();
-		redo_.clear();
-	}
+	void Record(std::unique_ptr<ICommand> command);
 	// 最後の操作を取り消す。履歴が無ければ false
-	bool Undo() {
-		if (undo_.empty())
-			return false;
-		auto command = std::move(undo_.back());
-		undo_.pop_back();
-		command->Undo();
-		redo_.push_back(std::move(command));
-		return true;
-	}
+	bool Undo();
 	// 取り消した操作をやり直す。履歴が無ければ false
-	bool Redo() {
-		if (redo_.empty())
-			return false;
-		auto command = std::move(redo_.back());
-		redo_.pop_back();
-		command->Execute();
-		undo_.push_back(std::move(command));
-		return true;
-	}
-	void Clear() {
-		undo_.clear();
-		redo_.clear();
-	}
+	bool Redo();
+	void Clear();
 
 	bool CanUndo() const {
 		return !undo_.empty();

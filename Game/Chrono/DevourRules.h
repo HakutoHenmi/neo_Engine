@@ -21,10 +21,7 @@ inline bool DevourCanCover(float mass, float radius) {
 	return radius <= DevourBodyRadius(mass) * DevourCoverRatio;
 }
 // 半径 radius の物を覆うのに必要な量 (案内の表示に使う)
-inline float DevourMassToCover(float radius) {
-	float scale = std::max(1.f, radius / (DevourStartRadius * DevourCoverRatio));
-	return LifeStartMass * scale * scale;
-}
+float DevourMassToCover(float radius);
 // 砕ける大きさ (覆える大きさの 1.5 倍まで)・欠片の数・欠片全部の成長の量 (元の物に対する割合)・砕ける溜め突進の強さ。
 // 育ってから丸のみするほうが得になるよう、砕くと量は減る
 inline constexpr float DevourShatterRatio = 1.5f, DevourShardShare = .6f, DevourTireSmashPower = .5f;
@@ -39,10 +36,7 @@ inline float DevourMassToShatter(float radius) {
 // (覆える一番大きい物を食べると、体の量の約 4.5% 増える。DevourGrowth で全体の育つ速さを調整する。
 //  約 5 分で高層街まで届く速さにしている)
 inline constexpr float DevourGrowth = 7;
-inline float DevourReward(float radius) {
-	float k = radius / DevourStartRadius;
-	return DevourGrowth * k * k;
-}
+float DevourReward(float radius);
 // 大きさに合わせた移動の速さの倍率 (体の大きさの 0.55 乗。大きいほど体に対してはゆっくりで、町を横切るのに時間がかかる)
 inline float DevourSpeedScale(float mass) {
 	return std::pow(std::max(1.f, LifeScale(mass)), .55f);
@@ -54,31 +48,17 @@ inline float DevourStepHeight(float mass) {
 }
 // 飛び込んでから包み終えるまでに進んだ割合 (勢いよく飛び出し、口で包みながら目標の上で止まる)。
 // 体は地面に着いたまま進むので上には上がらない
-inline float DevourLeapProgress(float age) {
-	float u = std::clamp((age - DevourWindup) / (DevourLeap + DevourCover), 0.f, 1.f);
-	return 1 - (1 - u) * (1 - u);
-}
+float DevourLeapProgress(float age);
 // 飛びかかり中に体の粒子を形の点へ引くばねの強さ (毎秒の角速度)。
 // wall はその粒子が開いた口の壁 (空洞を囲む所) である割合 (0〜1、DevourPose が返す。口を閉じると 0)。
 // 強いと粒子が形の点に貼りついて固い作り物に見えるので、口の壁だけを強めて穴が開かないように形を保ち、
 // 尾と、口を開けていない間の体はごく弱くして、普段の液体と同じように揺れ、遅れて流れるようにする
 inline constexpr float DevourBodyStiffness = 6;
-inline float DevourStiffness(float age, float wall) {
-	auto smooth = [](float a, float b, float x) {
-		float u = std::clamp((x - a) / (b - a), 0.f, 1.f);
-		return u * u * (3 - 2 * u);
-	};
-	float mouth =
-	    12 + 10 * smooth(DevourWindup, DevourLandAt, age) - 14 * smooth(DevourCoverEnd, DevourPounceTime, age);
-	return DevourBodyStiffness + std::max(0.f, mouth - DevourBodyStiffness) * std::clamp(wall, 0.f, 1.f);
-}
+float DevourStiffness(float age, float wall);
 // 普段の液体から飛びかかりの形への移り (0 今の粒子の位置のまま〜1 形の点)。
 // 飛びかかりの始めに粒子を一度に形の点へ引くと、液体が急に固い形にはまって見えるので、
 // 各粒子の今の位置から形の点へ、口を開けきるまでにゆっくり寄せる
-inline float DevourFormBlend(float age) {
-	float u = std::clamp(age / (DevourWindup + DevourLeap * .7f), 0.f, 1.f);
-	return u * u * (3 - 2 * u);
-}
+float DevourFormBlend(float age);
 // 残り時間とコンボ。flash は目標に届いた直後の演出の残り時間
 struct DevourClock {
 	float left = 0;
@@ -86,40 +66,20 @@ struct DevourClock {
 	float comboClock = 0, flash = 0;
 };
 // 量を足す (上限まで)。実際に増えた量を返す
-inline float DevourGrow(LifeBody& body, float amount) {
-	float gain = std::clamp(amount, 0.f, std::max(0.f, DevourMaxMass - body.mass));
-	body.mass += gain;
-	body.maxHealth += gain;
-	body.health += gain;
-	return gain;
-}
+float DevourGrow(LifeBody& body, float amount);
 // 飲み込んだ量はいったん体の中に溜め、約 0.4 秒かけて体へ移す (一瞬で大きくならず、むくっと膨らむ)。
 // 体の量が少しずつ増えるので、カメラの引きとゲージも同じ速さで動く
 inline constexpr float DevourDigestRate = 7;
 // 溜めに足す (溜めの分も含めて上限まで)。足した量を返す
-inline float DevourSwallow(float mass, float& pending, float amount) {
-	float gain = std::clamp(amount, 0.f, std::max(0.f, DevourMaxMass - mass - pending));
-	pending += gain;
-	return gain;
-}
+float DevourSwallow(float mass, float& pending, float amount);
 // 溜めから体へ移す (残りがわずかなら全部移す)
-inline void DevourDigest(LifeBody& body, float& pending, float dt) {
-	if (pending <= 0)
-		return;
-	float step = pending <= body.mass * 1e-3f ? pending : pending * (1 - std::exp(-DevourDigestRate * dt));
-	DevourGrow(body, step);
-	pending -= step;
-}
+void DevourDigest(LifeBody& body, float& pending, float dt);
 // 飲み込みの重さ (0.2〜1): 数と、体に対して増えた割合の大きい方。覆える一番大きい物 1 つか 5 個で最大
 inline float DevourGulpWeight(int count, float gained, float mass) {
 	return std::clamp(std::max(.2f * float(count), gained / std::max(1.f, mass) / .045f), .2f, 1.f);
 }
 // 飲むたびに鳴らす音の高さ (再生速度の倍率)。コンボが進むとドレミソラドと上がり、上の 3 音を回る
-inline float DevourComboPitch(int combo) {
-	constexpr int scale[] = {0, 2, 4, 7, 9, 12};
-	int step = std::max(0, combo - 1);
-	return std::pow(2.f, float(scale[step < 6 ? step : 3 + (step - 3) % 3]) / 12);
-}
+float DevourComboPitch(int combo);
 // 残り時間が少なくなってからの BGM の速さと、速くなり始める残り秒数・秒読みを始める残り秒数
 inline constexpr float DevourHurryMusicPitch = 1.08f, DevourHurryTime = 30, DevourCountdownTime = 10;
 // 飲み込むのにかかる時間: 大きい物ほど時間をかけて引き込む
@@ -136,14 +96,7 @@ inline float DevourMouthScale(float mass, float radius) {
 // 体に対する物の価値。小さい物は 0.1 まで下がり、限界ギリギリの物は DevourBigBonus 倍まで上がる。
 // knee は覆える大きさに対してこれ以上なら満額になる割合で、0 なら変えない
 inline constexpr float DevourBigFrom = .7f, DevourBigBonus = 2.2f;
-inline float DevourFoodValue(float mass, float radius, float knee) {
-	if (knee <= 0)
-		return 1;
-	float size = radius / (DevourBodyRadius(mass) * DevourCoverRatio), u = size / knee;
-	if (size > DevourBigFrom)
-		return 1 + (DevourBigBonus - 1) * std::min(1.f, (size - DevourBigFrom) / (1 - DevourBigFrom));
-	return std::clamp(u * u, .1f, 1.f);
-}
+float DevourFoodValue(float mass, float radius, float knee);
 // 限界に近い物を飲んだ後は重くて遅くなる: 遅くなる時間 (0 なら普通)・そのときの速さの倍率
 inline constexpr float DevourHeavySlow = .35f;
 // 遅くなるのは序盤だけ: 体が DevourHeavyUntilCm を越えると遅くなる強さが減り始め、DevourHeavyNoneCm で遅くならなくなる
@@ -152,10 +105,7 @@ inline constexpr float DevourHeavyUntilCm = 300, DevourHeavyNoneCm = 450;
 inline float DevourHeavyShare(float cm) {
 	return std::clamp((DevourHeavyNoneCm - cm) / (DevourHeavyNoneCm - DevourHeavyUntilCm), 0.f, 1.f);
 }
-inline float DevourHeavyTime(float mass, float radius) {
-	float size = radius / (DevourBodyRadius(mass) * DevourCoverRatio);
-	return size <= DevourBigFrom ? 0 : .5f + 1.f * std::min(1.f, (size - DevourBigFrom) / (1 - DevourBigFrom));
-}
+float DevourHeavyTime(float mass, float radius);
 // 飲めない物へぶつかる: 全速のこの割合より速いと弾かれる。impact は 0〜1 の強さ。
 // 1 回目は止まるだけで、DevourBumpMemory 秒の間にもう一度ぶつかると小さくなる
 inline constexpr float DevourBumpSpeed = .7f, DevourBumpCooldown = 1, DevourBumpMemory = 3.5f;
@@ -177,18 +127,7 @@ inline float DevourMealDepth(float cover) {
 	return std::clamp(.98f - 1.2f * cover, .3f, .98f);
 }
 // 飲み込んだ後の体のつぶれ (正でつぶれ、負で伸びる): 一気につぶれ、揺れながら戻る
-inline float DevourSquash(float age, float weight) {
-	constexpr float down = .07f;
-	if (age < 0 || age >= .7f)
-		return 0;
-	float peak = .12f + .22f * weight;
-	if (age < down) {
-		float u = age / down;
-		return peak * u * (2 - u);
-	}
-	float t = age - down;
-	return peak * std::exp(-7 * t) * std::cos(14 * t);
-}
+float DevourSquash(float age, float weight);
 // 飲み込んだ後にカメラを少し引く量 (映す半径に対する割合)
 inline float DevourCameraKick(float age, float weight) {
 	return .18f * weight * std::exp(-3.5f * age);

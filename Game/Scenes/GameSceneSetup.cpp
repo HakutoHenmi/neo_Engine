@@ -8,7 +8,7 @@
 #include "../../Engine/Core/LoadProfile.h"
 #include "../../Engine/Core/NetworkProfiler.h"
 #include "../../Engine/Core/PathUtils.h"
-#include "../../externals/nlohmann/json.hpp"
+#include "../../Engine/ThirdParty/nlohmann/json.hpp"
 #include "../Editor/EditorUI.h"
 #include "../Systems/AudioSystem.h"
 #include "../Systems/ChronoSystem.h"
