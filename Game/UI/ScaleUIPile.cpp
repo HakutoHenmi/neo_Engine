@@ -117,7 +117,7 @@ void PileBand(Canvas& ui, const std::string& label, float cx, float y, float siz
 	const float w = ui.BigWidth(label, size, JpBig, JpBigBase) + size * .85f;
 	ui.Fill({cx - w * .5f * in, y, w * in, size * 1.4f}, WithAlpha(Black, alpha));
 	if (in > .9f)
-		ui.Big(label, cx - w * .5f + size * .42f, y + size * .12f, size, WithAlpha(Yellow, alpha), JpBig, JpBigBase);
+		ui.TextMid(label, cx - w * .5f + size * .42f, y + size * .7f, size, WithAlpha(Yellow, alpha), JpBig);
 }
 
 void PileResult(Canvas& ui, const PileView& view, float age) {
@@ -199,7 +199,7 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 			const std::string& label = Str("scale.newBest");
 			const float w = ui.Width(label, 18, Jp) + 18;
 			ui.Fill({424 - w + dx, 186, w, 26}, Black);
-			ui.Text(label, 433 - w + dx, 188, 18, Yellow, Jp);
+			ui.TextMid(label, 433 - w + dx, 199, 18, Yellow, Jp);
 		}
 	}
 	// 積み終わり: 「チリも積もれば山となる」(終了の合図と同じ黒い帯。記録の札の右の空いた所の真ん中)
@@ -244,7 +244,7 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 		    UsingPad() ? root + "Xbox Series/Default/xbox_button_a.png"
 		               : root + "Keyboard & Mouse/Default/keyboard_enter.png",
 		    {b.x + 6, b.y + 4, 28, 28});
-		ui.Text(skip, b.x + 42, b.y + 7, 20, White, Jp);
+		ui.TextMid(skip, b.x + 42, b.y + b.h * .5f, 20, White, Jp);
 	}
 	lastAge = age;
 }

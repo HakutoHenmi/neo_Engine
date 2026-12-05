@@ -220,9 +220,9 @@ float KeyChip(Canvas& ui, const InputKey& k, float x, float y, float size, bool 
 		} else {
 			const float pw = KeyPartWidth(ui, part, size), ph = size * .7f, ws = KeyWordSize(size);
 			ui.Rounded({ax, y + (size - ph) * .5f, pw, ph}, WithAlpha(White, alpha), size * .12f);
-			ui.Text(
-			    part.word, ax + (pw - ui.Width(part.word, ws, Jp)) * .5f, y + (size - ws) * .5f - ws * .12f, ws,
-			    WithAlpha(Black, alpha), Jp);
+			ui.TextMid(
+			    part.word, ax + (pw - ui.Width(part.word, ws, Jp)) * .5f, y + size * .5f, ws, WithAlpha(Black, alpha),
+			    Jp);
 		}
 		ax += KeyPartWidth(ui, part, size);
 	}
@@ -241,16 +241,17 @@ float PromptWidth(Canvas& ui, const Prompt& p, float size, bool pad) {
 float DrawPrompt(Canvas& ui, const Prompt& p, float x, float y, float size, bool pad) {
 	const float chip = size * 1.55f, alpha = p.locked ? .4f : 1.f;
 	x = KeyChip(ui, p.key, x, y, chip, pad, alpha) + 8;
-	const float text = y + (chip - size) * .5f;
+	// (文字は、キーの台の上下の真ん中にそろえる)
+	const float mid = y + chip * .5f;
 	if (!p.how.empty()) {
-		ui.Text(p.how, x, text + size * .22f, size * .72f, WithAlpha(Red, alpha), Jp);
+		ui.TextMid(p.how, x, mid, size * .72f, WithAlpha(Red, alpha), Jp);
 		x += ui.Width(p.how, size * .72f, Jp) + 6;
 	}
-	ui.Text(p.what, x, text, size, p.locked ? Engine::Vector4{.45f, .45f, .45f, 1} : Black, Jp);
+	ui.TextMid(p.what, x, mid, size, p.locked ? Engine::Vector4{.45f, .45f, .45f, 1} : Black, Jp);
 	x += ui.Width(p.what, size, Jp);
 	if (!p.note.empty()) {
 		x += 8;
-		ui.Text(p.note, x, text + size * .22f, size * .72f, Red, Jp);
+		ui.TextMid(p.note, x, mid, size * .72f, Red, Jp);
 		x += ui.Width(p.note, size * .72f, Jp);
 	}
 	return x;
@@ -296,7 +297,7 @@ float Hint(
 	const float chip = size * 1.7f;
 	const bool usePad = padMode < 0 ? UsingPad() : padMode > 0;
 	x = KeyChip(ui, {key, pad}, x, y, chip, usePad) + 10;
-	ui.Text(label, x, y + (chip - size) * .5f + size * .1f, size, color, Jp);
+	ui.TextMid(label, x, y + chip * .5f, size, color, Jp);
 	return x + ui.Width(label, size, Jp);
 }
 
@@ -463,7 +464,7 @@ void Notice(Canvas& ui, const std::string& text, float cx, float y, float size, 
 	const float w = ui.Width(text, size, Jp) + 36;
 	(void)alpha;
 	Plate(ui, {cx - w * .5f, y, w, size * 1.7f}, Cream);
-	ui.Text(text, cx - w * .5f + 18, y + size * .2f, size, ink, Jp);
+	ui.TextMid(text, cx - w * .5f + 18, y + size * .85f, size, ink, Jp);
 }
 
 std::string HudTick(float cm) {
@@ -496,6 +497,116 @@ void HudTape(Canvas& ui, float now, float reveal) {
 		}
 }
 
+void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts) {
+	constexpr float pi = 3.14159265f, full = 2 * pi;
+	struct Stop {
+		float at;
+		Engine::Vector4 color;
+	};
+	static constexpr Stop stops[] = {
+	    {0, {.9f, .2f, .17f, 1}},
+	    {.25f, {.97f, .52f, .16f, 1}},
+	    {.5f, {.96f, .8f, .18f, 1}},
+	    {1, {.32f, .74f, .3f, 1}}};
+	const float share = total > 0 ? Clamp01(left / total) : 1;
+	Engine::Vector4 color = stops[3].color;
+	for (int i = 0; i < 3; ++i)
+		if (share <= stops[i + 1].at) {
+			color = Mix(stops[i].color, stops[i + 1].color, (share - stops[i].at) / (stops[i + 1].at - stops[i].at));
+			break;
+		}
+	// 知らせてからの秒 (負なら知らせていない)。1 分の知らせは全体が 1 分より長いときだけ
+	const bool hurry = alerts && left <= TimeDialHurry;
+	const float since = hurry ? TimeDialHurry - left : -1,
+	            minute = alerts && total > TimeDialMinute + .5f && left <= TimeDialMinute ? TimeDialMinute - left : -1,
+	            alert = hurry ? since : minute;
+	float scale = 1;
+	if (alert >= 0 && alert < TimeDialPopTime)
+		scale += TimeDialPop * std::sin(pi * alert / TimeDialPopTime);
+	// 震えは知らせた直後だけで、だんだん弱まって止まる
+	if (alert >= 0 && alert < TimeDialShakeTime) {
+		const float shake = TimeDialShake * (1 - alert / TimeDialShakeTime);
+		cx += shake * std::sin(age * 55);
+		cy += shake * .6f * std::cos(age * 47);
+	}
+	const float radius = TimeDialRadius * scale, width = TimeDialWidth * scale, outer = radius + width * .5f;
+	// 汗: 10 秒を切った瞬間に左右へ飛び、そのあとも数秒ごとに垂れる
+	auto sweat = [&](float t, float side, float spread, float size) {
+		if (t < 0 || t > TimeDialSweatLife)
+			return;
+		const float a = side * spread, speed = 110 * size;
+		const float sx = cx + std::sin(a) * outer, sy = cy - std::cos(a) * outer;
+		const float vx = std::sin(a) * speed, vy = -std::cos(a) * speed - 50, g = 420;
+		const float x = sx + vx * t, y = sy + vy * t + .5f * g * t * t;
+		float dx = vx, dy = vy + g * t;
+		const float len = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+		dx /= len;
+		dy /= len;
+		const float r = 7 * size * (1 - .3f * t / TimeDialSweatLife),
+		            fade = std::clamp((TimeDialSweatLife - t) / .2f, 0.f, 1.f);
+		// しずく: 進む向きの後ろへ小さくなる丸を並べる
+		const float tail[][2] = {{0, 1}, {.9f, .7f}, {1.6f, .45f}};
+		for (const auto& k : tail)
+			ui.Dot(x - dx * r * k[0], y - dy * r * k[0], r * k[1] + 2, WithAlpha(Black, fade));
+		for (const auto& k : tail)
+			ui.Dot(x - dx * r * k[0], y - dy * r * k[0], r * k[1], {.56f, .82f, .98f, fade});
+		ui.Dot(x - r * .3f, y - r * .3f, r * .28f, {1, 1, 1, .9f * fade});
+	};
+	if (hurry) {
+		for (int i = 0; i < 6; ++i)
+			sweat(since - float(i) * .08f, i % 2 ? 1.f : -1.f, .55f + .14f * float(i / 2), 1.1f - .1f * float(i / 2));
+		const float late = since - TimeDialSweatEvery;
+		if (late >= 0) {
+			const float t = std::fmod(late, TimeDialSweatEvery);
+			sweat(t, -1, .7f, .7f);
+			sweat(t - .15f, 1, .8f, .6f);
+		}
+	}
+	// 輪は短い線をつないで描く (丸の画像は縁がぼけて小さく見え、弧と縁がずれるので使わない)
+	auto stroke = [&](float from, float to, float rr, float w, Engine::Vector4 tint) {
+		constexpr int segments = 96;
+		if (to <= from)
+			return;
+		float px = cx + std::sin(from) * rr, py = cy - std::cos(from) * rr;
+		ui.Dot(px, py, w * .5f, tint);
+		const int count = std::max(1, int(std::ceil(float(segments) * (to - from) / full)));
+		for (int i = 1; i <= count; ++i) {
+			const float a = from + (to - from) * float(i) / float(count);
+			const float nx = cx + std::sin(a) * rr, ny = cy - std::cos(a) * rr;
+			ui.Line(px, py, nx, ny, w, tint);
+			ui.Dot(nx, ny, w * .5f, tint);
+			px = nx;
+			py = ny;
+		}
+	};
+	const float inner = radius - width * .5f, line = 3.5f * scale;
+	// 影と中の丸 (残り 10 秒からは赤に白い字)
+	ui.Dot(cx + 4, cy + 6, outer + line + 2, {0, 0, 0, .35f});
+	ui.Dot(cx, cy, inner + 2, hurry ? Red : Engine::Vector4{.99f, .97f, .925f, 1});
+	// 下地と残りの弧、外と内の墨の縁
+	stroke(0, full, radius, width, {.84f, .82f, .77f, 1});
+	stroke(full * (1 - share), full, radius, width, color);
+	stroke(0, full, outer + line * .5f, line, Black);
+	stroke(0, full, inner - line * .5f, line, Black);
+	// 残り 1 分: 円の下に「のこり1分！」の札を少しの間出す (出入りは大きさで見せる)
+	if (!hurry && minute >= 0 && minute < TimeDialMinuteNote) {
+		const float in = Clamp01(minute / .2f), out = Clamp01((TimeDialMinuteNote - minute) / .2f),
+		            grow = std::min(.6f + .4f * in, out);
+		if (grow > .05f) {
+			const std::string note = "のこり1分！";
+			const float size = 22 * grow, w = ui.Width(note, size, Jp) + 28 * grow, h = size * 1.6f,
+			            top = cy + outer + 14;
+			Plate(ui, {cx - w * .5f, top, w, h}, Red, 3, 4);
+			ui.TextMid(note, cx - w * .5f + 14 * grow, top + h * .5f, size, White, Jp);
+		}
+	}
+	const std::string clock = Clock(left);
+	const auto ink = hurry ? White : Black;
+	const float labelSize = 15 * scale, clockSize = 44 * scale;
+	ui.TextMid("のこり", cx - ui.Width("のこり", labelSize, Jp) * .5f, cy - inner * .42f, labelSize, ink, Jp);
+	ui.TextMid(clock, cx - ui.Width(clock, clockSize, Num) * .5f, cy + inner * .18f, clockSize, ink, Num);
+}
+
 void Hud(Canvas& ui, const HudView& view) {
 	const float in = EaseOut(view.age / .7f), dx = (1 - in);
 	HudTape(ui, view.shownCm, in);
@@ -526,7 +637,7 @@ void Hud(Canvas& ui, const HudView& view) {
 			if (at == x)
 				ui.Fill({x - 1.5f, y, 3, HudTapeHeight + 40}, color);
 			Plate(ui, {at, y, w, 34}, color, 2, 3);
-			ui.Text(flag->label, at + 11, y + (flag->red ? -1.f : 1.f), size, flag->red ? White : Yellow, font);
+			ui.TextMid(flag->label, at + 11, y + 17, size, flag->red ? White : Yellow, font);
 		}
 	}
 	// 左下: 大きさの札。右の端が巻尺の読み取りの線になる
@@ -567,8 +678,8 @@ void Hud(Canvas& ui, const HudView& view) {
 		y -= 66;
 		const float w = ui.Width(count, 58, Num);
 		Plate(ui, {HudMargin, y, w + 112, 62}, Yellow);
-		ui.Text(count, HudMargin + 14, y - 2 - (size - 58) * .5f, size, Black, Num);
-		ui.Text(Str("scale.hudCombo"), HudMargin + 24 + w, y + 18, 26, Black, Jp);
+		ui.TextMid(count, HudMargin + 14, y + 31, size, Black, Num);
+		ui.TextMid(Str("scale.hudCombo"), HudMargin + 24 + w, y + 31, 26, Black, Jp);
 	}
 	// 左上: ステージ名とランク、次の目標を 1 枚の札にまとめる
 	{
@@ -577,36 +688,29 @@ void Hud(Canvas& ui, const HudView& view) {
 		            nextW = view.next.empty() ? 0.f : ui.Width(view.next, 24, Jp);
 		const float w = (std::max)(stageW + rankW, nextW) + 32, h = view.next.empty() ? 50.f : 90.f;
 		Plate(ui, {x, top, w, h}, Yellow);
-		ui.Text(view.stage, x + 16, top + 4, 30, Black, Jp);
+		ui.TextMid(view.stage, x + 16, top + 25, 30, Black, Jp);
 		if (!view.rank.empty()) {
 			const float cx = x + w - 30, cy = top + 25;
 			ui.Dot(cx, cy, 20, Black);
 			ui.Dot(cx, cy, 17, Red);
 			const float rw = ui.Width(view.rank, 28, Num);
-			ui.Text(view.rank, cx - rw * .5f, top + 7, 28, White, Num);
+			ui.TextMid(view.rank, cx - rw * .5f, cy, 28, White, Num);
 		}
 		if (!view.next.empty()) {
 			ui.Fill({x, top + 50, w, 3}, Black);
-			ui.Text(view.next, x + 16, top + 55, 24, Black, Jp);
+			ui.TextMid(view.next, x + 16, top + 71.5f, 24, Black, Jp);
 		}
 		if (!view.gate.empty()) {
 			const float gw = ui.Width(view.gate, 20, Jp) + 28;
 			Plate(ui, {x, top + h + 14, gw, 34}, Cream);
-			ui.Text(view.gate, x + 14, top + h + 17, 20, Black, Jp);
+			ui.TextMid(view.gate, x + 14, top + h + 31, 20, Black, Jp);
 		}
 	}
-	// 右上: 残り時間 (残り 30 秒で赤く脈打つ)
-	if (!view.hideTime) {
-		const bool hurry = view.time <= 30;
-		const float beat = hurry ? .5f + .5f * std::sin(view.age * 10) : 0, size = 64 * (1 + .06f * beat);
-		const std::string clock = Clock(view.time), &label = Str("scale.left");
-		const float clockW = ui.Width(clock, 64, Num), labelW = ui.Width(label, 22, Jp), w = clockW + labelW + 46,
-		            x = 1280 - HudMargin - w + 340 * dx;
-		const auto ink = hurry ? White : Black;
-		Plate(ui, {x, HudMargin, w, 70}, hurry ? Red : Yellow);
-		ui.Text(label, x + 16, HudMargin + 22, 22, ink, Jp);
-		ui.Text(clock, x + labelW + 28, HudMargin + 35 - .56f * size, size, ink, Num);
-	}
+	// 右上: 残り時間の円ゲージ (チャレンジと同じ)
+	if (!view.hideTime)
+		TimeDial(
+		    ui, 1280 - HudMargin - 4 - TimeDialOuter + 340 * dx, HudMargin + 4 + TimeDialOuter, view.time,
+		    view.timeTotal, view.age);
 	// 右下: このステージの変形アイテム
 	if (view.item) {
 		const float w = 232, x = 1280 - HudMargin - w + 300 * dx, top = 562;
@@ -616,7 +720,7 @@ void Hud(Canvas& ui, const HudView& view) {
 		// 使えるときは、押すキーを他の操作の案内と同じ黒い台で出す
 		if (view.itemKey) {
 			const float kx = KeyChip(ui, KeyMorph, x + 82, top + 44, 30, UsingPad()) + 6;
-			ui.Text(view.itemState, kx, top + 48, 18, Black, Jp);
+			ui.TextMid(view.itemState, kx, top + 59, 18, Black, Jp);
 		} else
 			ui.Text(view.itemState, x + 82, top + 48, 18, Black, Jp);
 	}
@@ -628,11 +732,11 @@ void Hud(Canvas& ui, const HudView& view) {
 		if (fade > .3f && pop > .05f) {
 			const float w = ui.Width(text, 48 * pop, Jp) + 60, h = 78 * pop, top = RankBannerTop;
 			Plate(ui, {640 - w * .5f, top, w, h}, Red);
-			ui.Text(text, 640 - w * .5f + 30, top + 8 * pop, 48 * pop, White, Jp);
+			ui.TextMid(text, 640 - w * .5f + 30, top + h * .5f, 48 * pop, White, Jp);
 			if (!view.flashNote.empty()) {
 				const float size = 24, nw = ui.Width(view.flashNote, size, Jp) + 36, ny = top + h + 12;
 				Plate(ui, {640 - nw * .5f, ny, nw, size * 1.7f}, Cream);
-				ui.Text(view.flashNote, 640 - nw * .5f + 18, ny + size * .2f, size, Black, Jp);
+				ui.TextMid(view.flashNote, 640 - nw * .5f + 18, ny + size * .85f, size, Black, Jp);
 			}
 		}
 	}
@@ -658,7 +762,7 @@ void ResultButton(Canvas& ui, Rect b, const char* key, const char* pad, const st
 	ui.Image(
 	    UsingPad() ? base + "Xbox Series/Default/" + pad + ".png" : base + "Keyboard & Mouse/Default/" + key + ".png",
 	    {b.x + 8, b.y + 7 - lift, 36, 36});
-	ui.Text(label, b.x + 54, b.y + 13 - lift, 24, White, Jp);
+	ui.TextMid(label, b.x + 54, b.y + b.h * .5f - lift, 24, White, Jp);
 }
 
 void Result(Canvas& ui, const ResultView& view, float age) {
@@ -749,7 +853,7 @@ void Result(Canvas& ui, const ResultView& view, float age) {
 			const std::string label = Str("scale.timeUp");
 			const float w = ui.Width(label, 28, Jp) + 24;
 			ui.Fill({450 - w + dx, 280, w * pop, 48 * pop}, Red);
-			ui.Text(label, 462 - w + dx, 285, 28, White, Jp);
+			ui.TextMid(label, 462 - w + dx, 280 + 24 * pop, 28, White, Jp);
 		}
 		if (crossed(1.85f))
 			PlayGulp(view.won);
@@ -760,14 +864,14 @@ void Result(Canvas& ui, const ResultView& view, float age) {
 			const std::string label = Str("scale.newBest");
 			const float w = ui.Width(label, 20, Jp) + 20;
 			ui.Fill({48 + dx, 164, w, 30}, Black);
-			ui.Text(label, 58 + dx, 166, 20, Yellow, Jp);
+			ui.TextMid(label, 58 + dx, 179, 20, Yellow, Jp);
 		}
 		if (!view.won && view.goalCm > view.cm) {
 			const std::string text = Str("scale.goalLeft") + SizeText(view.goalCm - view.cm);
 			const float w = ui.Width(text, 20, Jp) + 20;
 			const float x = view.newBest ? 230.f : 48.f;
 			ui.Fill({x + dx, 164, w, 30}, Red);
-			ui.Text(text, x + 10 + dx, 166, 20, White, Jp);
+			ui.TextMid(text, x + 10 + dx, 179, 20, White, Jp);
 		}
 		// ボタン
 		if (view.hasNext)

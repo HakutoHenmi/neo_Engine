@@ -75,6 +75,7 @@ void LoadingContent(Canvas& ui, const Engine::LoadingScreen::State& state, float
 	// ロードのたびに次のページから始める
 	if (state.elapsed < pager.lastElapsed) {
 		pager.shown = 0;
+		pager.full = 0;
 		pager.page = (pager.page + 1) % count;
 		pager.idle = 0;
 	}
@@ -93,8 +94,18 @@ void LoadingContent(Canvas& ui, const Engine::LoadingScreen::State& state, float
 		}
 	}
 	// 進捗: 見積もりが飛んでも止まって見えないよう滑らかに追従させる
-	pager.shown += (state.progress - pager.shown) * (1 - std::exp(-(state.finished ? 20.f : 6.f) * dt));
-	const float shown = std::clamp(state.finished ? (std::max)(pager.shown, .995f) : pager.shown, 0.f, 1.f);
+	// 読み込みが終わったら残りを素早く埋め、100% を少し見せてからロード画面を閉じてもらう
+	pager.shown += (state.progress - pager.shown) * (1 - std::exp(-(state.finished ? 14.f : 6.f) * dt));
+	if (state.finished && pager.shown > .995f)
+		pager.shown = 1;
+	const float shown = std::clamp(pager.shown, 0.f, 1.f);
+	if (interactive && state.finished && shown >= 1) {
+		pager.full += dt;
+		if (pager.full >= .18f)
+			Engine::LoadingScreen::ReportShownComplete();
+	} else {
+		pager.full = 0;
+	}
 	Lineup(ui, shown, now);
 	if (alpha <= .01f)
 		return;
@@ -193,6 +204,9 @@ void DrawLoadingFrame(const Engine::LoadingScreen::State& state) {
 	S::Backdrop(ui);
 	if (state.scene == "Startup") {
 		SplashContent(ui, state, 1);
+		// 起動画面は赤い線がそのまま進捗なので、読み込みが終われば満ちている
+		if (!state.warmup && state.finished)
+			Engine::LoadingScreen::ReportShownComplete();
 		return;
 	}
 	LoadingContent(ui, state, ContentAlpha(state), !state.warmup);

@@ -320,6 +320,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClCompile Include="Game\Systems\WeaponShapeBuild.cpp" />
     <ClCompile Include="Game\Systems\WeaponCraftScreen.cpp" />
     <ClCompile Include="Game\Systems\WeaponFusedShot.cpp" />
+    <ClCompile Include="Game\Systems\DebugLab.cpp" />
     <ClCompile Include="Game\Systems\BattleAbility.cpp" />
     <ClCompile Include="Game\Systems\DevourBattleUpdate.cpp" />
     <ClCompile Include="Game\Systems\DevourBattleDraw.cpp" />
@@ -397,6 +398,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClInclude Include="Game\Chrono\ChallengeRules.h" />
     <ClInclude Include="Game\Chrono\BlocksLandRules.h" />
     <ClInclude Include="Game\Chrono\QuickChallenge.h" />
+    <ClInclude Include="Game\Chrono\DebugLab.h" />
     <ClInclude Include="Game\Chrono\WeaponCraftRules.h" />
     <ClInclude Include="Game\Chrono\WeaponShapeMetrics.h" />
     <ClInclude Include="Game\Chrono\WeaponShapeSdf.h" />

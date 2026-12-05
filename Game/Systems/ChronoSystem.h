@@ -21,6 +21,7 @@
 #include "../Chrono/MotifRules.h"
 #include "../Chrono/DevourGimmickRules.h"
 #include "../Chrono/DevourSpillRules.h"
+#include "../Chrono/DebugLab.h"
 #include <filesystem>
 #include <functional>
 #include <array>
@@ -77,6 +78,11 @@ public:
 		return life_;
 	}
 	std::vector<TownGimmickView> TownGimmicks() const;
+	// 確認用: 設置型の掃除機の台座の場所 (無ければ false)
+	bool VacuumStationAt(Chrono::Vec& at) const {
+		at = vacuumStation_.at;
+		return vacuumStation_.active;
+	}
 	// 確認用: こまが跳ね返った回数・おみこしの子分の数 (取りに行く・持ち帰る)
 	int GimmickRideBounces() const {
 		return gimmickRide_.bounces;
@@ -224,6 +230,12 @@ private:
 	uint32_t gimmickCurtain_ = 0;
 	void DrawGimmickCurtains(GameContext&);
 	uint32_t GimmickCurtainMesh(size_t index);
+	// 光の膜の縁の分け数・地面に合わせた膜の頂点・設置型の掃除機の膜
+	static constexpr int CurtainSegments = 48;
+	bool CurtainVertices(Chrono::Vec at, float radius, std::vector<Engine::VertexData>& vertices);
+	void DrawVacuumCurtain(GameContext& ctx);
+	uint32_t vacuumCurtain_ = 0;
+	Chrono::Vec vacuumCurtainAt_{};
 	bool GimmickCameraSubject(Chrono::LifeCameraSubject&) const;
 	DevourTutorial devourTutorial_;
 	// ベッドの下を出た後: 4 目標の発表 (このあとのチャレンジとおすすめの能力)・5 ステージの紹介のカメラ・6 カウントダウン (3・2・1)
@@ -252,6 +264,7 @@ private:
 	// 説明を進める (押したら次のページ。最後のページなら閉じる)。閉じたら true
 	bool TickCoach(float dt, int pages, bool pressed);
 	void DrawCraftCoach(UI::Canvas&) const;
+	void DrawCraftGuide(UI::Canvas&) const;
 	void DrawBlocksCoach(GameContext&) const;
 	bool DevourTutorialGrowing() const {
 		return devourTutorial_.step >= 0 && devourTutorial_.step < 4;
@@ -395,6 +408,33 @@ private:
 	void UpdateDevourBattle(entt::registry&, Chrono::Player&, GameContext&);
 	void StartBattleAbility(GameContext&, Chrono::BattleAction, const BattleItem&);
 	void TickBattleAbility(GameContext&, float dt);
+	// デバッグ実験室 (DebugLab.cpp。状態は Chrono/DebugLab.h): 実験室で戦っている間・ギミックの場所にいる間か
+	bool LabActive() const {
+		return devour_ && Chrono::DebugLab().active && !Chrono::DebugLab().gimmicks;
+	}
+	bool LabGimmicks() const {
+		return devour_ && Chrono::DebugLab().active && Chrono::DebugLab().gimmicks;
+	}
+	// 実験室の積み木 (列ごとに覚えて、壊れたら元に戻す)・入ったとき・毎フレーム・強化のレベルを武器に入れる・描く
+	void BuildLabBlocks();
+	void StartLabFight();
+	bool TickLab(entt::registry&, GameContext&, float dt);
+	void ApplyLabBoost(BattleWeapon&) const;
+	void LabCraftFinished();
+	void DrawLab(GameContext&);
+	void DrawLabUI(GameContext&);
+	// ギミックの場所: 入ったとき (時間を止め、変形を全部使えるようにして、選んだギミックの輪に立つ)・毎フレーム・HUD
+	void StartLabGimmicks(entt::registry&);
+	bool TickLabGimmicks(entt::registry&, GameContext&);
+	void DrawLabGimmicksUI(GameContext&);
+	void WarpToGimmick(entt::registry&, int index);
+	// 実験室とギミックの場所の行き来 (Reset で作り直す)
+	void SwitchLab(entt::registry&, bool gimmicks, int stage, int gimmickKind);
+	std::vector<std::vector<size_t>> labColumns_;
+	std::vector<float> labColumnDown_;
+	int labGimmick_ = 0, labPortal_ = -1;
+	std::string labNotice_;
+	float labNoticeAge_ = 0;
 	// 変形武器 (WeaponCraft.cpp・WeaponCraftScreen.cpp・WeaponShapeBuild.cpp・WeaponFusedShot.cpp): 作る画面を開く・進める・描く・おまかせで埋める・決めて武器にする・武器の形を作る・使う・進める
 	bool WeaponsActive() const {
 		return battle_.crafted;
@@ -407,7 +447,7 @@ private:
 	// 見本の窓の背景: スライムのまわりを無地の箱で囲んで、ステージを隠す
 	void DrawCraftBackdrop(GameContext&);
 	void DrawWeaponCraft(GameContext&);
-	void DrawWeaponCraftInventory(UI::Canvas&) const;
+	void DrawWeaponCraftInventory(UI::Canvas&, bool zoomOnly = false) const;
 	// 左下の cm の巻尺と、変える演出でテープへ飛び込む物の絵
 	void DrawWeaponCraftEnergy(UI::Canvas&) const;
 	// cm の量 (材料にしなかった残りの物の点の合計。1 点 = 1cm)
@@ -422,6 +462,17 @@ private:
 	void FinishWeaponCraft();
 	BattleWeapon CraftedWeapon() const;
 	int BuildWeaponShape(const BattleWeapon&);
+	// 3 つの物を当てはめた姿の型紙 (形・名前・作る画面の枠の名前で同じ物を使う)・その姿の名前 (型紙なしは空)
+	static Chrono::MotifChoice WeaponMotif(const BattleWeapon& w);
+	static std::string WeaponMotifName(const BattleWeapon& w, const Chrono::MotifChoice& c);
+	// 作る画面: 集めた物 1 つずつを今の材料に足したときの姿の型紙と枠 (-1 は無し)。材料が変わったときだけ数え直す
+	struct CraftFit {
+		int motif = -1, slot = -1;
+	};
+	const std::vector<CraftFit>& CraftFits() const;
+	mutable std::string craftFitKey_;
+	mutable std::vector<CraftFit> craftFit_;
+
 	// 形の確かめ (--craft-shape-sheet。WeaponShapeCheck.cpp)・物のプロフィールの確かめ (--item-profile-sheet。ItemProfileCheck.cpp)
 	void WriteWeaponShapeSheet();
 	void WriteItemProfileSheet();
@@ -435,9 +486,18 @@ private:
 	void WriteMotifShapeCheck();
 	void WriteMotifBaseSheet();
 	void UseBattleWeapon(GameContext&);
+	// 完全版 消防車の放水 (WeaponFusedShot.cpp): 1 回分の当たり (水の弧に沿った線と、落ちた所のしぶき)・水の粒を進める・
+	// ノズルの位置と水の出る速さ
+	void SprayWater(GameContext&);
+	void TickWater(float dt);
+	void SprayNozzle(Chrono::Vec& at, Chrono::Vec& velocity) const;
+	float WaterUnit() const;
 	// 変形武器の弾を 1 つ作る (向き yaw へ。撃ち方ごとの置き方は UseBattleWeapon)・狙いの補正をした向き・体の特徴 (体当たり・塗り跡)
 	BattleShot MakeFusedShot(float yaw) const;
 	float FusedAimYaw() const;
+	// 今の連射の間隔 (秒): 強化・撃ち方・性質 (雪だるまで遅い) に、勢い (コンボが続くほど速い) を掛けた物
+	float FusedInterval() const;
+
 	void TickWeaponBody(GameContext&, float dt);
 	// 体の特徴の動く速さの倍率 (変形武器を使っていなければ 1)
 	float WeaponMoveScale() const;
@@ -575,6 +635,14 @@ private:
 	void DrawChallengeCard(GameContext&);
 	// 変形アイテムを拾って使える状態か・変形の残り時間・テスト用に全部の形を使うか
 	bool devourItemReady_ = false;
+	// 設置型の掃除機: 部屋の台座のまわりの輪で変形キーを押すと掃除機になる。使うと休み時間 (rest 秒) は使えない
+	struct VacuumStation {
+		bool active = false, inside = false;
+		Chrono::Vec at{};
+		float rest = 0;
+	};
+	VacuumStation vacuumStation_;
+	uint32_t vacuumStationVisual_ = 0xffffffffu;
 	// 自動テストで決めた変形アイテムの形 (-1 ならステージの物)
 	int devourTestForm_ = -1;
 	float devourMorphLeft_ = 0;

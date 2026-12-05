@@ -29,8 +29,10 @@ bool Renderer::InitHdrBloom_() {
 		UINT level = i < kBloomLevels ? i : i - kBloomLevels;
 		bool ao = i == kBloomLevels * 2 - 1;
 		auto& target = ao ? gtaoTarget_ : (i < kBloomLevels ? bloomDown_[level] : bloomUp_[level]);
-		target.width = ao ? sceneWidth_ : (std::max)(1u, UINT(WindowDX::kW) >> (level + 1));
-		target.height = ao ? sceneHeight_ : (std::max)(1u, UINT(WindowDX::kH) >> (level + 1));
+		// (AO は描画解像度の縦横半分で求める: 1 画素に深度を約 50 回読むので、全解像度では町で約 2 ms かかっていた。
+		//  合成側 (ChronoFocusPost の ambientShadow) が深度を見ながら 3x3 でぼかして読むので、そのまま拡大できる)
+		target.width = ao ? (std::max)(1u, (sceneWidth_ + 1) / 2) : (std::max)(1u, UINT(WindowDX::kW) >> (level + 1));
+		target.height = ao ? (std::max)(1u, (sceneHeight_ + 1) / 2) : (std::max)(1u, UINT(WindowDX::kH) >> (level + 1));
 		auto rd = CD3DX12_RESOURCE_DESC::Tex2D(
 		    DXGI_FORMAT_R16G16B16A16_FLOAT, target.width, target.height, 1, 1, 1, 0,
 		    D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);

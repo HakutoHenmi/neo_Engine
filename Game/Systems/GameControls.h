@@ -41,6 +41,13 @@ inline bool Absorb() {
 inline bool MorphAttack() {
 	return Key(VK_LBUTTON) || Pad(Engine::Input::kPadRT);
 }
+// 完全版 飛行機の上昇・下降: Space / A で上がる、Shift か C / LB で下がる
+inline bool FlyUp() {
+	return Key(VK_SPACE) || Pad(XINPUT_GAMEPAD_A);
+}
+inline bool FlyDown() {
+	return Key(VK_SHIFT) || Key('C') || Pad(XINPUT_GAMEPAD_LEFT_SHOULDER);
+}
 inline bool ReturnToSlime() {
 	return Key('R') || Pad(XINPUT_GAMEPAD_B);
 }

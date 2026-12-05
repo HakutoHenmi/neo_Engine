@@ -1,6 +1,8 @@
 // DevourMorphRules.cpp
 // 掃除機とばねに変形した体の形の判定と、掃除機の吸い込みが届く範囲。
 #include "DevourMorphRules.h"
+#include <algorithm>
+#include <array>
 
 namespace Game::Chrono {
 
@@ -30,6 +32,38 @@ bool DevourInsideVacuum(Vec p) {
 		return true;
 	// 吸い口
 	return std::abs(p.x - mx) < 3.2f && p.y < 1.1f && p.z > 5.4f && p.z < 6.8f;
+}
+
+Vec DevourVacuumTubePoint(float t) {
+	constexpr float bx = DevourVacuumBodyX, mx = DevourVacuumMouthX;
+	// 吸い口 → 柄 → ホースの弧 (上から本体へ) → 本体の中。区間ごとに長さで分ける
+	constexpr int count = 16;
+	static const auto points = [] {
+		std::array<Vec, count> p{};
+		p[0] = {mx, .6f, 6.2f};
+		p[1] = {mx, 1.f, 5.6f};
+		const Vec a{bx, 3.6f, -.9f}, b{.6f, 7.6f, 1.4f}, c{mx, 3.4f, 3.8f};
+		for (int i = 0; i <= 12; ++i) {
+			const float s = 1 - float(i) / 12, u = 1 - s;
+			p[size_t(2 + i)] = a * (u * u) + b * (2 * u * s) + c * (s * s);
+		}
+		p[15] = {bx, 1.9f, -2.2f};
+		return p;
+	}();
+	static const auto lengths = [] {
+		std::array<float, count> l{};
+		for (int i = 1; i < count; ++i)
+			l[size_t(i)] = l[size_t(i - 1)] + Length(points[size_t(i)] - points[size_t(i - 1)]);
+		return l;
+	}();
+	const float want = std::clamp(t, 0.f, 1.f) * lengths[count - 1];
+	for (int i = 1; i < count; ++i)
+		if (want <= lengths[size_t(i)]) {
+			const float span = lengths[size_t(i)] - lengths[size_t(i - 1)];
+			const float k = span > 1e-5f ? (want - lengths[size_t(i - 1)]) / span : 0;
+			return points[size_t(i - 1)] + (points[size_t(i)] - points[size_t(i - 1)]) * k;
+		}
+	return points[count - 1];
 }
 
 bool DevourInsideSpring(Vec p) {

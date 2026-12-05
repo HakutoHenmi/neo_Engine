@@ -6,6 +6,7 @@
 #include "../UI/GameUI.h"
 #include "../UI/CoachUI.h"
 #include "../Data/GameConfig.h"
+#include "../Chrono/DebugLab.h"
 #include "../../Engine/Core/Input.h"
 #include "../../Engine/Scene/SceneManager.h"
 #include <Windows.h>
@@ -118,13 +119,15 @@ void SelectScene::Confirm() {
 	}
 	// 部屋は、始め方 (チュートリアルあり / なし) を選ぶ札を出してから出発する。
 	// 最初に選んでいる札: まだ部屋を遊んでいなければ「あり」。遊んだことがあれば、この起動で前に選んだ方 (初めてなら「なし」)
-	if (RoomStage(selected_) && startChoice_ < 0) {
+	// (デバッグ実験室へ行くときは、チュートリアルを使わないので選ばない)
+	if (RoomStage(selected_) && startChoice_ < 0 && !Chrono::DebugLab().active) {
 		static bool chosenBefore = false;
 		const bool played = stages_[size_t(selected_)].played;
 		startChoice_ = !played ? 0 : chosenBefore && Chrono::ChosenRoomStart() == Chrono::RoomStart::Full ? 0 : 1;
 		chosenBefore = true;
 		startAge_ = 0;
 		startLift_ = {};
+		choiceShown_ = -1;
 		startChosen_ = false;
 		UI::PlayUISound(UI::UISound::Confirm);
 		Engine::Input::GetInstance()->LatchPad();
@@ -195,6 +198,11 @@ void SelectScene::Update() {
 	// 始め方の札: 選んでいる札は持ち上がり、選んでいない札は下がる
 	if (startChoice_ >= 0) {
 		startAge_ += dt;
+		if (startChoice_ != choiceShown_) {
+			choiceShown_ = startChoice_;
+			choiceAge_ = 0;
+		} else
+			choiceAge_ += dt;
 		const float spring = 1 - std::exp(-dt * 14);
 		for (int i = 0; i < 2; ++i)
 			startLift_[size_t(i)] += ((i == startChoice_ ? 1.f : 0.f) - startLift_[size_t(i)]) * spring;
@@ -315,7 +323,7 @@ void SelectScene::DrawMenu() {
 			label += "  " + stages_[size_t(i - 1)].name + UI::Str("select.unlockMiddle") +
 			         S::TickText(stages_[size_t(i - 1)].goalCm) + UI::Str("select.unlockTail");
 		if (age_ > .4f)
-			ui.Text(label, bar.x + 12, bar.y + 6, 22, chosen ? S::Yellow : S::Black, S::Jp);
+			ui.TextMid(label, bar.x + 12, bar.y + bar.h * .5f, 22, chosen ? S::Yellow : S::Black, S::Jp);
 	}
 	// 巻尺: 選んだステージの目標を赤くする。未解放を決定すると解放の目標が点滅する
 	const float locked = selected_ > 0 && !stage.unlocked ? stages_[size_t(selected_ - 1)].goalCm : stage.goalCm;
@@ -344,7 +352,7 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 		const std::string head = stages_[size_t(selected_)].name + "   " + UI::Str("select.startHead");
 		const float drop = 1 - S::Overshoot(t / .3f), w = ui.Width(head, 40, S::Jp) + 56;
 		S::Plate(ui, {640 - w * .5f, 118 - 30 * drop, w, 64}, S::Yellow, 3, 6);
-		ui.Text(head, 640 - w * .5f + 28, 123 - 30 * drop, 40, S::Black, S::Jp);
+		ui.TextMid(head, 640 - w * .5f + 28, 150 - 30 * drop, 40, S::Black, S::Jp);
 	}
 	struct Option {
 		const char *title, *where, *text1, *text2, *steps;
@@ -366,7 +374,7 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 		const Engine::Vector4 ink = chosen ? S::Black : UI::WithAlpha(S::Black, .55f);
 		// 見出しの帯
 		ui.Fill({r.x, r.y, r.w, 48}, chosen ? S::Black : UI::WithAlpha(S::Black, .7f));
-		ui.Text(UI::Str(o.title), r.x + 20, r.y + 6, 28, chosen ? S::Yellow : S::White, S::Jp);
+		ui.TextMid(UI::Str(o.title), r.x + 20, r.y + 24, 28, chosen ? S::Yellow : S::White, S::Jp);
 		// どこから始めるか (大きく) と説明
 		ui.Text(UI::Str(o.where), r.x + 22, r.y + 66, 34, chosen ? S::Red : ink, S::Jp);
 		ui.Text(UI::Str(o.text1), r.x + 22, r.y + 122, 18, ink, S::Jp);
@@ -384,9 +392,9 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 					cx += 20;
 				}
 				const float w = ui.Width(steps[k], 16, S::Jp) + 18;
-				const bool lit = chosen && std::fmod(UI::Seconds() * 1.6f, float(steps.size()) + 1.5f) >= float(k);
+				const bool lit = chosen && std::fmod(choiceAge_ * 1.6f, float(steps.size()) + 1.5f) >= float(k);
 				ui.Rounded({cx, cy, w, 30}, lit ? S::Black : UI::WithAlpha(S::Black, .12f), 8);
-				ui.Text(steps[k], cx + 9, cy + 4, 16, lit ? S::Yellow : ink, S::Jp);
+				ui.TextMid(steps[k], cx + 9, cy + 15, 16, lit ? S::Yellow : ink, S::Jp);
 				cx += w;
 			}
 		}
@@ -395,7 +403,7 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 			const std::string tag = UI::Str("select.firstTime");
 			const float tw = ui.Width(tag, 17, S::Jp) + 24, bob = 2 * std::sin(UI::Seconds() * 5);
 			S::Plate(ui, {r.x + 16, r.y - 18 + bob, tw, 32}, S::Red, 2, 3);
-			ui.Text(tag, r.x + 28, r.y - 15 + bob, 17, S::White, S::Jp);
+			ui.TextMid(tag, r.x + 28, r.y - 2 + bob, 17, S::White, S::Jp);
 		}
 		// 選んでいる札の上の端 (右寄り) にスライムが乗って跳ねる (決めたら大きく跳ぶ)
 		if (chosen) {

@@ -69,6 +69,12 @@ void ChronoSystem::BuildChallenge() {
 	b.timeStop = b.heavy = 0;
 	if (b.challenge != ChallengeKind::Blocks)
 		return;
+	// デバッグ実験室: 平らな場に、壊れても戻る積み木を並べる (DebugLab.cpp)
+	if (LabActive()) {
+		b.blockPattern = 0;
+		BuildLabBlocks();
+		return;
+	}
 	// (ふだんは専用の立体ステージ「積み木の街」。平らな場の配置 0〜3 は確認用)
 	b.blockPattern = b.forcedPattern >= 0 ? b.forcedPattern : ChallengeBlocksStagePattern;
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--challenge-pattern="))
@@ -93,9 +99,11 @@ void ChronoSystem::BuildChallenge() {
 	}
 	// 結果の景色のモデルは、ここで先に読んでおく (結果が始まったときに読むと、一瞬止まる)
 	for (const char* id :
-	     {"house_hiraya", "house_kawara", "house_tin",  "my_house",    "apartment", "danchi",  "dagashiya", "sugi",
-	      "ki_maru",      "matsu",        "kaki_no_ki", "sakura",      "toybox",    "minicar", "toy_ball",  "daruma",
-	      "nuigurumi",    "rc_car",       "toy_plane",  "bowling_pin", "kei_car",   "kumo_a",  "kumo_b",    "kumo_c"})
+	     {"house_hiraya", "house_kawara", "house_tin", "my_house", "apartment", "danchi", "dagashiya", "sugi",
+	      "ki_maru", "matsu", "kaki_no_ki", "sakura", "toybox", "minicar", "toy_ball", "daruma", "nuigurumi", "rc_car",
+	      "toy_plane", "bowling_pin", "kei_car", "kumo_a", "kumo_b", "kumo_c",
+	      // (ロケットの弾の見た目)
+	      "rocket_nozzle", "rocket_tank", "rocket_nose"})
 		LowModelOf(id);
 	// (地球の絵はステージを始めたときに描き始めてある。ここで描き終わりを待って GPU へ送る。遊んでいる途中で送ると止まる)
 	PreparePileWorld(true);
@@ -540,6 +548,24 @@ void ChronoSystem::DrawChallenge(GameContext& ctx) {
 	for (const auto& d : b.debris) {
 		const float fade = 1 - std::clamp((d.age - d.life * .6f) / (d.life * .4f), 0.f, 1.f);
 		box(d.at, d.size * fade, d.spin * d.age, d.color);
+	}
+	// 雪だるまの弾: くっつけた積み木を玉の表面に並べ、進む向きへ転がす (玉の表面に、決まった並びの席を順に埋める)
+	constexpr int kSnowSeats = 28;
+	for (const auto& s : b.shots) {
+		if (!s.fused || s.age >= 99 || s.stuckColors.empty())
+			continue;
+		V fwd{s.velocity.x, 0, s.velocity.z};
+		fwd = Length(fwd) > .01f ? Unit(fwd) : V{0, 0, 1};
+		const V right{fwd.z, 0, -fwd.x}, up{0, 1, 0};
+		const float yaw = std::atan2(fwd.x, fwd.z), roll = s.spin * .35f;
+		const float c = std::cos(roll), sn = std::sin(roll);
+		for (size_t k = 0; k < s.stuckColors.size(); ++k) {
+			const float y = 1 - 2 * (float(k) + .5f) / float(kSnowSeats), r = std::sqrt(std::max(0.f, 1 - y * y)),
+			            a = float(k) * 2.39996f;
+			const float px = r * std::cos(a), py = y * c - r * std::sin(a) * sn, pz = y * sn + r * std::sin(a) * c;
+			const V at = s.at + (right * px + up * py + fwd * pz) * (s.radius * .95f);
+			box(at, s.baseRadius * .8f, {roll, yaw, float(k)}, s.stuckColors[k]);
+		}
 	}
 }
 

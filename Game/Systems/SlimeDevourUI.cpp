@@ -133,6 +133,7 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 		hud.cm = cm;
 		hud.shownCm = devourHudCm_;
 		hud.time = devourClock_.left;
+		hud.timeTotal = devourClock_.total;
 		hud.pulse = devourSizePulse_;
 		// ランクの知らせ: 残りの割合と、添える次の目標。チュートリアルの札と重なるので、その間は出さない
 		hud.flash =
@@ -185,8 +186,8 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 			                : taken            ? "使用済み"
 			                                   : "";
 			hud.itemKey = !active && devourItemReady_;
-			// まだ見つけていないアイテムの札は出さない
-			if (hud.itemState.empty())
+			// まだ見つけていないアイテムと、設置型の掃除機 (台座の光の膜で見せる) の札は出さない
+			if (hud.itemState.empty() || vacuumStation_.active)
 				hud.item = false;
 		}
 		UI::Scale::Hud(ui, hud);

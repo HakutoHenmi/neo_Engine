@@ -383,9 +383,64 @@ static const SdfPart& CraftItemPart(const std::string& id) {
 	return cache.emplace(id, SdfFitPoints(points)).first->second;
 }
 
+// ガラクタ合体はスライムの型 (DesignSlimeForm) で作る。姿の型紙 (特別な形) はまだ使わない。
+// 比べる用: --craft-shape-motif なら前の作り方 (姿の型紙に当てはめ、無ければ土台に物を並べる)。--craft-shape-f3・h3・f2・legacy も前の作り方
+static bool CraftSlimeShapes() {
+	static const bool slime = [] {
+		const wchar_t* line = GetCommandLineW();
+		for (const wchar_t* flag :
+		     {L"--craft-shape-motif", L"--craft-shape-f3", L"--craft-shape-h3", L"--craft-shape-f2",
+		      L"--craft-shape-legacy"})
+			if (wcsstr(line, flag))
+				return false;
+		return true;
+	}();
+	return slime;
+}
+
 // 武器の形を作る (同じ材料の並びなら前に作った形を使う)。形の番号を返す
 // 3 つの物をそれぞれなめらかな基本形 1 つに置きかえ、本体・前・左右 (鏡で 2 つ) に置いて、なめらかにつなぐ。
 // 体積をそろえたあとで細すぎる部品は太らせ、置き直してもう一度作る (太さの下限 CraftMinThick)
+// 3 つの物を姿の型紙に当てはめる (形を作るときと、作る画面の名前・枠の名前で同じ物を使う)。
+// 同じ点のときは物の id から作った決まった数で選ぶので、同じ組み合わせはいつも同じ姿になる
+MotifChoice ChronoSystem::WeaponMotif(const BattleWeapon& w) {
+	if (w.filled < 1 || CraftSlimeShapes() || wcsstr(GetCommandLineW(), L"--craft-shape-f3"))
+		return {};
+	std::array<MotifItem, 3> items;
+	uint32_t seed = 0;
+	for (int i = 0; i < w.filled; ++i) {
+		const ItemProfile* profile = ItemProfileOf(w.ids[size_t(i)]);
+		if (!profile)
+			return {};
+		items[size_t(i)] = PrepareMotifItem(Motifs(), *profile, FuseTraitsOf(w.actions[size_t(i)], w.big[size_t(i)]));
+		for (char ch : w.ids[size_t(i)])
+			seed = seed * 31 + uint8_t(ch);
+	}
+	return ChooseMotif(
+	    Motifs(), {&items[0], w.filled > 1 ? &items[1] : nullptr, w.filled > 2 ? &items[2] : nullptr},
+	    MotifHash(seed, 7));
+}
+
+// 姿の名前: 型紙の name_format の {枠の名前} を、その枠に入った物の名前にする (空いた枠は本体の物の名前)。型紙なしは空
+std::string ChronoSystem::WeaponMotifName(const BattleWeapon& w, const MotifChoice& c) {
+	if (c.motif < 0 || w.filled < 1)
+		return {};
+	const auto& m = Motifs()[size_t(c.motif)];
+	std::string name = m.nameFormat;
+	for (size_t s = 0; s < m.slots.size(); ++s) {
+		const std::string key = "{" + m.slots[s].name + "}";
+		const size_t at = name.find(key);
+		if (at == std::string::npos)
+			continue;
+		std::string fill = NameOf(w.ids[0]);
+		for (int i = 0; i < w.filled; ++i)
+			if (c.slotOf[size_t(i)] == int(s))
+				fill = NameOf(w.ids[size_t(i)]);
+		name.replace(at, key.size(), fill);
+	}
+	return name;
+}
+
 int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 	if (w.filled <= 0)
 		return 0;
@@ -396,11 +451,11 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 	static const bool legacy = wcsstr(GetCommandLineW(), L"--craft-shape-legacy") != nullptr,
 	                  f2 = wcsstr(GetCommandLineW(), L"--craft-shape-f2") != nullptr,
 	                  f3 = wcsstr(GetCommandLineW(), L"--craft-shape-f3") != nullptr,
-	                  h3 = wcsstr(GetCommandLineW(), L"--craft-shape-h3") != nullptr;
+	                  h3 = wcsstr(GetCommandLineW(), L"--craft-shape-h3") != nullptr, slime = CraftSlimeShapes();
 	if (legacy)
 		key = "voxel|" + key.substr(4);
 	else if (!f2)
-		key = (f3 ? "grammar|" : h3 ? "motif|" : "socket|") + key.substr(4);
+		key = (slime ? "slime|" : f3 ? "grammar|" : h3 ? "motif|" : "socket|") + key.substr(4);
 	auto& grids = WeaponShapeGrids();
 	for (size_t i = 0; i < grids.size(); ++i)
 		if (grids[i].key == key)
@@ -414,7 +469,7 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 	// (F3) 性質から型と部品を組み立てる。体積をそろえた倍率で太さの下限を決め直し、落ち着くまで作り直す
 	if (!f2) {
 		ShapeDesignInput in;
-		in.lv = FuseLevelsOf(w.actions, w.filled);
+		in.lv = FuseLevelsOf(w.actions, w.filled, w.big);
 		in.body = CraftItemPart(w.ids[0]);
 		// (調整用: --shape-part-scale= と --shape-overlap= で部品の大きさと重なりを試せる)
 		{
@@ -430,7 +485,7 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 			in.overlap = overlap;
 		}
 		for (int i = w.filled; i-- > 0;)
-			for (FuseTrait t : FuseTraitsOf(w.actions[size_t(i)]))
+			for (FuseTrait t : FuseTraitsOf(w.actions[size_t(i)], w.big[size_t(i)]))
 				if (t != FuseTrait::Count)
 					in.owner[size_t(t)] = i + 1;
 		// (H3) 3 つの物を姿の型紙に当てはめる。当てはまる型紙が無ければ (と --craft-shape-f3 のとき)、性質から型と部品を組み立てる (F3)
@@ -438,23 +493,14 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 		MotifChoice choice;
 		std::array<const ItemProfile*, 3> profiles{};
 		// (作る画面で 1 つ目・2 つ目まで入れたときも、同じ型紙の作り方で形を作る。そろっていない物は nullptr)
-		if (!f3 && w.filled >= 1) {
-			std::array<MotifItem, 3> items;
+		if (!f3 && !slime && w.filled >= 1) {
 			bool ok = true;
-			uint32_t seed = 0;
 			for (int i = 0; i < w.filled && ok; ++i) {
 				profiles[size_t(i)] = ItemProfileOf(w.ids[size_t(i)]);
 				ok = profiles[size_t(i)] != nullptr;
-				if (ok)
-					items[size_t(i)] =
-					    PrepareMotifItem(Motifs(), *profiles[size_t(i)], FuseTraitsOf(w.actions[size_t(i)]));
-				for (char ch : w.ids[size_t(i)])
-					seed = seed * 31 + uint8_t(ch);
 			}
 			if (ok) {
-				choice = ChooseMotif(
-				    Motifs(), {&items[0], w.filled > 1 ? &items[1] : nullptr, w.filled > 2 ? &items[2] : nullptr},
-				    MotifHash(seed, 7));
+				choice = WeaponMotif(w);
 				if (choice.motif >= 0)
 					motif = &Motifs()[size_t(choice.motif)];
 			}
@@ -473,18 +519,48 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 		if (socketItems[0] == nullptr)
 			socketItems[0] = profiles[0];
 		std::vector<MotifModel> models;
+		// (ガラクタ合体のスライムの型。確かめ用: --slime-form=N で型を決める)
+		Vec slimeEye{};
+		std::vector<SlimeSocket> slimeSockets;
+		// (組み立てキットの部品があれば、そのキットの型。そろえた部品だけ付く)
+		SlimeForm slimeForm = ChooseSlimeForm(in.lv);
+		int kitMask = 7;
+		const int kit = CraftKitOf(w.ids.data(), w.filled, kitMask);
+		if (kit >= 0)
+			slimeForm = CraftKits[size_t(kit)].form;
+		else
+			kitMask = 7;
+		if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--slime-form=")) {
+			slimeForm = SlimeForm(std::clamp(_wtoi(at + 13), 0, int(SlimeForm::Count) - 1));
+			if (kit < 0 || CraftKits[size_t(kit)].form != slimeForm)
+				kitMask = 7;
+		}
+		// (ドラゴンと、本体の部品がある乗り物は大きな型: 量を多めに)
+		const float volumeScale = !slime                           ? 1.f
+		                          : slimeForm == SlimeForm::Dragon ? CraftDragonVolume
+		                          : (slimeForm == SlimeForm::Plane && (kitMask & 4)) ||
+		                                  (slimeForm == SlimeForm::FireTruck && (kitMask & 2)) ||
+		                                  slimeForm >= SlimeForm::Rocket
+		                              ? CraftKitVolume
+		                              : 1.f;
 		auto build = [&] {
 			minHalf = 0;
 			k = 1;
 			for (int pass = 0; pass < 4; ++pass) {
-				parts = !motif ? DesignWeaponShape(in, minHalf)
-				        : h3   ? BuildMotifParts(*motif, choice, use, minHalf)
-				               : BuildSocketParts(*motif, socketItems, minHalf, &models);
+				parts = !motif ? (slime ? DesignSlimeForm(slimeForm, minHalf, &slimeEye, kitMask, &slimeSockets)
+				                        : DesignWeaponShape(in, minHalf))
+
+				        : h3 ? BuildMotifParts(*motif, choice, use, minHalf)
+				             : BuildSocketParts(*motif, socketItems, minHalf, &models);
 				int count = 0;
 				g = RasterizeParts(parts, key, count);
 				const float longest = float(std::max({g.nx, g.ny, g.nz})) * g.cell;
 				const float volume = std::max(1e-4f, float(count) * g.cell * g.cell * g.cell);
-				k = std::min(std::cbrt(CraftShapeVolume / volume), CraftShapeLongest / std::max(longest, 1e-3f));
+				const float target = CraftShapeVolume * volumeScale;
+				k = std::min(
+				    std::cbrt(target / volume),
+				    (slime ? CraftSlimeLongest : CraftShapeLongest) / std::max(longest, 1e-3f));
+
 				const float want = CraftMinThick * .5f / k;
 				if (std::abs(want - minHalf) < .01f * want)
 					break;
@@ -492,6 +568,12 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 			}
 		};
 		build();
+		// (確認用: --craft-shape-dump なら倍率と太さの下限 (設計の長さ) を tests/out/craft-shape.txt に足す)
+		if (wcsstr(GetCommandLineW(), L"--craft-shape-dump")) {
+			std::ofstream dbg("tests/out/craft-shape.txt", std::ios::app);
+			dbg << key << " form=" << int(slimeForm) << " kit=" << kitMask << " k=" << k << " minHalf=" << minHalf
+			    << std::endl;
+		}
 		// (H3) 形の決まりの確かめ: 物の形そのものには細い所 (急須の注ぎ口・竹とんぼの軸) があるので、作ったあとで測り、
 		// 細い柱が突き出していたら、後ろの物から順に、その枠をスライムだけの形にして作り直す。それでも残れば型紙を使わない (F3 の作り方)
 		if (motif) {
@@ -546,6 +628,12 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 		const auto& b = parts[0];
 		const Vec e = SdfExtent(b);
 		g.core = {Vec{0, b.center.y * k, 0}, std::clamp(std::min({e.x, e.y, e.z}) * k * .9f, .35f, 1.6f)};
+		// 目の所: 本体 (最初の部品) の真ん中より、本体の高さの 3 割上
+		g.eye = (slime ? slimeEye : Vec{0, b.center.y + e.y * .3f, b.center.z}) * k;
+		g.hasEye = true;
+		g.mouth = slime && slimeForm == SlimeForm::Monster;
+		g.density = volumeScale >= CraftKitVolume ? 1 / volumeScale : 1.f;
+
 		// (F4) 材料の物を浮かべる所: 本体の物は体の真ん中。ほかの物は、その物が持ってきた性質の部品 (左右に 2 つある部品は右) の真ん中。
 		// 部品を持たない物 (性質の無い物) は、体の中の上の前・下の後ろに小さく
 		const float bodyFit = std::min({e.x, e.y, e.z});
@@ -583,6 +671,75 @@ int ChronoSystem::BuildWeaponShape(const BattleWeapon& w) {
 				const Vec off = i == 1 ? Vec{0, e.y * .4f, e.z * .35f} : Vec{0, -e.y * .35f, -e.z * .35f};
 				g.anchor[size_t(i)] = (b.center + off) * k;
 				g.anchorFit[size_t(i)] = bodyFit * k * .4f;
+			}
+		}
+		// (スライムの型) 吸収した物を形の一部にする: 型の「物を置く所」に物のモデルを置き、その部品といっしょに動かす。
+		// 組み立てキットの部品の物は、その部品の所 (タイヤの所・翼の所など。左右の所は鏡にも)。ほかの物は、どの物でもの所に順に。
+		// 置いた物は体の中に浮かべない。置く所の無い物は今までどおり浮かぶ
+		if (slime && !motif) {
+			g.models.clear();
+			const int kitIndex = kit >= 0 && CraftKits[size_t(kit)].form == slimeForm ? kit : -1;
+			std::vector<const SlimeSocket*> generic;
+			for (const auto& s : slimeSockets)
+				if (s.kitPart < 0)
+					generic.push_back(&s);
+			size_t next = 0;
+			std::array<bool, 3> kitUsed{};
+			for (int i = 0; i < w.filled; ++i) {
+				const ItemProfile* prof = ItemProfileOf(w.ids[size_t(i)]);
+				if (!prof)
+					continue;
+				int kitPart = -1;
+				if (kitIndex >= 0)
+					for (int j = 0; j < 3; ++j)
+						if (w.ids[size_t(i)] == CraftKits[size_t(kitIndex)].parts[size_t(j)] && !kitUsed[size_t(j)])
+							kitPart = j;
+				std::vector<const SlimeSocket*> spots;
+				if (kitPart >= 0) {
+					kitUsed[size_t(kitPart)] = true;
+					for (const auto& s : slimeSockets)
+						if (s.kitPart == kitPart)
+							spots.push_back(&s);
+				}
+				if (spots.empty() && next < generic.size())
+					spots.push_back(generic[next++]);
+				for (const SlimeSocket* s : spots) {
+					WeaponShapeGrid::Model m;
+					m.item = uint8_t(i);
+					m.pos = s->pos * k;
+					m.scale = s->size * k;
+					m.piece = s->piece;
+					if (s->fixed) {
+						m.axes = s->axes;
+						m.raw = true;
+						m.at = s->at;
+					} else {
+						m.axes = MotifShapeDetail::ItemAxes(
+						    prof->size, prof->shape == ItemShapeClass::Long, prof->Has(ItemUpright), s->normal,
+						    s->along, s->along);
+						// (かさばる物 (積み木) は小さめ、細い物 (鉛筆) は大きめに: 体を隠さず、どの物も同じくらい見えるように)
+						const Vec h = prof->size;
+						const float bulk = std::cbrt(std::max(1e-4f, h.x * h.y * h.z));
+						m.scale *= .75f / std::sqrt(std::max(.55f, bulk));
+					}
+					if (s->roll) {
+						m.spin = true;
+						m.pivot = m.pos;
+						m.radius = s->size * k;
+					}
+					g.models.push_back(m);
+					// (左の鏡: 前後の軸のまわりに半回転して置く (鏡にすると裏返しの面になるので、回して左へ向ける))
+					if (s->mirror) {
+						WeaponShapeGrid::Model l = m;
+						l.pos.x = -l.pos.x;
+						l.pivot.x = -l.pivot.x;
+						for (auto& a : l.axes)
+							a = {-a.x, -a.y, a.z};
+						g.models.push_back(l);
+					}
+				}
+				if (!spots.empty())
+					g.anchorFit[size_t(i)] = 0;
 			}
 		}
 		grids.push_back(std::move(g));

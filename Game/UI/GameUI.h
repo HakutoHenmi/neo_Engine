@@ -216,6 +216,18 @@ public:
 		// 幅の半分だけ左へずらして書く
 		Text(label, x - Width(label, size, font) * .5f, y, size, color, font);
 	}
+	// 見えている字の上下の真ん中が、渡した y から下へ大きさの何倍の所にあるか (書体と、日本語を含むかで決まる。
+	// 書体の字の形から測った値: Anton .50・Zen Kaku の日本語 .54 / 英数字 .56・Rajdhani .48・M PLUS .51)
+	static float GlyphMiddle(const std::string& label, const char* font);
+	// 字の上下の真ん中を centerY に合わせて書く (札・丸・ボタンの中の文字はこれを使う。手で足した -3 などのずれが出ない)
+	void
+	    TextMid(const std::string& label, float x, float centerY, float size, Engine::Vector4 color, const char* font) {
+		Text(label, x, centerY - GlyphMiddle(label, font) * size, size, color, font);
+	}
+	// 札の中の真ん中に書く (横も縦も)
+	void TextIn(const std::string& label, Rect box, float size, Engine::Vector4 color, const char* font) {
+		TextMid(label, box.x + (box.w - Width(label, size, font)) * .5f, box.y + box.h * .5f, size, color, font);
+	}
 	// 大きな文字: 解像度は Text と同じく大きさから選ぶ
 	void
 	    Big(const std::string& label, float x, float y, float size, Engine::Vector4 color, const char* font,

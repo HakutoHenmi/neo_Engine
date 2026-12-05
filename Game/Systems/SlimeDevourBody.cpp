@@ -272,7 +272,9 @@ void ChronoSystem::TickDevourVacuum(entt::registry& r, GameContext& ctx, float d
 	}
 	if (best < 0)
 		return;
-	DevourPull(r, size_t(best), DevourVacuumFlight, false);
+	// (吸い口に着いた後、柄とホースの中を通って本体へ入る時間も足す)
+	DevourPull(r, size_t(best), DevourVacuumFlight + DevourVacuumTubeTime, false);
+	devourSucks_.back().tube = DevourVacuumTubeTime;
 	devourSuckClock_ = DevourVacuumInterval;
 }
 // バネ: 押している間は縮んで溜め、離すと向いている方へ跳ぶ。着地できる所まで距離を詰める
@@ -373,7 +375,15 @@ ChronoSystem::V ChronoSystem::DevourSuckAt(const DevourSuck& suck) const {
 	const auto& body = life_.bodies[0];
 	V radii = LifeRadii(body, life_.recipe), core = body.at + body.fluidOffset + V{0, -1.25f + radii.y * .45f, 0};
 	const auto& prop = life_.props[suck.index];
-	float u = std::min(1.f, suck.age / suck.flight);
+	// 掃除機: 吸い口に着いたら、柄とホースの中を通って本体へ入る
+	const float approach = std::max(.01f, suck.flight - suck.tube);
+	if (!suck.toBody && suck.tube > 0 && suck.age >= approach) {
+		const float scale = LifeScale(body.mass), k = std::min(1.f, (suck.age - approach) / suck.tube);
+		const V p = DevourVacuumTubePoint(k * k * (3 - 2 * k));
+		const V right{body.forward.z, 0, -body.forward.x};
+		return body.at + right * (p.x * scale) + V{0, -1.25f + p.y * scale, 0} + body.forward * (p.z * scale);
+	}
+	float u = std::min(1.f, suck.age / approach);
 	return Lerp(suck.from, suck.toBody ? core : DevourVacuumMouth(), u * u) +
 	       V{0, suck.toBody ? 0 : prop.radius * std::sin(3.1415927f * u), 0};
 }
@@ -476,8 +486,12 @@ void ChronoSystem::DrawDevourMeals(GameContext& ctx) {
 	V mouth = DevourVacuumMouth();
 	for (const auto& suck : devourSucks_) {
 		const auto& prop = life_.props[suck.index];
-		float u = std::min(1.f, suck.age / suck.flight),
-		      shrink = suck.toBody ? 1 + .25f * std::sin(3.1415927f * u) - .3f * u : 1 - .75f * u;
+		// (掃除機: 吸い口までに小さくなり、ホースの中は細い管に収まる大きさで通る)
+		const float approach = std::max(.01f, suck.flight - suck.tube);
+		float u = std::min(1.f, suck.age / approach),
+		      shrink = suck.toBody ? 1 + .25f * std::sin(3.1415927f * u) - .3f * u : 1 - .78f * u;
+		if (!suck.toBody && suck.tube > 0 && suck.age >= approach)
+			shrink = .22f - .1f * std::min(1.f, (suck.age - approach) / suck.tube);
 		V at = DevourSuckAt(suck);
 		if (!prop.orb && DrawCityPropInTentacle(ctx, prop.visual, at, shrink))
 			continue;
@@ -489,13 +503,27 @@ void ChronoSystem::DrawDevourMeals(GameContext& ctx) {
 		ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {tint.x, tint.y, tint.z, 1});
 	}
 	if (devourSucking_) {
-		float range = DevourVacuumRange(body.mass);
+		float range = DevourVacuumRange(body.mass), scale = LifeScale(body.mass);
 		V right{body.forward.z, 0, -body.forward.x};
-		for (int i = 0; i < 14; ++i) {
+		// 風の筋: 吸い口へ向かって細くなる線 (数を増やし、明るく)
+		for (int i = 0; i < 24; ++i) {
 			float lane = (StageNoise(i + 1) * 2 - 1) * .8f, u = std::fmod(life_.age * 2.4f + StageNoise(i + 40), 1.f);
 			V at =
 			    mouth + (body.forward + right * lane) * (range * (1 - u)) + V{0, range * .12f * StageNoise(i + 80), 0};
-			ctx.renderer->DrawLine3D(EV(at), EV(Lerp(at, mouth, .22f)), {.75f, 1, .55f, .7f});
+			ctx.renderer->DrawLine3D(EV(at), EV(Lerp(at, mouth, .3f)), {.85f, 1, .7f, .9f});
+		}
+		// ちり: 渦を巻きながら吸い口へ速くなって集まり、吸い口で消える小さな粒 (吸っている所がひと目で分かるように)
+		for (int i = 0; i < 20; ++i) {
+			const float u = std::fmod(life_.age * 1.7f + StageNoise(i + 120), 1.f), pull = u * u;
+			const float lane = (StageNoise(i + 160) * 2 - 1) * .7f, spin = life_.age * 6 + StageNoise(i + 200) * 6.283f;
+			const float swirl = (1 - pull) * range * .12f;
+			V at = mouth + (body.forward + right * lane) * (range * (1 - pull)) + right * (std::cos(spin) * swirl) +
+			       V{0, std::sin(spin) * swirl + range * .06f * (1 - pull), 0};
+			Engine::Transform t;
+			t.translate = EV(at);
+			const float size = (.16f + .1f * StageNoise(i + 240)) * scale * (1 - .6f * pull);
+			t.scale = {size, size, size};
+			ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {.92f, .96f, 1, 1});
 		}
 	}
 	// ギミックの形になる間は、体の中の物を小さくして形の芯へ集める (見えたまま、形からははみ出さない)

@@ -199,9 +199,9 @@ void SceneManager::Draw() {
 	}
 	if (transitionActive_ && transitionDrawer_) {
 		if (auto* renderer = Renderer::GetInstance()) {
-			renderer->SetOverlayQueue(true);
+			renderer->SetTopQueue(true);
 			transitionDrawer_(transition_);
-			renderer->SetOverlayQueue(false);
+			renderer->SetTopQueue(false);
 		}
 	}
 }

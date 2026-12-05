@@ -1,6 +1,8 @@
 // CityBuilder.cpp
 // 街の建物・道・壁の頂点を、材質ごとのメッシュに積む。
 #include "CityBuilder.h"
+#include <map>
+#include <unordered_map>
 
 namespace Game::CityParts {
 
@@ -102,6 +104,36 @@ void CityBuilder::Strip(int material, Chrono::Vec a, Chrono::Vec b, float width,
 	n = n * (width * .5f);
 	a.y = b.y = y;
 	Polygon(material, {a - n, b - n, b + n, a + n}, {0, 1, 0});
+}
+
+std::vector<CityGeometry> SplitCityGeometry(const CityGeometry& g, float cell) {
+	// 三角形の重心がある区画ごとに、使う頂点だけを集め直す
+	std::map<std::pair<int, int>, size_t> slot;
+	std::vector<CityGeometry> out;
+	std::vector<std::unordered_map<uint32_t, uint32_t>> remap;
+	for (size_t t = 0; t + 2 < g.indices.size(); t += 3) {
+		float cx = 0, cz = 0;
+		for (size_t k = 0; k < 3; ++k) {
+			cx += g.vertices[g.indices[t + k]].position.x;
+			cz += g.vertices[g.indices[t + k]].position.z;
+		}
+		const std::pair<int, int> key{int(std::floor(cx / 3 / cell)), int(std::floor(cz / 3 / cell))};
+		auto [it, added] = slot.try_emplace(key, out.size());
+		if (added) {
+			out.emplace_back();
+			remap.emplace_back();
+		}
+		auto& chunk = out[it->second];
+		auto& map = remap[it->second];
+		for (size_t k = 0; k < 3; ++k) {
+			const uint32_t index = g.indices[t + k];
+			auto [found, fresh] = map.try_emplace(index, uint32_t(chunk.vertices.size()));
+			if (fresh)
+				chunk.vertices.push_back(g.vertices[index]);
+			chunk.indices.push_back(found->second);
+		}
+	}
+	return out;
 }
 
 float CityNoise(int seed) {

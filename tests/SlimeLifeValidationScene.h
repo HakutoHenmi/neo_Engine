@@ -143,6 +143,8 @@ class SlimeLifeValidationScene final : public Game::GameScene {
 	std::vector<Game::Chrono::Vec> ringAt_;
 	std::string ringNotes_;
 	void UpdateSlopeRings();
+	void UpdateRoomVacuum();
+	void UpdateRoomSizes();
 	static float CurrentStageTime(Game::ChronoSystem* chrono) {
 		return Game::Chrono::DevourStages()[size_t(chrono->DevourStageIndex())].time;
 	}

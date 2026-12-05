@@ -214,6 +214,25 @@ void ChronoSystem::InkCamera(entt::registry& r, Player& p, GameContext& ctx) {
 		int kind = LifeWeaponForm(body.action) ? int(body.action) : 0;
 		if (devour_ && GimmickCameraSubject(subject))
 			kind = 1000;
+		// 変形チャレンジ: 作った武器の形 (猫・ドラゴン・ロケット…) を包む球を映す。液体の体より大きい形では、液体の大きさで
+		// 寄るとカメラが近すぎる。撃つたびに形と液体を行き来するので、戦っている間はずっと武器の形の大きさで構える (寄ったり
+		// 引いたりしない)。連射の速い武器は弾が手前を次々横切って目が疲れるので、速さに応じてさらに引く
+		else if (arena && WeaponsActive() && battle_.weapon.shape > 0 && battle_.phase != BattleStep::Craft)
+			if (const auto* g = Chrono::WeaponShapeOf(battle_.weapon.shape)) {
+				const float scale = LifeScale(body.mass);
+				V f = body.forward;
+				f.y = 0;
+				f = Length(f) > .01f ? Unit(f) : V{0, 0, 1};
+				const V side{f.z, 0, -f.x};
+				const V half = V{float(g->nx), float(g->ny), float(g->nz)} * (g->cell * .5f), mid = g->lo + half;
+				const V shapeCenter = body.at + V{0, -1.25f, 0} + (side * mid.x + V{0, mid.y, 0} + f * mid.z) * scale;
+				const float rate = 1 / std::max(.05f, FusedInterval());
+				const float fast =
+				    std::clamp((rate - CraftCameraRateFrom) * CraftCameraRateStep, 0.f, CraftCameraRateMax);
+				subject.center = shapeCenter;
+				subject.radius = std::max(subject.radius, Length(half) * scale * CraftCameraFit) * (1 + fast);
+				kind = 2000 + battle_.weapon.shape;
+			}
 		V offset = subject.center - pos;
 		auto& blend = cameraBlend_;
 		if (blend.kind < 0)

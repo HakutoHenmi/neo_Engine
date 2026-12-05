@@ -312,8 +312,8 @@ void ChronoSystem::DrawDevourShelfUI(GameContext&, UI::Canvas& ui) {
 		const float w = ui.Width(head, 28, S::Jp) + ui.Width(detail, 22, S::Jp) + 48, x = kShelfLeft + 4,
 		            y = 24 - 60 * (1 - S::EaseOut(in));
 		S::Plate(ui, {x, y, w, 46}, S::Yellow);
-		ui.Text(head, x + 16, y + 5, 28, S::Black, S::Jp);
-		ui.Text(detail, x + 32 + ui.Width(head, 28, S::Jp), y + 12, 22, S::Black, S::Jp);
+		ui.TextMid(head, x + 16, y + 23, 28, S::Black, S::Jp);
+		ui.TextMid(detail, x + 32 + ui.Width(head, 28, S::Jp), y + 23, 22, S::Black, S::Jp);
 	}
 	if (shelf_.detail >= 0) {
 		const auto& cell = shelf_.cells[size_t(shelf_.detail)];
@@ -328,7 +328,7 @@ void ChronoSystem::DrawDevourShelfUI(GameContext&, UI::Canvas& ui) {
 			const std::string& label = UI::Str("collection.new");
 			const float w = ui.Width(label, 20, S::Num) + 18;
 			ui.Fill({x, card.y + 20, w, 28}, S::Red);
-			ui.Text(label, x + 9, card.y + 19, 20, S::White, S::Num);
+			ui.TextMid(label, x + 9, card.y + 34, 20, S::White, S::Num);
 		}
 		ui.Text(entry.text, card.x + 22, card.y + 62, 22, S::Black, S::Jp);
 		// 数: 今回といままで
@@ -355,13 +355,13 @@ void ChronoSystem::DrawDevourShelfUI(GameContext&, UI::Canvas& ui) {
 		const float xw = ui.Width("×", size * .8f, S::Jp), cw = xw + ui.Width(count, size, S::Num) + 14;
 		const float bx = b.x + b.w - cw - 2, by = b.y + b.h - size * 1.25f - 2;
 		ui.Rounded({bx, by, cw, size * 1.25f}, UI::WithAlpha(S::Black, .82f * pop), 6);
-		ui.Text("×", bx + 6, by + size * .18f, size * .8f, UI::WithAlpha(S::Yellow, pop), S::Jp);
-		ui.Text(count, bx + 8 + xw, by - 1, size, UI::WithAlpha(S::Yellow, pop), S::Num);
+		ui.TextMid("×", bx + 6, by + size * .625f, size * .8f, UI::WithAlpha(S::Yellow, pop), S::Jp);
+		ui.TextMid(count, bx + 8 + xw, by + size * .625f, size, UI::WithAlpha(S::Yellow, pop), S::Num);
 		if (cell.fresh) {
 			const std::string& label = UI::Str("collection.new");
 			const float ls = (std::min)(16.f, b.w * .17f), lw = ui.Width(label, ls, S::Num) + 10;
 			ui.Fill({b.x + 2, b.y + 2, lw, ls * 1.3f}, UI::WithAlpha(S::Red, pop));
-			ui.Text(label, b.x + 7, b.y + 2, ls, UI::WithAlpha(S::White, pop), S::Num);
+			ui.TextMid(label, b.x + 7, b.y + 2 + ls * .65f, ls, UI::WithAlpha(S::White, pop), S::Num);
 		}
 		// 乗っている升は枠を出し、名前を添える
 		if (ui.Hover(b)) {
@@ -369,14 +369,14 @@ void ChronoSystem::DrawDevourShelfUI(GameContext&, UI::Canvas& ui) {
 			const auto& name = entries[size_t(cell.entry)].name;
 			const float nw = ui.Width(name, 18, S::Jp) + 16;
 			ui.Rounded({b.x + b.w * .5f - nw * .5f, b.y - 12, nw, 26}, UI::WithAlpha(S::Black, .85f), 8);
-			ui.Text(name, b.x + b.w * .5f - nw * .5f + 8, b.y - 11, 18, S::Cream, S::Jp);
+			ui.TextMid(name, b.x + b.w * .5f - nw * .5f + 8, b.y + 1, 18, S::Cream, S::Jp);
 		}
 	}
 	if (shelf_.shown >= shelf_.order.size()) {
 		const std::string& hint = UI::Str("collection.hint");
 		const float w = ui.Width(hint, 18, S::Jp) + 24;
 		ui.Rounded({kShelfRight - w, kShelfBottom + 2, w, 28}, UI::WithAlpha(S::Black, .7f), 8);
-		ui.Text(hint, kShelfRight - w + 12, kShelfBottom + 4, 18, S::Cream, S::Jp);
+		ui.TextMid(hint, kShelfRight - w + 12, kShelfBottom + 16, 18, S::Cream, S::Jp);
 	}
 }
 } // namespace Game

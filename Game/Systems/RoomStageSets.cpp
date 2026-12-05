@@ -140,7 +140,7 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	}
 	// ぬいぐるみのお茶会: 3 匹が輪になってお菓子を囲む
 	{
-		const V c{-5, 0, -65};
+		const V c{40, 0, -25};
 		for (int i = 0; i < 3; ++i) {
 			float a = 1.2f + 2.094f * float(i);
 			AddDance(
@@ -156,13 +156,13 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	// ミニカーの周回: じゅうたんの縁の道を走る。止まったミニカーは駐車場に並ぶ
 	{
 		const Engine::Vector4 colors[] = {kPlain, kYellow, kBlue, kGreen};
-		const std::vector<V> track{{-26, 0, -146}, {146, 0, -146}, {146, 0, -64}, {-26, 0, -64}};
+		const std::vector<V> track{{24, 0, -146}, {196, 0, -146}, {196, 0, -64}, {24, 0, -64}};
 		for (int i = 0; i < 7; ++i)
 			AddRoute(real("minicar", track[0], 0, .7f, 1, colors[i % 4]), track, 34, float(i) / 7);
 		for (int i = 0; i < 6; ++i) {
 			const float a = StageNoise(++seed) * 6.283f, d = 60 * StageNoise(++seed);
 			real(
-			    "minicar", {60 + std::cos(a) * d * 1.4f, 0, -104 + std::sin(a) * d * .7f}, spin(), .7f, 1,
+			    "minicar", {110 + std::cos(a) * d * 1.4f, 0, -104 + std::sin(a) * d * .7f}, spin(), .7f, 1,
 			    colors[(i + 1) % 4]);
 		}
 	}
@@ -180,9 +180,9 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 			real(toys[i % 6], at, spin(), .7f, mult[i % 6], colors[i % 6]);
 		}
 	}
-	// 漫画の山と、読みかけで広げた物
+	// 漫画の山と、読みかけで広げた物 (和室の奥。大きいので出口から遠くに置く)
 	{
-		const V c{-20, 0, -215};
+		const V c{-200, 0, 235};
 		for (int i = 0; i < 6; ++i)
 			real("manga", c + V{float(i % 2) * .6f, float(i) * 2 * kUnit, 0}, float(i) * .11f - .3f, .6f);
 		real("manga", c + V{30, 0, 14}, 1.2f, .6f);
@@ -206,13 +206,37 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	real("nuigurumi", ground(-210, -214), 1.5f, .9f, .8f);
 	real("remocon", ground(-170, -236), .8f, .8f);
 	real("sock", ground(-130, -260), 2, .8f);
-	real("tissue", {40, 0, -292}, .3f, .7f);
+	real("tissue", {280, 0, -150}, .3f, .7f);
 	// ---- 散らかし方: 遊んだ跡やこぼれた跡が分かるように、まとまりの中で向きも間隔も崩す ----
 	const auto blocked = [](size_t) { return true; };
-	// その場所に置けるか (家具や収納ケースの中・部屋の外には置かない)
+	// 大きな物 (ミニカー・ぬいぐるみなど) の足元と、ミニカーが走る道には小物を散らさない。
+	// 小物を飲んでいる最中に、そばの飲めない物へ当たって縮むのを防ぐ
+	auto nearBig = [&](V at, float margin) {
+		const float big = margin * kScatterBigShare;
+		for (const auto& prop : cityProps_) {
+			if (prop.foot <= big)
+				continue;
+			const float dx = at.x - prop.at.x, dz = at.z - prop.at.z, reach = prop.foot + margin + kScatterBigGap;
+			if (dx * dx + dz * dz < reach * reach)
+				return true;
+		}
+		for (const auto& mover : devourMovers_) {
+			const size_t n = mover.points.size();
+			for (size_t i = 0; n > 1 && i < n; ++i) {
+				const V a = mover.points[i], d = mover.points[(i + 1) % n] - a;
+				const float len = d.x * d.x + d.z * d.z,
+				            t = len > 0 ? std::clamp(((at.x - a.x) * d.x + (at.z - a.z) * d.z) / len, 0.f, 1.f) : 0,
+				            px = a.x + d.x * t - at.x, pz = a.z + d.z * t - at.z, reach = margin + kScatterRouteGap;
+				if (px * px + pz * pz < reach * reach)
+					return true;
+			}
+		}
+		return false;
+	};
+	// その場所に置けるか (家具や収納ケースの中・部屋の外・大きな物のそばには置かない)
 	auto free = [&](V at, float margin) {
 		return std::abs(at.x) < 294 - margin && std::abs(at.z) < 294 - margin &&
-		       StageWalkable(at, margin, stageLots_, blocked) && !GimmickClear(at, margin);
+		       StageWalkable(at, margin, stageLots_, blocked) && !GimmickClear(at, margin) && !nearBig(at, margin);
 	};
 	// 範囲 (x0, z0, x1, z1) に一面に散らす。床の高さ (ベッドの上なら y) に置く
 	auto dust = [&](const char* id, float x0, float z0, float x1, float z1, int count, float low, float high,
@@ -277,17 +301,18 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		    : k == 1 ? kYellow
 		    : k == 2 ? kGreen
 		             : kBlue);
-	// ジャーからこぼれたビー玉 (本棚の前) と、壁際まで転がった物
-	scatter("marble", {230, 0, -30}, 46, 70, 1.6f, 2.6f, 1, kSky);
-	scatter("marble", {230, 0, -30}, 70, 20, 1.6f, 2.6f, 1, kPink);
-	// 脱ぎ散らかした靴下 (ベッドの足元) と、転がって部屋の隅に寄ったボール
-	scatter("sock", {-90, 0, -120}, 60, 12, 8, 10, .7f);
+	// ジャーからこぼれたビー玉 (出口のすぐ先) と、壁際まで転がった物
+	scatter("marble", {-30, 0, -200}, 40, 70, 1.6f, 2.6f, 1, kSky);
+	scatter("marble", {-30, 0, -200}, 64, 20, 1.6f, 2.6f, 1, kPink);
+	// 出口の先の小物: 消しゴムと硬貨。ここで 8cm の体がすぐ飲める
+	scatter("keshigomu", {-40, 0, -150}, 45, 18, 4, 6, .7f);
+	scatter("coin", {-120, 0, -150}, 40, 16, 2.2f, 2.8f, 1);
+	// 脱ぎ散らかした靴下 (窓ぎわ) と、転がって部屋の隅に寄ったボール
+	scatter("sock", {-200, 0, -130}, 50, 12, 8, 10, .7f);
 	scatter("toy_ball", {-262, 0, -96}, 40, 5, 7, 10, .7f);
 	scatter("toy_ball", {170, 0, 10}, 30, 3, 7, 9, .7f);
-	// 机のまわり: 鉛筆と消しゴムが机の下から椅子のまわりへ転がっている
+	// 机のまわり: 長い鉛筆が机の下から椅子のまわりへ転がっている
 	scatter("enpitsu", {230, 0, -200}, 70, 14, 16, 18, .4f);
-	scatter("keshigomu", {220, 0, -190}, 60, 18, 4, 6, .7f);
-	scatter("coin", {250, 0, -170}, 40, 16, 2.2f, 2.8f, 1);
 	// 和室へ続く跡: 入口からトランプとみかんが中へ散らばる
 	trail("trump_back", {50, 0, 30}, {110, 0, 250}, 14, 7, 8, .7f, kPlain, 22);
 	trail("mikan", {-10, 0, 50}, {-110, 0, 120}, 6, 5, 5.5f, 1, kPlain, 14);
@@ -309,18 +334,44 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	scatter("keshigomu", {260, 0, -250}, 26, 6, 5, 7, 1.5f);
 	scatter("coin", {200, 0, -280}, 20, 20, 2.2f, 2.8f, 1.5f);
 	// ---- 戦闘フェーズの能力の元になるおもちゃ (collection.json の action)。小さい物ほど早く飲めて、袋に多く入る ----
-	// 和室の畳: 回したまま止まったこま。机の下: ばねのおもちゃ。おもちゃ箱のまわり: 竹とんぼ (準備フェーズの前半に飲める)
-	scatter("toy_koma", {60, 0, 170}, 60, 6, 5, 6, .8f);
-	scatter("bane", {205, 0, -175}, 45, 5, 5, 6, .7f);
+	// 出口の先: 回したまま止まったこまと、ばねのおもちゃ。おもちゃ箱のまわり: 竹とんぼ (準備フェーズの前半に飲める)
+	scatter("toy_koma", {-130, 0, -110}, 40, 6, 5, 6, .8f);
+	scatter("bane", {-40, 0, -100}, 35, 5, 5, 6, .7f);
 	scatter("taketombo", {-215, 0, -35}, 55, 5, 8, 10, .6f);
-	// じゅうたんのまわり: ラジコンカーと水鉄砲 (中盤)
-	scatter("rc_car", {60, 0, -100}, 70, 4, 12, 14, .7f);
+	// じゅうたんの奥: ラジコンカーと水鉄砲 (中盤)
+	scatter("rc_car", {110, 0, -20}, 50, 4, 12, 14, .7f);
 	scatter("mizudeppo", {-60, 0, -15}, 35, 4, 10, 12, .7f);
-	// ベッドの上の飛行機・おもちゃ箱の前の剣・本棚の横の掃除機・部屋の真ん中の床のボウリングの玉 (後半)
+	// ベッドの上の飛行機・本棚の前の剣・本棚の横の掃除機と、そのそばの床のボウリングの玉 (後半。出口から遠い所)
 	scatter("toy_plane", {-190, 0, -235}, 35, 3, 14, 16, .7f);
-	scatter("toy_sword", {-150, 0, -50}, 40, 3, 18, 20, .5f);
+	scatter("toy_sword", {190, 0, -40}, 40, 3, 18, 20, .5f);
 	scatter("handy_cleaner", {235, 0, 20}, 18, 2, 18, 20, .6f);
-	scatter("bowling_ball", {10, 0, 0}, 40, 2, 18, 20, .9f);
+	scatter("bowling_ball", {190, 0, 10}, 30, 2, 18, 20, .9f);
+	// 特別な形の部品 (組み立てキットの部品): 窓ぎわに飛行機のキット (翼・プロペラ・胴体)、
+	// 本棚の前に消防車のキット (タイヤ・車体・ホース)。そろえて混ぜると特別な形になる
+	scatter("plane_wing", {-200, 0, 40}, 55, 3, 14, 16, .7f);
+	scatter("plane_propeller", {-200, 0, 40}, 55, 3, 10, 12, .7f);
+	scatter("plane_body", {-200, 0, 40}, 55, 2, 14, 16, .7f);
+	scatter("fire_tire", {220, 0, -115}, 55, 4, 7, 9, .8f);
+	scatter("fire_body", {220, 0, -115}, 55, 2, 15, 17, .7f);
+	scatter("fire_hose", {220, 0, -115}, 55, 3, 10, 12, .7f);
+	// ほかのキット (部品 3 つずつ。それぞれ部屋の別の所にまとめて置く。出口から離れるほど大きい部品)
+	struct KitSpot {
+		const char* ids[3];
+		V at;
+		float cm[3];
+	};
+	static const KitSpot kitSpots[] = {
+	    {{"dino_horn", "dino_wing", "dino_tail"}, {60, 0, 185}, {9, 14, 15}},
+	    {{"cat_ears", "cat_bell", "cat_tail"}, {-250, 0, 170}, {10, 9, 11}},
+	    {{"rocket_nose", "rocket_tank", "rocket_nozzle"}, {130, 0, 200}, {9, 12, 9}},
+	    {{"robot_head", "robot_arm", "robot_leg"}, {-110, 0, 200}, {10, 13, 13}},
+	    {{"snow_bucket", "snow_carrot", "snow_scarf"}, {265, 0, 120}, {9, 9, 11}},
+	    {{"pirate_sail", "pirate_anchor", "pirate_cannon"}, {-20, 0, 240}, {15, 12, 13}},
+	    {{"train_head", "train_coupler", "train_rail"}, {-190, 0, 100}, {18, 10, 17}},
+	    {{"wizard_hat", "wizard_wand", "wizard_cape"}, {-270, 0, -150}, {11, 14, 13}}};
+	for (const auto& k : kitSpots)
+		for (int j = 0; j < 3; ++j)
+			scatter(k.ids[j], k.at, 50, j == 1 ? 3 : 2, k.cm[j], k.cm[j] + 2, .7f);
 }
 
 } // namespace Game

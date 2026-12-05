@@ -1,8 +1,37 @@
 // WeaponFusedShot.cpp
 // 作った武器の弾を撃ち、飛ばし、当てる。
 #include "WeaponCraftShared.h"
+#include "ChallengeBlocksShared.h"
 
 namespace Game {
+
+namespace {
+// 新しい弾 need 個の空きを作る: 終わった弾を除き、それでも足りなければ、寿命の進んだ飛んでいる弾から消す
+// (衛星と置き罠は残す: それぞれの数の上限で入れ替わる)
+void MakeShotRoom(std::vector<BattleShot>& shots, int need) {
+	if (FuseShotLimit - int(shots.size()) >= need)
+		return;
+	shots.erase(
+	    std::remove_if(shots.begin(), shots.end(), [](const BattleShot& s) { return s.age >= 99 || s.age > s.life; }),
+	    shots.end());
+	while (FuseShotLimit - int(shots.size()) < need) {
+		auto oldest = shots.end();
+		float most = -1;
+		for (auto it = shots.begin(); it != shots.end(); ++it) {
+			if (it->fused && (it->pattern == FusePattern::Orbit || it->pattern == FusePattern::Mine))
+				continue;
+			const float used = it->age / std::max(it->life, .01f);
+			if (used > most) {
+				most = used;
+				oldest = it;
+			}
+		}
+		if (oldest == shots.end())
+			return;
+		shots.erase(oldest);
+	}
+}
+} // namespace
 
 // ---- チャレンジで使う ----
 // 弾を 1 つ作る: 性質で速さ・大きさ・当たりが決まる (撃ち方ごとの置き方と飛び方は、呼んだ側で変える)
@@ -12,12 +41,14 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	const auto& body = life_.bodies[0];
 	const float unit = b.unit, R = DevourBodyRadius(body.mass);
 	auto L = [&](FuseTrait t) { return w.lv[size_t(t)]; };
-	const float power = CraftPower(w.points[1], w.caps[1]);
-	const bool roll = L(FuseTrait::Roll) > 0,
+	const float power = CraftPower(w.points[1], w.caps[1], w.special);
+	const bool snow = L(FuseTrait::Snowball) > 0;
+	// (雪だるまも床を転がる)
+	const bool roll = L(FuseTrait::Roll) > 0 || snow,
 	           flying = !roll && (L(FuseTrait::Homing) > 0 || L(FuseTrait::Float) > 0 || L(FuseTrait::Return) > 0);
 	const float speed = unit * FuseSpeed * (1 + FuseSpeedStep * float(L(FuseTrait::Speed))) /
 	                    (1 + FuseHeavySlow * float(L(FuseTrait::Heavy))) *
-	                    (L(FuseTrait::Float) > 0 ? FuseFloatSlow : 1.f);
+	                    (L(FuseTrait::Float) > 0 ? FuseFloatSlow : 1.f) * (snow ? FuseSnowSpeed : 1.f);
 	const float radius = unit * FuseRadius * BattleItemScale(unit, w.items[0].radius) * std::sqrt(power) *
 	                     (1 + FuseHeavyGrow * float(L(FuseTrait::Heavy)));
 	const V dir = Forward(yaw, 0);
@@ -52,6 +83,12 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	s.life = FuseLife + FuseFloatLife * float(L(FuseTrait::Float)) + FuseBounceLife * float(L(FuseTrait::Bounce)) +
 	         FuseReturnLife * float(L(FuseTrait::Return)) + (roll ? 1.f : 0.f);
 	s.push = 3 * (1 + float(L(FuseTrait::Heavy)));
+	s.baseRadius = radius;
+	// 雪だるま: 積み木に当たっても消えずに転がり続け (壁に当たるか、残る秒が切れると崩れる)、長く残る
+	if (snow) {
+		s.hits = 9999;
+		s.life += FuseSnowLife * float(L(FuseTrait::Snowball));
+	}
 	return s;
 }
 
@@ -80,12 +117,25 @@ float ChronoSystem::FusedAimYaw() const {
 	return aim;
 }
 
+float ChronoSystem::FusedInterval() const {
+	const auto& b = battle_;
+	const auto& w = b.weapon;
+	const float base = CraftInterval(w.points[2], w.lv[size_t(FuseTrait::Heavy)], w.caps[2], w.special) *
+	                   FusePatternInterval(FusePatternOf(w.lv)) * FuseIntervalScale(w.lv);
+	const int momentum = w.lv[size_t(FuseTrait::Momentum)];
+	if (momentum <= 0 || b.phase != BattleStep::Fight)
+		return base;
+	// 勢い: コンボが FuseMomentumCombo に近づくほど、1 秒に撃つ回数が増える (コンボが切れると b.combo が 0 に戻り、元の速さ)
+	const float rush = 1 + FuseMomentumStep * float(momentum) * std::min(1.f, float(b.combo) / FuseMomentumCombo);
+	return std::max(std::min(base, FuseMomentumFloor), base / rush);
+}
+
 float ChronoSystem::WeaponMoveScale() const {
 	return WeaponsActive() && battle_.weapon.filled > 0 ? FuseMoveScale(battle_.weapon.lv) : 1.f;
 }
 
 // 撃つ: 性質の組み合わせで決まる撃ち方 (FusePatternOf) で、1 回の数だけ撃つ (回数の制限はない。連射の間隔ごと)。体は武器の形になる
-void ChronoSystem::UseBattleWeapon(GameContext&) {
+void ChronoSystem::UseBattleWeapon(GameContext& ctx) {
 	auto& b = battle_;
 	auto& w = b.weapon;
 	if (w.filled <= 0 || w.cool > 0)
@@ -94,11 +144,200 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 	const float unit = b.unit, R = DevourBodyRadius(body.mass);
 	auto L = [&](FuseTrait t) { return w.lv[size_t(t)]; };
 	const FusePattern pattern = FusePatternOf(w.lv);
-	const int shots = FuseShotCount(pattern, w.points[0], w.caps[0]);
-	const float interval = CraftInterval(w.points[2], L(FuseTrait::Heavy), w.caps[2]) * FusePatternInterval(pattern);
+	const int shots = FuseShotCount(w.lv, w.points[0], w.caps[0], w.special);
+	const float interval = FusedInterval();
 	w.cool = interval;
 	const float aim = FusedAimYaw();
 	auto room = [&] { return FuseShotLimit - int(b.shots.size()); };
+	// 完全版 消防車: 押している間、屋根のノズルから前へ放水する。完全版 ドラゴン: 口から炎を吹く
+	// (弾は出さない。粒と当たりは SprayWater)
+	if (KitSprays(w.special)) {
+		w.cool = KitSprayGap;
+		b.sprayLeft = KitSprayGap + .06f;
+		b.sprayKind = w.special == KitDragon ? 2 : 1;
+		SprayWater(ctx);
+		b.weaponShape = w.shape;
+		b.weaponForm = std::max(b.weaponForm, CraftFormTime);
+		++b.spent;
+		return;
+	}
+	// 完全版 飛行機: 機首から扇に広がる弾を、前の下 (KitPlaneFanReach 先の地面の積み木) へ向けて撃つ (重力なしでまっすぐ)
+	if (w.special == KitPlane) {
+		const int n = KitSpecialShots(KitPlane, shots);
+		MakeShotRoom(b.shots, n);
+		for (int k = 0; k < n; ++k) {
+			const float yawK = aim + KitPlaneFanSpread * (float(k) / float(n - 1) - .5f);
+			const V dir = Forward(yawK, 0);
+			BattleShot s = MakeFusedShot(yawK);
+			s.aerial = true;
+			s.rolling = false;
+			s.bounces = 0;
+			s.at = body.at + Forward(aim, 0) * (R * 1.1f) + V{0, R * .05f, 0};
+			// (宙の弾は地面から半径の .3 より下で終わる: 撃った所が低いと、出た瞬間に消えて見えない)
+			s.at.y = std::max(s.at.y, ShotGround(s.at) + s.radius * KitAerialLift);
+			V flat{s.velocity.x, 0, s.velocity.z};
+			const float speed = std::max(unit, Length(flat)) * 1.3f;
+			const V to = s.at + dir * (unit * KitPlaneFanReach);
+			const float dist = Length(V{to.x - s.at.x, 0, to.z - s.at.z});
+			const float ty = ShotGround(to) + s.radius * KitAerialLand;
+			s.velocity = dir * speed + V{0, (ty - s.at.y) * speed / dist, 0};
+			s.life = dist / speed * 1.6f + .3f;
+			s.size *= .75f;
+			if (room() > 0)
+				b.shots.push_back(s);
+		}
+		b.weaponShape = w.shape;
+		b.weaponForm = std::max(CraftFormTime, interval + CraftFormHold);
+		++b.spent;
+		b.weaponKick = std::max(b.weaponKick, CraftKick * .5f);
+		PlayDevourSound(devourSounds_.pounce, b.phase == BattleStep::Craft ? .12f : .3f, 1.5f);
+		return;
+	}
+	// ほかの特別な撃ち方のあとに共通の: 形を保つ・数える・反動・音
+	auto finish = [&](float kick, float pitch) {
+		b.weaponShape = w.shape;
+		b.weaponForm = std::max(CraftFormTime, w.cool + CraftFormHold);
+		++b.spent;
+		b.weaponKick = std::max(b.weaponKick, CraftKick * kick);
+		PlayDevourSound(devourSounds_.pounce, b.phase == BattleStep::Craft ? .12f : .4f, pitch);
+	};
+	const V front = Forward(aim, 0), right{front.z, 0, -front.x};
+	// 完全版 ロケット: 大きなロケット弾を 1 発 (速くまっすぐ飛び、前の地面か当たった所で大きく爆発する)。間隔は長い
+	if (w.special == KitRocket) {
+		w.cool = interval * KitRocketGap;
+		MakeShotRoom(b.shots, 1);
+		BattleShot s = MakeFusedShot(aim);
+		s.aerial = true;
+		s.rolling = false;
+		s.bounces = 0;
+		s.hits = 1;
+		s.lv[size_t(FuseTrait::Explode)] += 2;
+		s.lv[size_t(FuseTrait::Split)] = 0;
+		s.radius *= KitRocketSize;
+		s.size *= KitRocketSize * .85f;
+		// (見た目は材料の物ではなく、小さなロケット: DrawDevourBattle の style 5)
+		s.style = 5;
+		s.damage *= KitRocketDamage;
+		s.power *= KitRocketBlast;
+		// (背の高いロケットの体の前から撃つと、後ろのカメラからは体に隠れて見えない: 体の左右から交互に撃ち出し、
+		//  前の地面の 1 点へ寄りながら下りていく)
+		const float side = (b.spent % 2 ? 1.f : -1.f) * R * KitRocketSide;
+		s.at = body.at + front * (R * .5f) + right * side + V{0, R * KitRocketLaunch, 0};
+		s.at.y = std::max(s.at.y, ShotGround(s.at) + s.radius * KitRocketLift);
+		const float speed = std::max(unit, Length(V{s.velocity.x, 0, s.velocity.z})) * KitRocketSpeed;
+		const V to = body.at + front * (unit * KitRocketReach);
+		const V across{to.x - s.at.x, 0, to.z - s.at.z};
+		const float dist = Length(across);
+		s.velocity =
+		    Unit(across) * speed + V{0, (ShotGround(to) + s.radius * KitAerialLand - s.at.y) * speed / dist, 0};
+		s.life = dist / speed * 1.5f + .3f;
+		if (room() > 0)
+			b.shots.push_back(s);
+		finish(1.6f, .8f);
+		return;
+	}
+	// 完全版 海賊船: 大砲の玉を横に並べて、前へ山なりに撃つ (落ちた所で爆発する)
+	if (w.special == KitPirate) {
+		w.cool = interval * KitPirateGap;
+		const int n = KitSpecialShots(KitPirate, shots);
+		MakeShotRoom(b.shots, n);
+		const float g = unit * FuseGravity, T = KitPirateTime;
+		for (int k = 0; k < n; ++k) {
+			BattleShot s = MakeFusedShot(aim);
+			s.style = 4;
+			s.radius = std::min(s.radius, unit * .75f);
+			s.rolling = false;
+			s.bounces = 0;
+			s.lv[size_t(FuseTrait::Explode)] = std::max(1, s.lv[size_t(FuseTrait::Explode)]);
+			s.lv[size_t(FuseTrait::Split)] = 0;
+			s.lv[size_t(FuseTrait::Float)] = 0;
+			s.lv[size_t(FuseTrait::Homing)] = 0;
+			const float side = (float(k) - float(n - 1) * .5f) * unit * KitPirateSpacing;
+			s.at = body.at + right * side + front * (R * .6f) + V{0, R * .35f, 0};
+			const V to = s.at + front * (unit * KitPirateReach);
+			const V d = to - s.at;
+			const float dy = ShotGround(to) + s.radius * .5f - s.at.y;
+			s.velocity = {d.x / T, (dy + .5f * g * T * T) / T, d.z / T};
+			s.life = T + 1.5f;
+			if (room() > 0)
+				b.shots.push_back(s);
+		}
+		finish(1.3f, .75f);
+		return;
+	}
+	// 完全版 新幹線: 車両のように前後に連なった弾を、まっすぐ前へ (当たると次の相手へ跳び移る)
+	if (w.special == KitTrain) {
+		const int n = KitSpecialShots(KitTrain, shots);
+		MakeShotRoom(b.shots, n);
+		for (int k = 0; k < n; ++k) {
+			BattleShot s = MakeFusedShot(aim);
+			s.aerial = true;
+			s.rolling = false;
+			s.bounces = 0;
+			s.chain += KitTrainChain;
+			s.hits += 2;
+			s.size *= 1.15f;
+			s.at = body.at + front * (R * 1.f - unit * KitTrainSpacing * float(k));
+			s.at.y = std::max(
+			    {ShotGround(s.at) + unit * .55f, ShotGround(s.at) + s.radius * KitAerialLift, body.at.y - R * .2f});
+			const float speed = std::max(unit, Length(V{s.velocity.x, 0, s.velocity.z})) * KitTrainSpeed;
+			s.velocity = front * speed;
+			s.life = 1.8f;
+			if (room() > 0)
+				b.shots.push_back(s);
+		}
+		finish(.8f, 1.2f);
+		return;
+	}
+	// 完全版 魔法使い: 杖の先から、強く追いかける光の弾を扇に
+	if (w.special == KitWizard) {
+		const int n = KitSpecialShots(KitWizard, shots);
+		MakeShotRoom(b.shots, n);
+		for (int k = 0; k < n; ++k) {
+			const float yawK = aim + (n > 1 ? KitWizardSpread * (float(k) / float(n - 1) - .5f) : 0.f);
+			BattleShot s = MakeFusedShot(yawK);
+			s.style = 3;
+			// (地面すれすれを飛ぶ: 落ちて着いたところで終わらず、通り道の積み木を追いかけて当たり続ける)
+			s.aerial = true;
+			s.rolling = false;
+			s.bounces = 0;
+			s.lv[size_t(FuseTrait::Homing)] += KitWizardHoming;
+			s.lv[size_t(FuseTrait::Roll)] = s.lv[size_t(FuseTrait::Snowball)] = 0;
+			// (ふわふわは消す: 浮く高さのぶん積み木の上を通り過ぎる。遅くなった分も戻す)
+			if (s.lv[size_t(FuseTrait::Float)] > 0)
+				s.velocity = s.velocity * (1 / FuseFloatSlow);
+			s.lv[size_t(FuseTrait::Float)] = 0;
+			s.velocity.y = 0;
+			s.radius *= .8f;
+			// (光の弾は積み木をいくつも突き抜け、当たるたびに小さくはじける)
+			s.hits += 4;
+			s.lv[size_t(FuseTrait::Explode)] = std::max(1, s.lv[size_t(FuseTrait::Explode)]);
+			s.life += 1;
+			s.hits += 1;
+			if (room() > 0)
+				b.shots.push_back(s);
+		}
+		finish(.5f, 1.6f);
+		return;
+	}
+	// ロボットの腕: 撃つたびに前を殴る (腕が前へ突き出す。腕だけなら弱く短い)
+	if (w.punch > 0 && b.phase != BattleStep::Craft) {
+		BattleImpact i;
+		i.action = BattleAction::Smash;
+		i.effect = ImpactEffect::Hit;
+		i.shape = ImpactShape::Cone;
+		i.at = body.at;
+		i.dir = front;
+		i.reach = R * 1.1f + unit * KitPunchReach * w.punch;
+		i.cone = KitPunchCone;
+		i.damage = BattleThrowDamage * ChallengePowerNow() * CraftPower(w.points[1], w.caps[1], w.special) *
+		           KitPunchDamage * w.punch;
+		i.push = 4 * w.punch;
+		i.limit = 0;
+		EmitBattleImpact(ctx, i);
+		b.fx.push_back(
+		    {body.at + front * (R + unit * 1.5f * w.punch), unit * 1.6f * w.punch, 0, .2f, {1, .9f, .5f, .6f}});
+	}
 	// 場に残る撃ち方 (衛星・罠) は数に上限があり、超えたら古い物から終わらせる
 	// (古い物は静かに消す: 爆発・分裂・壁は本来の終わり方 (残る秒が切れた・当たった) のときだけ。
 	//  ここで終わらせると、出すたびに入れ替わる分が爆発し続ける)
@@ -118,7 +357,12 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 		if (room() > 0)
 			b.shots.push_back(s);
 	};
-	const V front = Forward(aim, 0), right{front.z, 0, -front.x};
+	// 1 回に撃つ数は毎回そろえる: 場の弾が上限なら、終わった弾と古い弾 (寿命の進んだ順) を先に消す
+	// (足りないまま並べると、扇の片側 (先に並べる左) だけが出て、向きが左へずれて見え、数も毎回変わる)
+	const int adding = pattern == FusePattern::Orbit   ? std::min(shots, FuseOrbitLimit)
+	                   : pattern == FusePattern::Burst ? 1
+	                                                   : std::max(1, shots);
+	MakeShotRoom(b.shots, adding);
 	switch (pattern) {
 	case FusePattern::Single:
 	case FusePattern::Fan: {
@@ -133,7 +377,7 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 		// 1 発目は今、残りは FuseBurstGap ごとに同じ向きへ (TickBattleWeapons)
 		push(MakeFusedShot(aim));
 		w.burstLeft = shots - 1;
-		w.burstClock = FuseBurstGap;
+		w.burstClock = FuseBurstGap * (L(FuseTrait::Snowball) > 0 ? FuseSnowBurstGap : 1.f);
 		break;
 	case FusePattern::Ring:
 		for (int k = 0; k < shots; ++k) {
@@ -252,6 +496,9 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 	// (F5) 反動: 1 発ごとに前後に縮む。速く連射するほど 1 発の反動は小さい (震えすぎないように)
 	b.weaponKick = std::max(
 	    b.weaponKick, CraftKick * std::clamp(interval / .25f, .25f, 1.f) * (1 + .15f * float(L(FuseTrait::Heavy))));
+	// ハンマー: 撃つたびに前へ振り下ろす (振り下ろしたあと戻りかけていれば、もう一度振る)
+	if (b.weaponSwing < 0 || b.weaponSwing > CraftSwingHit + CraftSwingHold)
+		b.weaponSwing = 0;
 	const float pitch = pattern == FusePattern::Mortar  ? .7f
 	                    : pattern == FusePattern::Lance ? 1.7f
 	                    : pattern == FusePattern::Mine  ? .9f
@@ -263,7 +510,7 @@ void ChronoSystem::UseBattleWeapon(GameContext&) {
 	    devourSounds_.pounce, volume, pitch / (1 + .2f * float(L(FuseTrait::Heavy))) * (interval < .12f ? 1.25f : 1.f));
 }
 
-// 体の特徴: 体当たり (回る・重い・熱い・止める) と、歩いた跡を塗る (塗り)
+// 体の特徴: 体当たり (回る・重い・熱い・止める)
 void ChronoSystem::TickWeaponBody(GameContext& ctx, float dt) {
 	auto& b = battle_;
 	auto& w = b.weapon;
@@ -275,7 +522,7 @@ void ChronoSystem::TickWeaponBody(GameContext& ctx, float dt) {
 	w.bodyHitClock -= dt;
 	if (FuseBodyHits(w.lv) && w.bodyHitClock <= 0) {
 		w.bodyHitClock = FuseBodyHitEvery;
-		const float power = CraftPower(w.points[1], w.caps[1]);
+		const float power = CraftPower(w.points[1], w.caps[1], w.special);
 		BattleImpact i;
 		i.action = BattleAction::Throw;
 		i.effect = ImpactEffect::Hit;
@@ -331,14 +578,18 @@ void ChronoSystem::TickBattleWeapons(GameContext& ctx, float dt) {
 	if (b.weapon.burstLeft > 0) {
 		b.weapon.burstClock -= dt;
 		while (b.weapon.burstLeft > 0 && b.weapon.burstClock <= 0) {
-			b.weapon.burstClock += FuseBurstGap;
+			b.weapon.burstClock +=
+			    FuseBurstGap * (b.weapon.lv[size_t(FuseTrait::Snowball)] > 0 ? FuseSnowBurstGap : 1.f);
+
 			--b.weapon.burstLeft;
+			MakeShotRoom(b.shots, 1);
 			if (int(b.shots.size()) < FuseShotLimit)
 				b.shots.push_back(MakeFusedShot(FusedAimYaw()));
 		}
 	}
 	if (b.phase != BattleStep::Craft)
 		TickWeaponBody(ctx, dt);
+	TickWater(dt);
 	b.weaponForm = std::max(0.f, b.weaponForm - dt);
 	// 武器を作ったら、撃たなくてもチャレンジの間はずっと武器の形でいる (撃つたびに形になるのではなく、作った武器の姿で動き回る)
 	if (b.weapon.shape > 0 && b.phase != BattleStep::Craft) {
@@ -362,6 +613,28 @@ void ChronoSystem::TickBattleWeapons(GameContext& ctx, float dt) {
 		pose.pitch = std::sin(t * 23) * .7f + std::sin(t * 13) * .3f;
 		b.weaponKick *= std::exp(-14 * dt);
 		pose.squash = b.weaponKick;
+		// ハンマーの振り下ろし: 少し後ろへ振りかぶり、速く前へ振り下ろして床をたたき、少し止まってからゆっくり戻る
+		pose.swing = 0;
+		if (b.weaponSwing >= 0) {
+			b.weaponSwing += dt;
+			const float s = b.weaponSwing;
+			if (s < CraftSwingWind)
+				pose.swing = -CraftSwingBack * std::sin(1.5707963f * s / CraftSwingWind);
+			else if (s < CraftSwingHit) {
+				const float u = (s - CraftSwingWind) / (CraftSwingHit - CraftSwingWind);
+				pose.swing = -CraftSwingBack + (CraftSwingDown + CraftSwingBack) * u * u;
+			} else if (s < CraftSwingHit + CraftSwingHold)
+				pose.swing = CraftSwingDown;
+			else if (s < CraftSwingHit + CraftSwingHold + CraftSwingReturn) {
+				const float u = (s - CraftSwingHit - CraftSwingHold) / CraftSwingReturn;
+				pose.swing = CraftSwingDown * (1 - u * u * (3 - 2 * u));
+			} else
+				b.weaponSwing = -1;
+		}
+		// ロボット: 足は進んだ長さで交互に振れ (止まると止まる)、こぶしは撃った直後に前へ突き出して戻る
+		pose.walk = b.wheelTravel / std::max(.05f, b.unit * .9f);
+		pose.punch = b.weaponSwing >= 0 ? std::sin(3.1415927f * std::clamp(b.weaponSwing / .3f, 0.f, 1.f)) : 0.f;
+
 		const float in = std::clamp(t / CraftPopTime, 0.f, 1.f), out = std::clamp(b.weaponForm / .12f, 0.f, 1.f);
 		pose.scale = (in < 1 ? .72f + .28f * in + .16f * std::sin(3.1415927f * in) : 1.f) * (.85f + .15f * out);
 		if (b.weaponShape == 0)
@@ -407,7 +680,9 @@ void ChronoSystem::BurstFusedShot(GameContext& ctx, BattleShot& s, bool landed) 
 		const int pieces = FuseSplitPieces + L(FuseTrait::Split) - 1;
 		V flat{s.velocity.x, 0, s.velocity.z};
 		const float speed = std::max(Length(flat), unit * 8);
-		const float face = std::atan2(flat.x, flat.z);
+		// (雪だるまは壁に当たって崩れたときに分かれるので、来た向きへ散らす)
+		const float face = std::atan2(flat.x, flat.z) + (L(FuseTrait::Snowball) > 0 && landed ? 3.14159f : 0.f);
+
 		for (int k = 0; k < pieces; ++k) {
 			if (int(b.shots.size() + b.newShots.size()) >= FuseShotLimit)
 				break;
@@ -460,41 +735,38 @@ void ChronoSystem::CrackAround(GameContext& ctx, const BattleTarget& target) {
 		battle_.pops.push_back({target.at + V{0, target.radius, 0}, "ピシッ", 0, {.85f, .9f, 1, 1}});
 }
 
-// 弾が終わる: 爆発・分裂・壁 (止まった所に積み木の塔。多すぎないように 6 つまで)
+// 弾が終わる: 爆発・分裂。雪だるまは崩れて、くっつけた積み木をまわりへ飛ばす (大きいほど広く強く当たる)
 void ChronoSystem::EndFusedShot(GameContext& ctx, BattleShot& s) {
 	auto& b = battle_;
 	if (s.age >= 99)
 		return;
-	BurstFusedShot(ctx, s, true);
-	// (作る画面の見本では壁を建てない: チャレンジの場に残ってしまう)
-	if (s.lv[size_t(FuseTrait::Wall)] > 0 && b.phase != BattleStep::Craft) {
-		int towers = 0;
-		for (const auto& pl : b.placed)
-			if (pl.kind == BattleAction::Tower)
-				++towers;
-		if (towers < 6) {
-			const float R = DevourBodyRadius(life_.bodies[0].mass);
-			BattlePlaced t;
-			t.kind = BattleAction::Tower;
-			t.visual = s.visual;
-			t.itemRadius = s.radius;
-			t.at = s.at;
-			t.at.y = ShotGround(t.at);
-			V f{s.velocity.x, 0, s.velocity.z};
-			t.dir = Length(f) > .01f ? Unit(f) : V{0, 0, 1};
-			t.radius = R * BattleTowerHalf * .7f * float(s.lv[size_t(FuseTrait::Wall)]);
-			t.size = std::max(R * .5f, b.unit * .45f);
-			t.life = BattleTowerLife;
-			t.power = s.power;
-			b.placed.push_back(t);
-			BattleImpact z;
-			z.action = BattleAction::Tower;
-			z.effect = ImpactEffect::Zone;
-			z.at = t.at;
-			z.reach = t.radius;
-			EmitBattleImpact(ctx, z);
+	if (s.lv[size_t(FuseTrait::Snowball)] > 0 && s.stuck > 0) {
+		BattleImpact i;
+		i.action = BattleAction::Throw;
+		i.effect = ImpactEffect::Hit;
+		i.shape = ImpactShape::Sphere;
+		i.at = s.at;
+		i.reach = s.radius * FuseSnowCrumbleReach;
+		i.damage = s.damage * FuseSnowCrumble;
+		i.push = 3;
+		i.radial = true;
+		EmitBattleImpact(ctx, i, nullptr, &s.hit);
+		b.fx.push_back({s.at, i.reach, 0, .3f, {.85f, .92f, 1, .7f}});
+		if (b.phase != BattleStep::Craft) {
+			for (size_t k = 0; k < s.stuckColors.size(); ++k) {
+				const float a = float(k) * 2.39996f;
+				ChallengeDebris d;
+				d.at = s.at + V{std::sin(a), .3f, std::cos(a)} * (s.radius * .7f);
+				d.size = s.baseRadius * .9f;
+				d.color = s.stuckColors[k];
+				d.velocity = V{std::sin(a), 0, std::cos(a)} * (b.unit * 5) + V{0, b.unit * 6, 0};
+				d.spin = V{6, -5, 7};
+				b.debris.push_back(d);
+			}
+			LifeImpact(ctx, ImpactStomp, s.at, {0, 1, 0}, std::min(1.f, .3f + s.radius / (b.unit * 3)));
 		}
 	}
+	BurstFusedShot(ctx, s, true);
 	s.age = 99;
 }
 
@@ -556,7 +828,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 	// (槍はまっすぐ宙を飛ぶ。大砲と降り注ぎは重力で落ちる)
 	const bool falls = pattern == FusePattern::Mortar || pattern == FusePattern::Rain;
 	// (挟み撃ちも宙を飛ぶ: 落ちると、曲がって前で交わる前に地面に着いて終わる)
-	const bool flying = !stays && !falls &&
+	const bool flying = !stays && !falls && !s.aerial &&
 	                    (pattern == FusePattern::Lance || pattern == FusePattern::Twin ||
 	                     (!s.rolling && L(FuseTrait::Roll) == 0 &&
 	                      (L(FuseTrait::Homing) > 0 || L(FuseTrait::Float) > 0 || s.returning)));
@@ -593,11 +865,11 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		steer(to, 8);
 	}
 	// 上下: 転がる・浮く・放物線 (衛星と罠は動きを上で決めた)
-	if (stays) {
+	if (stays || s.aerial) {
 	} else if (s.rolling) {
 		s.at.y = ShotGround(s.at) + s.radius;
 		s.velocity.y = 0;
-		if (L(FuseTrait::Roll) == 0) {
+		if (L(FuseTrait::Roll) == 0 && L(FuseTrait::Snowball) == 0) {
 			const float k = std::exp(-ChallengeThrowRoll * dt);
 			s.velocity.x *= k;
 			s.velocity.z *= k;
@@ -641,7 +913,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 				}
 			} else if (!wall)
 				s.at.y = std::max(s.at.y, hit.y);
-			else if (L(FuseTrait::Bounce) > 0 || s.rolling || s.returning) {
+			else if (L(FuseTrait::Bounce) > 0 || (s.rolling && L(FuseTrait::Snowball) == 0) || s.returning) {
 				// 跳ね終わった弾・転がる弾・戻る弾: 壁の横の向きで跳ね返る
 				s.at = hit;
 				V side{n.x, 0, n.z};
@@ -666,8 +938,14 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		if (s.at.y < floor)
 			s.at.y = floor;
 	}
+	// 飛行機の拡散弾: 地面に着いたら終わる
+	if (s.aerial && s.at.y < ShotGround(s.at) + s.radius * .3f) {
+		EndFusedShot(ctx, s);
+		return;
+	}
 	// 床に落ちた: 跳ねる・転がり始める (当たれる数が残っていれば)・終わる。落ちた所に体液
-	if (!s.rolling && !flying && !stays) {
+	// (宙の弾 (キット) は上の「地面に着いたら終わる」だけ: ここで半径の半分の高さで終わらせると、狙った地面へ下りる前に消える)
+	if (!s.rolling && !flying && !stays && !s.aerial) {
 		const float floor = ShotGround(s.at) + s.radius * .5f;
 		// (着くのは下りているときだけ。上がっている途中に床より下とすると、大きな弾が撃った瞬間に着いて終わる)
 		if (s.at.y < floor && (s.velocity.y <= 0 || s.at.y < ShotGround(s.at))) {
@@ -724,7 +1002,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 			}
 		}
 		if (out && !stays) {
-			if (L(FuseTrait::Bounce) > 0 || s.rolling || s.returning) {
+			if (L(FuseTrait::Bounce) > 0 || (s.rolling && L(FuseTrait::Snowball) == 0) || s.returning) {
 				const float into = Dot(s.velocity, n);
 				if (into < 0) {
 					s.velocity = s.velocity - n * (2 * into);
@@ -769,7 +1047,9 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		i.dir = flat;
 		i.damage = s.damage;
 		i.push = s.push;
-		i.limit = L(FuseTrait::Spin) > 0 || pattern == FusePattern::Mine ? 0 : 1;
+		// (雪だるまは、触れた積み木を全部まとめて巻き込む)
+		const bool snowball = L(FuseTrait::Snowball) > 0;
+		i.limit = L(FuseTrait::Spin) > 0 || pattern == FusePattern::Mine || snowball ? 0 : 1;
 		if (pattern == FusePattern::Mine)
 			i.radial = true;
 		std::vector<BattleTarget> touched;
@@ -801,34 +1081,219 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 					extra(
 					    ImpactEffect::Burn, BattleBurnTime, BattleBurnDps * s.power * float(L(FuseTrait::Burn)),
 					    "じりじり");
+				// 雪だるま: 当てた積み木をくっつけて大きくなる (大きくなった分だけ当たりも強く)
+				if (snowball) {
+					++s.stuck;
+					const float before = s.radius;
+					s.radius = std::min(
+					    s.baseRadius * FuseSnowMax,
+					    s.radius + s.baseRadius * FuseSnowGrow * float(L(FuseTrait::Snowball)));
+					s.size *= s.radius / before;
+					s.damage *= s.radius / before;
+					if (s.stuckColors.size() < 28 && t.id >= ChallengeBlockIdBase &&
+					    t.id - ChallengeBlockIdBase < b.blocks.size()) {
+						const auto& blk = b.blocks[size_t(t.id - ChallengeBlockIdBase)];
+						s.stuckColors.push_back(BlockColor(blk.type, blk.id, blk.color));
+					}
+				}
 			}
-			s.hits -= 1;
 			b.fx.push_back({s.at, reach * 1.4f, 0, .18f, {1, .85f, .4f, .8f}});
 			s.hitCool = .08f;
-			BurstFusedShot(ctx, s, false);
-			// 跳び移る: 次に近い相手へ (いれば当たれる数も戻る)。跳ねる: 当たった相手から離れる向きへ跳ねる
-			BattleTarget next;
-			if (s.chain > 0 && NearestBattleTarget(s.at, unit * 12, next, &s.hit)) {
-				--s.chain;
-				V to = next.at - s.at;
-				to.y = 0;
-				s.velocity = Unit(to) * std::max(speed, unit * 14) + V{0, s.velocity.y, 0};
-				s.hits = std::max(s.hits, 1);
-				PlayDevourSound(devourSounds_.note, .35f, 1.9f);
-			} else if (L(FuseTrait::Bounce) > 0 && s.hits > 0 && !touched.empty()) {
-				V away = s.at - touched.front().at;
-				away.y = 0;
-				away = Length(away) > .01f ? Unit(away) : V{0, 0, 1};
-				s.velocity = V{away.x * speed, flying || s.rolling ? 0.f : unit * 6, away.z * speed};
-			}
-			if (s.hits <= 0) {
-				EndFusedShot(ctx, s);
-				return;
+			// (雪だるまは当たっても消えず、跳び移る・跳ねるもしない: 転がり続けて、触れた積み木を巻き込む)
+			if (!snowball) {
+				s.hits -= 1;
+				BurstFusedShot(ctx, s, false);
+				// 跳び移る: 次に近い相手へ (いれば当たれる数も戻る)。跳ねる: 当たった相手から離れる向きへ跳ねる
+				BattleTarget next;
+				if (s.chain > 0 && NearestBattleTarget(s.at, unit * 12, next, &s.hit)) {
+					--s.chain;
+					V to = next.at - s.at;
+					to.y = 0;
+					s.velocity = Unit(to) * std::max(speed, unit * 14) + V{0, s.velocity.y, 0};
+					s.hits = std::max(s.hits, 1);
+					PlayDevourSound(devourSounds_.note, .35f, 1.9f);
+				} else if (L(FuseTrait::Bounce) > 0 && s.hits > 0 && !touched.empty()) {
+					V away = s.at - touched.front().at;
+					away.y = 0;
+					away = Length(away) > .01f ? Unit(away) : V{0, 0, 1};
+					s.velocity = V{away.x * speed, flying || s.rolling ? 0.f : unit * 6, away.z * speed};
+				}
+				if (s.hits <= 0) {
+					EndFusedShot(ctx, s);
+					return;
+				}
 			}
 		}
 	}
 	if (s.age > s.life)
 		EndFusedShot(ctx, s);
+}
+// 水の粒の大きさの基準: 戦う間は unit。作る画面の見本は unit を 1 割に縮めているので、体の大きさから決める (見本の窓に弧が収まる)
+float ChronoSystem::WaterUnit() const {
+	return battle_.phase == BattleStep::Craft ? DevourBodyRadius(life_.bodies[0].mass) * .2f : battle_.unit;
+}
+
+// 完全版 消防車: 屋根の前のノズルの位置と、水の出る速さ (体の向き = 狙いへ、少し上向き)
+void ChronoSystem::SprayNozzle(V& at, V& velocity) const {
+	const auto& body = life_.bodies[0];
+	const float R = DevourBodyRadius(body.mass), unit = WaterUnit();
+	const V front = Forward(FusedAimYaw(), 0);
+	// (ドラゴンの炎は、前に持ち上げた頭の口から、まっすぐ少し下へ)
+	if (battle_.sprayKind == 2) {
+		at = body.at + front * (R * 1.05f) + V{0, R * .9f, 0};
+		// (前の地面の積み木の高さへ向けて吹く: 頭の高さのまままっすぐだと、積み木の上を通り過ぎる)
+		const V to = at + front * (unit * KitFireSpeed * KitFireTime * .55f);
+		const V aimAt{to.x, ShotGround(to) + unit * .45f, to.z};
+		velocity = Unit(aimAt - at) * (unit * KitFireSpeed);
+		return;
+	}
+	at = body.at + front * (R * .75f) + V{0, R * .55f, 0};
+	const float speed = unit * KitSpraySpeed;
+	velocity = front * (speed * std::cos(KitSprayLift)) + V{0, speed * std::sin(KitSprayLift), 0};
+}
+
+// 放水 1 回分の当たり: 水の弧を細かく区切った線 (街の物や地面に当たったらそこまで) と、落ちた所のしぶき。
+// 同じ積み木には続けて当たらない (rehit) ので、押し続けると弧に沿った積み木が次々に崩れる
+void ChronoSystem::SprayWater(GameContext& ctx) {
+	auto& b = battle_;
+	if (b.phase == BattleStep::Craft)
+		return;
+	const float unit = b.unit;
+	V p, v;
+	SprayNozzle(p, v);
+	const bool fire = b.sprayKind == 2;
+	const float g = fire ? -unit * KitFireRise : unit * KitSprayGravity,
+	            power = CraftPower(b.weapon.points[1], b.weapon.caps[1], b.weapon.special);
+	BattleImpact base;
+	base.action = BattleAction::Throw;
+	base.effect = ImpactEffect::Hit;
+	base.shape = ImpactShape::Segment;
+	base.flat = false;
+	base.width = unit * KitSprayWidth * std::sqrt(power);
+	base.damage = BattleThrowDamage * ChallengePowerNow() * power * (fire ? KitFireDamage : KitSprayDamage);
+	base.push = KitSprayPush;
+	base.dir = Unit(V{v.x, 0, v.z});
+	base.limit = 0;
+	base.source = 0x5917A7E1u;
+	base.rehit = .22f;
+	// 炎: 口から前へ広がる扇の当たり (地面の積み木をまとめて焼く)。通った所の積み木は燃えて、しばらくじわじわ壊れる
+	if (fire) {
+		const auto& body = life_.bodies[0];
+		BattleImpact cone = base;
+		cone.shape = ImpactShape::Cone;
+		cone.flat = true;
+		cone.at = body.at;
+		cone.reach = DevourBodyRadius(body.mass) + unit * KitFireReach;
+		cone.cone = KitFireCone;
+		EmitBattleImpact(ctx, cone);
+		BattleImpact burn = cone;
+		burn.effect = ImpactEffect::Burn;
+		burn.seconds = BattleBurnTime;
+		burn.damage = BattleBurnDps * power * 1.5f;
+		burn.source = 0x5917A7E2u;
+		EmitBattleImpact(ctx, burn);
+		return;
+	}
+	const float step = .05f;
+	for (float t = 0; t < 2.5f; t += step) {
+		V next = p + v * step;
+		v.y -= g * step;
+		V hit, n;
+		bool wall = false, stop = false;
+		if (BlocksSweep(p, next, unit * ChallengeBlocksStep, hit, n, wall)) {
+			next = hit;
+			stop = true;
+		} else if (next.y < ShotGround(next)) {
+			next.y = ShotGround(next);
+			stop = true;
+		}
+		BattleImpact i = base;
+		i.at = p;
+		i.to = next;
+		EmitBattleImpact(ctx, i);
+		p = next;
+		if (stop)
+			break;
+	}
+	// 水: 落ちた所のしぶき
+	BattleImpact splash = base;
+	splash.shape = ImpactShape::Sphere;
+	splash.at = p;
+	splash.reach = unit * KitSpraySplash * std::sqrt(power);
+	splash.radial = true;
+	EmitBattleImpact(ctx, splash);
+}
+
+// 水の粒: 放水している間はノズルから出し (少しばらつかせる)、重力で落ちる。地面に着いたら小さなしぶきの粒に分かれて消える
+void ChronoSystem::TickWater(float dt) {
+	auto& b = battle_;
+	const float unit = WaterUnit();
+	auto rnd = [&] {
+		b.sprayRand = b.sprayRand * 1664525u + 1013904223u;
+		return float(b.sprayRand >> 8) / 16777216.f;
+	};
+	const float g = unit * KitSprayGravity;
+	if (b.sprayLeft > 0) {
+		b.sprayLeft -= dt;
+		V at, v;
+		SprayNozzle(at, v);
+		const float speed = Length(v);
+		const bool fire = b.sprayKind == 2;
+		b.sprayCarry += dt * (fire ? 200 : 240);
+		while (b.sprayCarry >= 1 && b.water.size() < 1400) {
+			b.sprayCarry -= 1;
+			WaterDrop d;
+			// (炎は広がって、速さもばらつく)
+			const float yaw = (rnd() - .5f) * (fire ? .35f : .09f), pitch = (rnd() - .5f) * (fire ? .22f : .07f),
+			            k = fire ? .7f + rnd() * .45f : .93f + rnd() * .12f;
+			const V f = Unit(V{v.x, 0, v.z}), side{f.z, 0, -f.x};
+			V dir = Unit(v) + side * yaw + V{0, pitch, 0};
+			d.velocity = Unit(dir) * (speed * k);
+			// (1 フレームの中で出た時間をずらして、粒が塊にならず線になるように)
+			const float early = rnd() * dt;
+			d.at = at + d.velocity * early + side * ((rnd() - .5f) * unit * .25f);
+			d.age = early;
+			d.life = fire ? KitFireTime * (.75f + rnd() * .4f) : 2.5f;
+			d.size = unit * (fire ? .3f + rnd() * .2f : .22f + rnd() * .16f);
+			d.fire = fire;
+			b.water.push_back(d);
+		}
+	} else
+		b.sprayCarry = 0;
+	const size_t count = b.water.size();
+	for (size_t k = 0; k < count; ++k) {
+		auto& d = b.water[k];
+		d.age += dt;
+		d.velocity.y -= (d.fire ? -unit * KitFireRise : g * (d.splash ? .8f : 1.f)) * dt;
+		d.at = d.at + d.velocity * dt;
+		if (d.splash || d.age >= d.life)
+			continue;
+		const float ground = ShotGround(d.at);
+		// (炎の粒は地面をはって進む)
+		if (d.fire) {
+			if (d.at.y < ground + d.size)
+				d.at.y = ground + d.size, d.velocity.y = std::max(d.velocity.y, 0.f);
+			continue;
+		}
+		if (d.at.y < ground) {
+			d.age = d.life;
+			if (b.water.size() < 1600)
+				for (int s = 0; s < 2; ++s) {
+					WaterDrop sp;
+					const float a = rnd() * 6.2831853f, out = unit * (1.5f + rnd() * 3);
+					sp.at = {d.at.x, ground + unit * .1f, d.at.z};
+					sp.velocity = V{std::sin(a) * out, unit * (3 + rnd() * 4), std::cos(a) * out} + d.velocity * .15f;
+					sp.velocity.y = std::abs(sp.velocity.y);
+					sp.life = .35f + rnd() * .2f;
+					sp.size = d.size * .7f;
+					sp.splash = true;
+					b.water.push_back(sp);
+				}
+		}
+	}
+	b.water.erase(
+	    std::remove_if(b.water.begin(), b.water.end(), [](const WaterDrop& d) { return d.age >= d.life; }),
+	    b.water.end());
 }
 
 } // namespace Game

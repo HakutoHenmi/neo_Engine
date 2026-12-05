@@ -37,6 +37,8 @@ const LoadingData& LoadingTexts();
 struct PagerState {
 	int page = 0;
 	float idle = 0, shown = 0, lastElapsed = 0, last = 0;
+	// 読み込み後に 100% を見せている時間 (少し見せてから閉じる)
+	float full = 0;
 };
 // ページめくりの状態 (起動中ずっと残る)
 PagerState& Pager();

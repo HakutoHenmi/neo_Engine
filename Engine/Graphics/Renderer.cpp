@@ -592,7 +592,9 @@ void Renderer::BeginFrame(const float clearColorRGBA[4]) {
 	spriteDrawCalls_.clear(); // スプライトもクリア
 	overlaySprites_.clear();
 	overlayText_.clear();
-	overlayQueue_ = false;
+	topSprites_.clear();
+	topText_.clear();
+	overlayQueue_ = topQueue_ = false;
 
 	cbFrameAddr_ = 0;
 	backBufferBarrierState_ = false;

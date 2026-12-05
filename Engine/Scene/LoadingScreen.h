@@ -39,6 +39,9 @@ public:
 	static void Begin(const std::string& scene, bool startup = false);
 	// ローダーがメインスレッドで呼ぶ。軽く、描画はしない。
 	static void Pump();
+	// ロード完了後、ロード画面の表示が見た目でも 100% に届いたら描画側 (ロード用スレッド) が呼ぶ。
+	// End() はこれを待ってから (最大 kShownWaitSeconds) ロード画面を閉じる。
+	static void ReportShownComplete();
 	static void End();
 	static bool Active();
 	// 直近のロードの最終状態 (ロード画面をフェードアウトさせるのに使う)。

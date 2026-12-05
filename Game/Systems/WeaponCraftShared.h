@@ -25,13 +25,24 @@ inline std::string ImageOf(const std::string& id) {
 // 材料の升の並び (設計座標)
 struct CraftGrid {
 	int cols = 8;
-	float cell = 84, x = 56, y = 176;
+	float cell = 84, x = 48, y = 168;
 };
+// (升の場所は 左の板の中いっぱい: 横 694 x 縦 394。物が多いときは、升がいちばん大きくなる列の数を選ぶ。
+//  同じ大きさなら列の少ない方: 升の場所の左上に寄せて、右に空きを残さない)
 inline CraftGrid CraftGridFor(int count) {
 	CraftGrid g;
-	g.cols = count <= 24 ? 6 : count <= 40 ? 8 : 10;
-	const int rows = std::max(1, (count + g.cols - 1) / g.cols);
-	g.cell = std::min({84.f, 668.f / float(g.cols), 360.f / float(rows)});
+	constexpr float kWide = 694, kTall = 394, kMax = 96;
+	g.cell = 0;
+	for (int cols = 6; cols <= 16; ++cols) {
+		const int rows = std::max(1, (count + cols - 1) / cols);
+		const float cell = std::min({kMax, kWide / float(cols), kTall / float(rows)});
+		if (cell > g.cell + .5f) {
+			g.cell = cell;
+			g.cols = cols;
+		}
+	}
+	// (縦で大きさが決まったときは、横の余りを左右に分けて真ん中に置く)
+	g.x += std::max(0.f, (kWide - g.cell * float(g.cols)) * .5f);
 	return g;
 }
 inline UI::Rect CraftCellRect(const CraftGrid& g, int i) {
@@ -91,7 +102,8 @@ inline constexpr UI::Rect kAutoButton{770, 648, 180, 52}, kGoButton{966, 648, 27
 inline const UI::Scale::InputKey kKeyAdd{"mouse_left,keyboard_enter", "xbox_button_a"},
     kKeyRemove{"mouse_right,keyboard_backspace", "xbox_button_b"}, kKeyAuto{"keyboard_r", "xbox_button_y"},
     kKeyDecide{"keyboard_space", "xbox_lb,xbox_rb"}, kKeyBoost{"keyboard_arrows_horizontal", "xbox_dpad_horizontal"},
-    kKeyRow{"keyboard_arrows_vertical", "xbox_dpad_vertical"}, kKeySkip{"mouse_left,keyboard_enter", "xbox_button_a"};
+    kKeyRow{"keyboard_arrows_vertical", "xbox_dpad_vertical"}, kKeySkip{"mouse_left,keyboard_enter", "xbox_button_a"},
+    kKeyFilter{"keyboard_tab", "xbox_button_x"};
 // パッドの「決定」「挑戦」: LB と RB の同時押し (START はポーズを開くので使わない)。
 // 片方を押した瞬間に、もう片方も押していれば決める
 inline bool PadBothShoulders() {
@@ -120,11 +132,57 @@ inline constexpr const char* kCraftExample[] = {"enpitsu", "bowling_ball", "kami
 // 性質の色 (札の性質の印)
 inline Engine::Vector4 TraitColor(int t) {
 	static constexpr Engine::Vector4 c[] = {
-	    {.3f, .6f, .95f, 1},   {.45f, .75f, .4f, 1}, {.95f, .4f, .35f, 1}, {.55f, .4f, .85f, 1}, {.45f, .42f, .4f, 1},
-	    {.95f, .6f, .2f, 1},   {.9f, .25f, .2f, 1},  {.85f, .65f, .3f, 1}, {.95f, .5f, .75f, 1}, {.5f, .5f, .62f, 1},
-	    {.95f, .35f, .15f, 1}, {.35f, .7f, .75f, 1}, {.2f, .75f, .95f, 1}, {.3f, .55f, .95f, 1}, {.85f, .7f, .35f, 1},
-	    {.75f, .85f, .95f, 1}, {.6f, .7f, 1, 1},     {.95f, .8f, .25f, 1}};
+	    {.3f, .6f, .95f, 1},   {.45f, .75f, .4f, 1}, {.95f, .4f, .35f, 1}, {.55f, .4f, .85f, 1},  {.45f, .42f, .4f, 1},
+	    {.95f, .6f, .2f, 1},   {.9f, .25f, .2f, 1},  {.85f, .65f, .3f, 1}, {.95f, .5f, .75f, 1},  {.5f, .5f, .62f, 1},
+	    {.95f, .35f, .15f, 1}, {.35f, .7f, .75f, 1}, {.2f, .75f, .95f, 1}, {.75f, .85f, .95f, 1}, {.6f, .7f, 1, 1},
+	    {.95f, .8f, .25f, 1},  {.95f, .3f, .55f, 1}, {.6f, .78f, .95f, 1}};
+
 	return c[std::clamp(t, 0, FuseTraitCount - 1)];
+}
+
+// 性質の色の文字 (白い札の上で読めるよう、色を暗くする)・性質の印の上の文字の色 (明るい色の印には黒)
+inline Engine::Vector4 TraitInk(int t) {
+	const auto c = TraitColor(t);
+	return {c.x * .72f, c.y * .72f, c.z * .72f, 1};
+}
+inline Engine::Vector4 TraitChipInk(int t) {
+	const auto c = TraitColor(t);
+	return .3f * c.x + .59f * c.y + .11f * c.z > .7f ? Engine::Vector4{.1f, .1f, .1f, 1} : Engine::Vector4{1, 1, 1, 1};
+}
+// 性質の印の 1 文字 (名前の最初の字。性質ごとに全部違う)
+inline std::string TraitMark(int t) {
+	const std::string name = FuseTraitName(FuseTrait(t));
+	const unsigned char lead = name.empty() ? 0 : (unsigned char)name[0];
+	const size_t len = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+	return name.substr(0, len);
+}
+// 性質の小さい印 (色の四角に 1 文字)
+inline void TraitBadge(UI::Canvas& ui, int t, UI::Rect r, float alpha = 1) {
+	ui.Rounded(r, UI::WithAlpha(TraitColor(t), alpha), r.w * .22f);
+	const std::string mark = TraitMark(t);
+	const float size = r.h * .72f;
+	ui.TextIn(mark, r, size, UI::WithAlpha(TraitChipInk(t), alpha), UI::Scale::Jp);
+}
+template<class Bag> bool CraftBagHasTrait(const Bag& bag, int t) {
+	for (FuseTrait tr : FuseTraitsOf(bag.action, bag.big))
+		if (int(tr) == t)
+			return true;
+	return false;
+}
+// 材料選びの「性質でさがす」: 集めた物にある性質 (番号の順) と、その印の場所 (集めた物の見出しの右に並べる)
+template<class State> std::vector<int> CraftFilterTraits(const State& c) {
+	std::vector<int> out;
+	for (int t = 0; t < FuseTraitCount; ++t)
+		for (const auto& bag : c.bags)
+			if (CraftBagHasTrait(bag, t)) {
+				out.push_back(t);
+				break;
+			}
+	return out;
+}
+inline constexpr float kFilterX = 270, kFilterY = 138, kFilterSize = 24, kFilterStep = 26;
+inline UI::Rect CraftFilterChip(int i) {
+	return {kFilterX + float(i) * kFilterStep, kFilterY, kFilterSize, kFilterSize};
 }
 
 // 材料 1 つの点 (袋の物の大きさの平均)

@@ -397,6 +397,9 @@ SprayOut SprayVS(uint vertex:SV_VertexID, uint instance:SV_InstanceID) {
         }else{
             uint eye=id-slimeInteriorBubbles-slimeEscapedBubbles;
             float3 front=SlimeEyeSearch(),guide=SlimeEyeGuide(eye);
+            // 口の形: 左右に分けず、口のあいだの点から前へ探して、前の面に半分うめた暗い口を 1 つだけ置く
+            // (口はカメラへ向けず、体の本当の前へ向ける)
+            if(SlimeMouthMode()){guide=playerBodyCenter+float3(0,playerRadii.y*.38f,0);front=SlimeTravelForward();}
             float extent=max(playerRadii.x,playerRadii.z)*(1+.55f*playerMotion)*1.45f;
             bool found=false;float previous=extent;
             world=guide;
@@ -413,6 +416,12 @@ SprayOut SprayVS(uint vertex:SV_VertexID, uint instance:SV_InstanceID) {
             }
             if(SlimeCoreActive()&&!SlimeMorphActive()){world=guide;found=Density(SlimeCorePosition()).x>isoValue*.25f;}
             visibility=found?1:0;spray.radius=SlimeEyeRadii().y*1.2f;spray.distantBulk=3;
+            if(SlimeMouthMode()){
+                // (前に面が無ければ、口が大きく開いている: 口のあいだの点にそのまま置く)
+                if(!found)world=guide+front*SlimeMouthRadii().z*.5f;
+                visibility=eye==0?1:0;world-=front*SlimeMouthRadii().z*.5f;
+                spray.radius=max(SlimeMouthRadii().x,SlimeMouthRadii().y)*1.2f;
+            }
         }
         if(visibility<=0){spray.position=float4(2,2,2,1);return spray;}
         spray.color.a=visibility;spray.centerWorld=world;
@@ -531,10 +540,11 @@ float4 SprayPS(SprayOut input):SV_Target {
         float3 viewRay=ViewRayFromUV(uv);
         float3 ray=normalize(mul(viewRay,transpose((float3x3)view)));
         bool eye=input.distantBulk==3;
-        float3 radii=eye?SlimeEyeRadii():float3(input.radius,input.radius,input.radius);
+        float3 radii=eye?(SlimeMouthMode()?SlimeMouthRadii():SlimeEyeRadii()):float3(input.radius,input.radius,input.radius);
         float distance;float3 normal;
         bool halo=false;
-        if(!SlimeEllipsoidHit(cameraPosition,ray,input.centerWorld,radii,SlimeFaceForward(),distance,normal)){
+        float3 faceForward=eye&&SlimeMouthMode()?SlimeTravelForward():SlimeFaceForward();
+        if(!SlimeEllipsoidHit(cameraPosition,ray,input.centerWorld,radii,faceForward,distance,normal)){
             if(!eye||!SlimeEllipsoidHit(cameraPosition,ray,input.centerWorld,radii*1.18f,SlimeFaceForward(),distance,normal))discard;
             halo=true;
         }
@@ -542,6 +552,12 @@ float4 SprayPS(SprayOut input):SV_Target {
         if(z>ViewDepth(uv)) discard;
         float bulkDepth=fluidDepth.Load(int3((int2)input.position.xy,0));
         float depthInGel=bulkDepth>0?max(0,z-bulkDepth):0;
+        if(eye&&SlimeMouthMode()){
+            // 口の中の暗いかたまり: 開いた口のあいだからだけ見える (体の奥に深く埋まった所は描かない)
+            if(halo||depthInGel>SlimeMouthRadii().z)discard;
+            float facing=saturate(dot(normal,-ray));
+            return float4(float3(.05f,.02f,.07f)*(.6f+.4f*facing),.94f*smoothstep(0,.15f,facing)*input.color.a*saturate(playerDecoration));
+        }
         if(eye){
             if(SlimeMorphActive()&&depthInGel>.25f*SlimeDecorationScale())discard;
             if(!SlimeMorphActive()&&(bulkDepth<=0 || (!SlimeCoreActive()&&depthInGel>.2f*SlimeDecorationScale())))discard;

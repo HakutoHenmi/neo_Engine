@@ -13,7 +13,7 @@ namespace Game {
 
 // 戦闘を使うか: 従来の進行を確かめる自動テストと計測では、時間切れからそのまま結果画面へ進む
 bool ChronoSystem::BattleEnabled() {
-	if (HasArg(L"--devour-battle") || QuickChallenge().active)
+	if (HasArg(L"--devour-battle") || QuickChallenge().active || DebugLab().active)
 		return true;
 	return !HasArg(L"--slime-life-smoke") && !HasArg(L"--load-profile-auto");
 }
@@ -295,7 +295,10 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	b.weapon.cool = 0;
 	b.weaponShape = 0;
 	b.weaponForm = 0;
-	if (!b.crafted)
+	// (デバッグ実験室: 時間は無し。前に作った武器があれば作り直す)
+	if (LabActive())
+		StartLabFight();
+	else if (!b.crafted)
 		OpenWeaponCraft();
 	++b.tries;
 	lifeHitStop_ = 0;

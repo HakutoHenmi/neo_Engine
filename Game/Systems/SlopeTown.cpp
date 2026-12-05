@@ -28,6 +28,8 @@ constexpr float kDash = 3, kDashGap = 3, kDashWidth = .15f, kDashLift = .04f, kD
 constexpr float kSeam = .6f, kSeamWidth = .06f, kSeamLift = .02f, kCapHeight = .12f, kCapOut = .05f;
 // ばらまく物が避ける余白: 石段・擁壁のきわ・大きな物の周り。大きな物とみなす幅。町の端からの余白 (メートル)
 constexpr float kStairsMargin = 1, kWallMargin = 1.2f, kBigMargin = .5f, kBigSize = 1.5f, kEdgeMargin = 1.5f;
+// 地面のメッシュを分ける区画の大きさ (ゲームの単位。影の範囲 460 の半分ほど)
+constexpr float kGroundChunk = 256;
 // ばらまくときに 1 個あたり試す回数
 constexpr int kScatterTries = 8;
 // 組の 1 つ 1 つが避ける余白: 大きな物の周り・擁壁のきわ。組の起点と地面の高さがこれ以上違う所には置かない (メートル)
@@ -290,21 +292,21 @@ void ChronoSystem::BuildSlopeTown(entt::registry& r, const StageTools& tools) {
 		side({-ex, 0, -ez}, {-ex, 0, ez}, {-1, 0, 0});
 		side({ex, 0, -ez}, {ex, 0, ez}, {1, 0, 0});
 	}
+	// (色ごとのメッシュを区画に分け、画面や影の外の区画は描かずに済むようにする)
 	for (auto& [name, builder] : meshes) {
-		auto& g = builder.geometry[CityMetal];
-		if (g.indices.empty())
-			continue;
 		const Vec color = d.Color(name);
-		auto e = r.create();
-		r.emplace<NameComponent>(e, "Chrono Slope ground " + name);
-		r.emplace<TransformComponent>(e).scale = {1, 1, 1};
-		auto& mr = r.emplace<MeshRendererComponent>(e);
-		mr.modelHandle = render->CreateDynamicMesh(g.vertices, g.indices);
-		mr.textureHandle = white_;
-		mr.extraTextureHandles = lowMaps_;
-		mr.shaderName = "LowpolySurface";
-		mr.useCubemap = false;
-		mr.color = {color.x, color.y, color.z, 1};
+		for (const auto& g : SplitCityGeometry(builder.geometry[CityMetal], kGroundChunk)) {
+			auto e = r.create();
+			r.emplace<NameComponent>(e, "Chrono Slope ground " + name);
+			r.emplace<TransformComponent>(e).scale = {1, 1, 1};
+			auto& mr = r.emplace<MeshRendererComponent>(e);
+			mr.modelHandle = render->CreateDynamicMesh(g.vertices, g.indices);
+			mr.textureHandle = white_;
+			mr.extraTextureHandles = lowMaps_;
+			mr.shaderName = "LowpolySurface";
+			mr.useCubemap = false;
+			mr.color = {color.x, color.y, color.z, 1};
+		}
 	}
 
 	// ---- 物: 地面の高さに置く。大きな物の足元は、ばらまく物が避ける ----

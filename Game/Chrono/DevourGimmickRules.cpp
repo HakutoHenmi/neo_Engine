@@ -1,6 +1,7 @@
 // DevourGimmickRules.cpp
 // 部屋のギミック (ばね・車・ハンマー・盾・将棋の駒など) の形の内外の判定と規則。
 #include "DevourGimmickRules.h"
+#include "WeaponShapeSdf.h"
 
 namespace Game::Chrono {
 
@@ -373,7 +374,13 @@ Vec WeaponShapePose(int shape, Vec p, const GimmickPose& pose) {
 	const auto* g = WeaponShapeOf(shape);
 	if (!g)
 		return p;
-	const int index = g->PieceAt(p);
+	return WeaponShapePoseAs(shape, g->PieceAt(p), p, pose);
+}
+
+Vec WeaponShapePoseAs(int shape, int index, Vec p, const GimmickPose& pose) {
+	const auto* g = WeaponShapeOf(shape);
+	if (!g)
+		return p;
 	if (index >= 0 && index < int(g->pieces.size())) {
 		const auto& w = g->pieces[size_t(index)];
 		const float side = p.x < 0 ? -1.f : 1.f;
@@ -401,6 +408,47 @@ Vec WeaponShapePose(int shape, Vec p, const GimmickPose& pose) {
 		case 5:
 			p.y += .12f * pose.tip * g->cell * 4;
 			break;
+		case 6: {
+			// 振り下ろす: 支点 (鏡に映さない) の左右の軸のまわりに、上を前へ倒す
+			const Vec q = p - w.pivot;
+			const float c = std::cos(pose.swing), s = std::sin(pose.swing);
+			p = w.pivot + Vec{q.x, q.y * c - q.z * s, q.y * s + q.z * c};
+			break;
+		}
+		case 7: {
+			// 斜めにはばたく: 前後から上へ傾けた軸 n のまわりに回す (ロドリゲスの回転)
+			const Vec n{0, std::sin(SdfStrokeTilt), std::cos(SdfStrokeTilt)};
+			const float a = pose.roll * side, c = std::cos(a), s = std::sin(a);
+			const Vec nd{n.y * d.z - n.z * d.y, n.z * d.x - n.x * d.z, n.x * d.y - n.y * d.x};
+			const float dot = n.x * d.x + n.y * d.y + n.z * d.z;
+			p = pv + d * c + nd * s + n * (dot * (1 - c));
+			break;
+		}
+		case 8: {
+			// かむ: 支点の左右の軸のまわりに、前を上へ開く (tip は -1..1 でゆっくり行き来する)
+			const Vec q = p - w.pivot;
+			const float a = -(SdfChompRest + SdfChompWide * (.5f + .5f * pose.tip));
+			const float c = std::cos(a), s = std::sin(a);
+			p = w.pivot + Vec{q.x, q.y * c - q.z * s, q.y * s + q.z * c};
+			break;
+		}
+		case 9: {
+			// プロペラ: 支点の前後の軸のまわりに回る
+			const float c = std::cos(pose.spin), s = std::sin(pose.spin);
+			p = pv + Vec{d.x * c - d.y * s, d.x * s + d.y * c, d.z};
+			break;
+		}
+		case 10: {
+			// 歩く足: 腰 (支点) の左右の軸のまわりに前後へ振る。左右の足は逆に
+			const float a = .5f * std::sin(pose.walk) * side, c = std::cos(a), s = std::sin(a);
+			p = pv + Vec{d.x, d.y * c - d.z * s, d.y * s + d.z * c};
+			break;
+		}
+		case 11:
+			// 突き出すこぶし: 前へまっすぐ出す (右と左で少しずらす)
+			p.z += pose.punch * g->cell * 9 * (side > 0 ? 1.f : .8f);
+			break;
+
 		default:
 			break;
 		}

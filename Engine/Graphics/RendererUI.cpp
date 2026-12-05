@@ -152,7 +152,9 @@ void Renderer::RenderUIFrame(
 	textVerticesMap_.clear();
 	overlaySprites_.clear();
 	overlayText_.clear();
-	overlayQueue_ = false;
+	topSprites_.clear();
+	topText_.clear();
+	overlayQueue_ = topQueue_ = false;
 	tUiList_ = uiList_.Get();
 	tUiUpload_ = &uiUpload_[fi];
 	ID3D12DescriptorHeap* heaps[] = {srvHeap_};
@@ -207,6 +209,8 @@ void Renderer::RenderUIFrame(
 	textVerticesMap_.clear();
 	overlaySprites_.clear();
 	overlayText_.clear();
+	topSprites_.clear();
+	topText_.clear();
 	viewport_ = savedViewport;
 	scissor_ = savedScissor;
 	tUiList_ = nullptr;
@@ -451,7 +455,7 @@ void Renderer::DrawString(
 	int ascent = cache->GetAscent();
 	float scaledAscent = ascent * scale;
 
-	auto& vertices = (overlayQueue_ ? overlayText_ : textVerticesMap_)[fontPath];
+	auto& vertices = (topQueue_ ? topText_ : overlayQueue_ ? overlayText_ : textVerticesMap_)[fontPath];
 
 	for (uint32_t cp : codepoints) {
 		// 改行処理
@@ -570,6 +574,9 @@ void Renderer::FlushText() {
 			dev_->CopyDescriptorsSimple(
 			    1, dest, it->second->GetAtlasSrvCpuMaster(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 			cl->SetGraphicsRootDescriptorTable(1, window_->SRV_GPU(static_cast<int>(texIdx)));
+		} else {
+			// 枠が足りないときは固定の番号で付ける (前のフォントのアトラスのまま描かないように)
+			cl->SetGraphicsRootDescriptorTable(1, it->second->GetAtlasSrvGpu());
 		}
 
 		D3D12_VERTEX_BUFFER_VIEW vbv{};

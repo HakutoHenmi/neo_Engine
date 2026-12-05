@@ -48,6 +48,8 @@ struct DevourSuck {
 	Chrono::Vec from{};
 	float age = 0, flight = .3f;
 	bool toBody = false;
+	// 掃除機: 吸い口に着いてから、柄とホースの中を通って本体へ入るまでの秒 (flight に含む。0 なら通らない)
+	float tube = 0;
 };
 
 // 動く物: 道をたどる物 (points が 2 点以上) と、その場で踊る物。index は life_.props の番号 (最初の更新で探す)
@@ -328,6 +330,20 @@ struct BattleShot {
 	float orbitAngle = 0, orbitRadius = 0, curve = 0;
 	// 作る画面の見本の弾 (見本の窓に収まるよう縮めて飛ばし、見える大きさだけ戻してある)
 	bool demo = false;
+	// 雪だるま: 撃ったときの半径・くっつけた積み木の数とその色 (弾のまわりに描く。多すぎないよう決まった数まで)
+	float baseRadius = 0;
+	int stuck = 0;
+	std::vector<Engine::Vector4> stuckColors;
+	// 完全版 飛行機の拡散弾: 重力なしで撃った向き (下向きも) へまっすぐ飛び、地面に着いたら終わる
+	bool aerial = false;
+};
+
+// 完全版 消防車の放水の粒 (流体ではなく、軽い粒を球で描く): 位置・速さ・経った秒・残る秒・大きさ・地面で弾けたしぶきか
+struct WaterDrop {
+	Chrono::Vec at{}, velocity{};
+	float age = 0, life = 1, size = .3f;
+	// (fire: ドラゴンの炎の粒)
+	bool splash = false, fire = false;
 };
 
 // 袋: 準備フェーズで吸収した物の種類ごとの山。absorbed は吸収した数 (引く重み)、items は残り
@@ -336,6 +352,8 @@ struct BattleBag {
 	Chrono::BattleAction action = Chrono::BattleAction::Throw;
 	int absorbed = 0;
 	std::vector<BattleItem> items;
+	// 大きい物か (2 つ目の性質を持つ。Chrono::FuseBigItem。変形武器を作る画面を開くときに決める)
+	bool big = true;
 };
 
 // 拾ったときに出す文字 (画面のその位置に浮かべる)
@@ -358,7 +376,8 @@ enum class BattleTargetKind : uint8_t { Block };
 // 積み木クラッシャーの積み木 (at は中心)。fragile はひびの残りの秒、painted は色ぬりされた、falling は下が無くなって落ちている、loose は吸い寄せられて滑っている
 struct ChallengeBlock {
 	uint32_t id = 0;
-	Chrono::Vec at{}, velocity{};
+	// (home はデバッグ実験室で積み木を戻す元の場所)
+	Chrono::Vec at{}, velocity{}, home{};
 	float size = 1, hp = 1, maxHp = 1, fragile = 0, burn = 0, burnDps = 0, burnTick = 0, flash = 0, tint = 0;
 	Chrono::BlockType type = Chrono::BlockType::Normal;
 	// 普通の積み木の色の番号 (-1 は id から決める。BlockSpot::color)
@@ -407,8 +426,14 @@ struct BattleWeapon {
 	std::string name;
 	std::array<std::string, Chrono::CraftParts> ids;
 	std::array<Chrono::BattleAction, Chrono::CraftParts> actions{};
+	// 部品ごとの大きい物か (2 つ目の性質を持つ。BattleBag::big)
+	std::array<bool, Chrono::CraftParts> big{true, true, true};
 	std::array<BattleItem, Chrono::CraftParts> items;
 	int filled = 0, shape = 0;
+	// 組み立てキットの完全版の特別仕様: 0 なし・1 飛行機 (ホバリング飛行と拡散弾)・2 消防車 (放水)
+	int special = 0;
+	// ロボットの腕のパンチ (撃つたびに前を殴る): 0 なし・0.5 腕だけ・1 完全版
+	float punch = 0;
 	Chrono::FuseLevels lv{};
 	std::array<int, Chrono::CraftBoostCount> points{};
 	// 強化の上限の点 (ステージで決まる)
@@ -451,6 +476,14 @@ struct CraftState {
 	std::array<float, Chrono::CraftBoostCount> levelFlash{99, 99, 99};
 	// cm を残したまま「挑戦」を押した (もう一度押すと始まる)
 	bool warned = false;
+	// 強化の説明のあとの目の誘導: 0 なし・1 のこりの cm と強化の行と見本の窓を照らす・2 使い切ったので「これで挑戦」だけを照らす。
+	// 今の誘導になってからの秒
+	int guide = 0;
+	float guideAge = 0;
+	// 材料選びで光らせている性質 (FuseTrait。-1 なら全部の物を普段どおり出す)
+	int traitFilter = -1;
+	// 割り振りで、札の説明を濃く残している性質 (X・Tab で順に切り替える。-1 なら無し。マウスを乗せた性質が先)
+	int cardTrait = -1;
 	// 見本の撃ち方: 見本の窓のスライムが、今の材料と強化で撃って見せる弾 (チャレンジの弾とは別に持ち、何にも効かない)・
 	// 分かれてできた弾・撃つ時計 (撃つ間と休む間をくり返す)
 	std::vector<BattleShot> demoShots, demoNewShots;
@@ -499,6 +532,13 @@ struct DevourBattle {
 	float stuckTime = 0;
 	// 積み木の街: 体の下の面の傾き (流体の床に渡す)
 	Chrono::Vec groundSlope{};
+	// 完全版 飛行機: 地面からの高さ (ホバリング)。完全版 消防車: 放水している残りの秒・水の粒・放水の当たりの番号
+	float flyAlt = 0, flyClimb = 0, sprayLeft = 0;
+	// 吹き出している物: 1 水・2 炎
+	int sprayKind = 1;
+	std::vector<WaterDrop> water;
+	float sprayCarry = 0;
+	uint32_t sprayRand = 12345;
 	// 実測 (--challenge-matrix) と、配置を決めて作るときの番号 (負ならランダム)
 	ChallengeMatrixState matrix;
 	int forcedPattern = -1;
@@ -513,6 +553,9 @@ struct DevourBattle {
 	// (F5) 武器の形の姿勢 (今と前のフレーム)・撃った反動の強さ (すぐに 0 へ戻る)
 	Chrono::GimmickPose weaponPose{}, weaponPosePrevious{};
 	float weaponKick = 0;
+	// ハンマーを振り下ろし始めてからの秒 (負なら振っていない)
+	float weaponSwing = -1;
+
 	// 車輪・履帯の物を回すための、体が前へ進んだ長さ (後ろへ進むと減る。作る画面の見本ではゆっくり進めて回して見せる)
 	float wheelTravel = 0;
 	// どのチャレンジでも同じ効き目: 時計が止まっている残り (リモコン)・体が重い残り (守る・だるま) とその衝撃の source・このフレームの秒

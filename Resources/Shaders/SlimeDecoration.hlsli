@@ -15,6 +15,15 @@ bool SlimeMorphActive() {
     return false;
 #endif
 }
+// 口の形 (怪物): 目を出さず、1 つ目の目の飾りを、口の中の暗いかたまりにする (場所は目の場所の目安と同じ点)
+bool SlimeMouthMode() {
+#ifdef FLUID_VOLUME_CORE
+    return playerMorph.w>1.5f;
+#else
+    return false;
+#endif
+}
+float3 SlimeMouthRadii(){return playerRadii*float3(.32f,.13f,.2f);}
 bool SlimeCoreActive() {
 #ifdef FLUID_VOLUME_CORE
     return playerLiquidCore.w>.5f;

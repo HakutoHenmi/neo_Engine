@@ -201,7 +201,7 @@ void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, bool pad, 
 	Plate(ui, b, Cream, 3, 6);
 	// 見出しの帯とページの印
 	ui.Fill({b.x, b.y, b.w, HeadHeight}, Black);
-	ui.Text(c.head, b.x + 16, b.y + 4, 22, Yellow, Jp);
+	ui.TextMid(c.head, b.x + 16, b.y + HeadHeight * .5f, 22, Yellow, Jp);
 	for (int i = 0; i < c.count; ++i) {
 		const float dx = b.x + b.w - 22 - 18 * float(c.count - 1 - i), dy = b.y + HeadHeight * .5f;
 		ui.Dot(dx, dy, i == c.page ? 6.f : 4.5f, i == c.page ? Yellow : WithAlpha(White, .35f));
@@ -238,12 +238,12 @@ void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, bool pad, 
 			const bool now = int(i) == c.flowNow;
 			const float w = ui.Width(c.flow[i], FlowSize, Jp) + 32;
 			Plate(ui, {fx, cy, w, FlowHeight}, now ? Red : White, 2, now ? 4.f : 2.f);
-			ui.Text(c.flow[i], fx + 16, cy + 6, FlowSize, now ? White : WithAlpha(Black, .55f), Jp);
+			ui.TextMid(c.flow[i], fx + 16, cy + FlowHeight * .5f, FlowSize, now ? White : WithAlpha(Black, .55f), Jp);
 			if (now && !c.flowNowLabel.empty()) {
 				const float tw = ui.Width(c.flowNowLabel, 15, Jp) + 14, bob = 2 * std::sin(Seconds() * 5);
 				const float tx = fx + w * .5f - tw * .5f, ty = cy - FlowTag + bob;
 				ui.Rounded({tx, ty, tw, 20}, Yellow, 5);
-				ui.Text(c.flowNowLabel, tx + 7, ty + 1, 15, Black, Jp);
+				ui.TextMid(c.flowNowLabel, tx + 7, ty + 10, 15, Black, Jp);
 			}
 			fx += w;
 		}
@@ -274,9 +274,8 @@ void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, bool pad, 
 			ui.Text(c.icons[i].name, ix + IconSize * .5f - nw * .5f, cy + IconSize + 4, 16, Black, Jp);
 			if (!c.iconJoin.empty() && i + 1 < c.icons.size()) {
 				const float jw = ui.Width(c.iconJoin, 28, Jp);
-				ui.Text(
-				    c.iconJoin, ix + IconSize + (IconStep - IconSize - jw) * .5f, cy + IconSize * .5f - 20, 28, Red,
-				    Jp);
+				ui.TextMid(
+				    c.iconJoin, ix + IconSize + (IconStep - IconSize - jw) * .5f, cy + IconSize * .5f, 28, Red, Jp);
 			}
 			ix += IconStep;
 		}
@@ -305,7 +304,7 @@ void DrawCard(Canvas& ui, const Card& c, float x, float y, float age, bool pad, 
 			const float in = EaseOut((age - NextDelay) / .2f), bob = 2.5f * std::sin(Seconds() * 6);
 			const float nx = b.x + b.w - 24 - ui.Width(c.next, 22, Jp);
 			KeyChip(ui, KeyNext, nx - 46, b.y + b.h - 42 + bob + 8 * (1 - in), 36, pad, in);
-			ui.Text(c.next, nx, b.y + b.h - 38 + 8 * (1 - in), 22, WithAlpha(Black, in), Jp);
+			ui.TextMid(c.next, nx, b.y + b.h - 24 + bob + 8 * (1 - in), 22, WithAlpha(Black, in), Jp);
 		}
 	}
 }
