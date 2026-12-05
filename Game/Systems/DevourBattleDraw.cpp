@@ -405,7 +405,7 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		ui.TextMid(label, x + 20, 24 + 35, 26, Black, Jp);
 	} else {
 		TimeDial(
-		    ui, 1280 - 28 - TimeDialOuter, 28 + TimeDialOuter, std::max(0.f, b.time - b.clock), b.time, life_.age,
+		    ui, TimeDialCornerX, TimeDialCornerY, std::max(0.f, b.time - b.clock), b.time, life_.age,
 		    b.phase == BattleStep::Fight);
 	}
 	// ---- 下の真ん中: 変形武器のステッカー ----

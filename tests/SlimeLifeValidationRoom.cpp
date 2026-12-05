@@ -484,3 +484,14 @@ void SlimeLifeValidationScene::UpdateRoomSizes() {
 	std::ofstream("tests/out/room-sizes.txt") << text << rows;
 	PostQuitMessage(0);
 }
+// チュートリアルの画面を撮る (--slime-life-tutorial-shot と --tutorial-step=N --tutorial-page=P): 操作せずに進め、
+// --tutorial-shot-frame=F (省略で 150) のコマの画面を tests/out/tutorial-shot.png に撮る
+void SlimeLifeValidationScene::UpdateTutorialShot() {
+	GetComponents().get<Game::Chrono::ControlFrame>(FindObjectByName("Player")) = {};
+	Game::GameScene::Update();
+	const wchar_t* at = wcsstr(GetCommandLineW(), L"--tutorial-shot-frame=");
+	if (++frames_ == (at ? _wtoi(at + 22) : 150)) {
+		Capture(L"tests/out/tutorial-shot.png");
+		PostQuitMessage(0);
+	}
+}

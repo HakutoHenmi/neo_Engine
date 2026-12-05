@@ -895,6 +895,10 @@ void SlimeLifeValidationScene::Update() {
 		UpdateRoomVacuum();
 		return;
 	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-tutorial-shot")) {
+		UpdateTutorialShot();
+		return;
+	}
 	if (wcsstr(GetCommandLineW(), L"--slime-life-room-sizes")) {
 		UpdateRoomSizes();
 		return;

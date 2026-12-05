@@ -319,19 +319,17 @@ const GimmickShapeData& GimmickShapeInfo(int shape) {
 	     {{0, 2.4f + GimmickMikoshiLift, 0}, .5f},
 	     GimmickInsideMikoshi},                                                                           // おみこし
 	    {{GimmickKomaRadius, GimmickKomaTop, GimmickKomaRadius}, {{0, 2.f, 0}, .45f}, GimmickInsideKoma}, // こま
-	    {{2.2f, 5.1f, 2.3f}, {{0, 2.f, 0}, .5f}, LifeInsideHydrant},
-	    {{2.3f, 3.3f, 3.2f}, {{0, 1.6f, 0}, .6f}, BattleInsideCar},    // 戦闘: 車
-	    {{2.2f, 6.4f, 1.4f}, {{0, 5.2f, 0}, 1.f}, BattleInsideHammer}, // 戦闘: ハンマー
-	    {{3.f, 6.f, 3.5f}, {{0, 3.f, 1.8f}, .5f}, BattleInsideShield}, // 戦闘: 盾
-	    {{3.4f, 6.3f, 1.2f}, {{0, 3.f, 0}, .8f}, BattleInsideHeart},
-	    {{1.9f, 2.8f, 7.5f}, {{0, 2.2f, 1.f}, .4f}, BattleInsideSword}, // 能力: 剣
-	    {{2.3f, 4.8f, 2.3f}, {{0, 2.2f, 0}, .5f}, BattleInsideSpring},  // 能力: ばね
-	    {{1.5f, 5.f, 4.9f}, {{0, 2.f, -1.2f}, .8f}, BattleInsideVacuum},
-	    {{2.7f, 6.3f, 1.2f}, {{0, 2.6f, 0}, .8f}, BattleInsideShogi},
-	    {{2.9f, 2.6f, 1.5f}, {{0, 1.3f, 0}, .8f}, BattleInsideEraser}, // 能力: 消しゴム
-	    {{2.2f, 6.1f, 2.2f},
-	     {{0, 2.1f, 0}, 1.1f},
-	     BattleInsideDaruma}}; // 能力: だるま                                                                   // 能力: 将棋の駒                                                                // 能力: 掃除機                                                                    // 戦闘: ハート                                                                     // 消火栓 (戦闘モードと同じ形)                               // こま
+	    {{2.2f, 5.1f, 2.3f}, {{0, 2.f, 0}, .5f}, LifeInsideHydrant},     // 消火栓 (戦闘モードと同じ形)
+	    {{2.3f, 3.3f, 3.2f}, {{0, 1.6f, 0}, .6f}, BattleInsideCar},      // 戦闘: 車
+	    {{2.2f, 6.4f, 1.4f}, {{0, 5.2f, 0}, 1.f}, BattleInsideHammer},   // 戦闘: ハンマー
+	    {{3.f, 6.f, 3.5f}, {{0, 3.f, 1.8f}, .5f}, BattleInsideShield},   // 戦闘: 盾
+	    {{3.4f, 6.3f, 1.2f}, {{0, 3.f, 0}, .8f}, BattleInsideHeart},     // 戦闘: ハート
+	    {{1.9f, 2.8f, 7.5f}, {{0, 2.2f, 1.f}, .4f}, BattleInsideSword},  // 能力: 剣
+	    {{2.3f, 4.8f, 2.3f}, {{0, 2.2f, 0}, .5f}, BattleInsideSpring},   // 能力: ばね
+	    {{1.5f, 5.f, 4.9f}, {{0, 2.f, -1.2f}, .8f}, BattleInsideVacuum}, // 能力: 掃除機
+	    {{2.7f, 6.3f, 1.2f}, {{0, 2.6f, 0}, .8f}, BattleInsideShogi},    // 能力: 将棋の駒
+	    {{2.9f, 2.6f, 1.5f}, {{0, 1.3f, 0}, .8f}, BattleInsideEraser},   // 能力: 消しゴム
+	    {{2.2f, 6.1f, 2.2f}, {{0, 2.1f, 0}, 1.1f}, BattleInsideDaruma}}; // 能力: だるま
 	static_assert(BattleDarumaShape - GimmickBallShape + 1 == int(std::size(table)), "形の番号と表の行数をそろえる");
 	const int index = shape - GimmickBallShape;
 	return table[index >= 0 && index < int(std::size(table)) ? index : GimmickDropShape - GimmickBallShape];
