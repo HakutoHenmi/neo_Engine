@@ -654,12 +654,11 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 		page.first = t.page == 0;
 		C::Present(ui, card, page, pad);
 	} else if (t.step == kStepTimeHint) {
-		// 時間のヒント: 1 ページ目は右上の時計、2 ページ目は左上のチャレンジの札 (長押しで移る行) へ窓を動かす
+		// 時間のヒント: 1 ページ目は右上の円の時計、2 ページ目は左上のチャレンジの札 (長押しで移る行) へ窓を動かす
 		auto focus = [&](int page) -> UI::Rect {
 			if (page == 0) {
-				const std::string clock = S::Clock(devourClock_.left), &label = UI::Str("scale.left");
-				const float w = ui.Width(clock, 64, S::Num) + ui.Width(label, 22, S::Jp) + 46;
-				return {1280 - S::HudMargin - w, S::HudMargin, w, 70};
+				const float half = S::TimeDialOuter + 6;
+				return {S::TimeDialCornerX - half, S::TimeDialCornerY - half, 2 * half, 2 * half};
 			}
 			// (札の幅は DrawChallengeCard と同じ求め方)
 			std::string recommend;

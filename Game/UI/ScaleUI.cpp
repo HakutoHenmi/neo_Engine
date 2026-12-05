@@ -708,9 +708,7 @@ void Hud(Canvas& ui, const HudView& view) {
 	}
 	// 右上: 残り時間の円ゲージ (チャレンジと同じ)
 	if (!view.hideTime)
-		TimeDial(
-		    ui, 1280 - HudMargin - 4 - TimeDialOuter + 340 * dx, HudMargin + 4 + TimeDialOuter, view.time,
-		    view.timeTotal, view.age);
+		TimeDial(ui, TimeDialCornerX + 340 * dx, TimeDialCornerY, view.time, view.timeTotal, view.age);
 	// 右下: このステージの変形アイテム
 	if (view.item) {
 		const float w = 232, x = 1280 - HudMargin - w + 300 * dx, top = 562;

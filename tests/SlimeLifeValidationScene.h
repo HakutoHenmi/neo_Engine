@@ -145,6 +145,7 @@ class SlimeLifeValidationScene final : public Game::GameScene {
 	void UpdateSlopeRings();
 	void UpdateRoomVacuum();
 	void UpdateRoomSizes();
+	void UpdateTutorialShot();
 	static float CurrentStageTime(Game::ChronoSystem* chrono) {
 		return Game::Chrono::DevourStages()[size_t(chrono->DevourStageIndex())].time;
 	}

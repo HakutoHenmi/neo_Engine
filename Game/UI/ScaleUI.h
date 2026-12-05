@@ -262,6 +262,9 @@ inline constexpr float TimeDialRadius = 54, TimeDialWidth = 14, TimeDialHurry = 
 inline constexpr float TimeDialMinute = 60, TimeDialMinuteNote = 2.2f;
 // 中心から外の縁までの長さ (画面の端からの置き場所に使う)
 inline constexpr float TimeDialOuter = TimeDialRadius + TimeDialWidth * .5f + 4;
+// 画面の右上に置くときの中心 (育てるフェーズ・チャレンジ・チュートリアルの案内で同じ場所)
+inline constexpr float TimeDialCornerX = 1280 - HudMargin - 4 - TimeDialOuter,
+                       TimeDialCornerY = HudMargin + 4 + TimeDialOuter;
 // 残り時間の円ゲージ。弧は 12 時から時計回りに減り、残りの割合で緑→黄→橙→赤になる。
 // 残り 1 分と 10 秒で一瞬大きくなって震え、10 秒からは汗を飛ばして赤くなる (alerts が false なら知らせない)
 void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts = true);
