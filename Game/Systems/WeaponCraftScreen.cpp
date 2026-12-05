@@ -4,6 +4,19 @@
 
 namespace Game {
 
+namespace {
+// cm を使い切ったか: のこりが 0 か、どの強化も最大でこれ以上入らない
+bool CraftBoostsSpent(const CraftState& c, const BattleWeapon& weapon) {
+	int spent = 0;
+	bool room = false;
+	for (int k = 0; k < CraftBoostCount; ++k) {
+		spent += c.alloc[size_t(k)];
+		room = room || !CraftBoostFull(c.alloc[size_t(k)], weapon.caps[size_t(k)]);
+	}
+	return spent >= c.energy || !room;
+}
+} // namespace
+
 void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 	auto& b = battle_;
 	auto& c = b.craft;
@@ -17,7 +30,50 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			PostQuitMessage(0);
 		}
 	}
+	// 確認用 (--motif-stage-stats): このステージで集めた物だけで、3 つの組み合わせ (順番あり・同じ物も可) を全部当てはめて
+	// tests/out/motifs/stage_combos.tsv に書き、終わる (物の名前 3 つ・姿・それぞれの枠・点数)
+	{
+		static bool written = false;
+		if (!written && c.age > .5f && HasArg(L"--motif-stage-stats")) {
+			written = true;
+			std::filesystem::create_directories("tests/out/motifs");
+			std::ofstream out("tests/out/motifs/stage_combos.tsv", std::ios::binary);
+			const auto& motifs = Motifs();
+			std::vector<MotifItem> items;
+			std::vector<std::string> names, ids;
+			for (const auto& bag : c.bags) {
+				const ItemProfile* p = ItemProfileOf(bag.id);
+				if (!p)
+					continue;
+				items.push_back(PrepareMotifItem(motifs, *p, FuseTraitsOf(bag.action, bag.big)));
+				names.push_back(NameOf(bag.id));
+				ids.push_back(bag.id);
+				out << "#item\t" << NameOf(bag.id) << '\t' << bag.id << '\t' << int(p->shape) << '\n';
+			}
+			const size_t n = items.size();
+			for (size_t a = 0; a < n; ++a)
+				for (size_t b2 = 0; b2 < n; ++b2)
+					for (size_t d = 0; d < n; ++d) {
+						uint32_t seed = 0;
+						for (const std::string* id : {&ids[a], &ids[b2], &ids[d]})
+							for (char ch : *id)
+								seed = seed * 31 + uint8_t(ch);
+						const MotifChoice mc =
+						    ChooseMotif(motifs, {&items[a], &items[b2], &items[d]}, MotifHash(seed, 7));
+						out << names[a] << '\t' << names[b2] << '\t' << names[d] << '\t'
+						    << (mc.motif >= 0 ? motifs[size_t(mc.motif)].name : std::string("-"));
+						for (int k = 0; k < 3; ++k)
+							out << '\t'
+							    << (mc.motif >= 0 && mc.slotOf[size_t(k)] >= 0
+							            ? motifs[size_t(mc.motif)].slots[size_t(mc.slotOf[size_t(k)])].name
+							            : std::string("-"));
+						out << '\t' << mc.score << '\n';
+					}
+			PostQuitMessage(0);
+		}
+	}
 	// 確認用 (--motif-stats): 186 万通りの当てはめを数えて書き、終わる。(--motif-shape-check): 型紙から作った形を測って書き、終わる
+
 	{
 		static bool written = false;
 		if (!written && c.age > .5f &&
@@ -68,7 +124,13 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 		auto* in = Engine::Input::GetInstance();
 		const bool pressed = UI::Pressed(DIK_RETURN) || UI::Pressed(DIK_SPACE) || UI::PadPressed(XINPUT_GAMEPAD_A) ||
 		                     (in && in->IsMouseTrigger(0));
-		TickCoach(dt, coach_.hint == HintCraft ? kCraftCoachPages : kBoostCoachPages, pressed);
+		const bool boost = coach_.hint == HintBoost;
+		// 強化の説明を閉じたら、割り振り終わるまで目を誘導する (説明を閉じた押し続けで挑戦が始まらないよう、段階の秒も戻す)
+		if (TickCoach(dt, boost ? kBoostCoachPages : kCraftCoachPages, pressed) && boost) {
+			c.guide = 1;
+			c.guideAge = 0;
+			c.stepAge = 0;
+		}
 		return;
 	}
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
@@ -105,7 +167,9 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 	c.stepAge += dt;
 	for (auto& flash : c.levelFlash)
 		flash += dt;
-	const bool confirm = UI::Pressed(DIK_SPACE) || PadBothShoulders() || ui.MouseClick(kGoButton);
+	// (デバッグ実験室では F1 でも決まる。F1 で開いた押しそのままでは決めない)
+	const bool confirm = UI::Pressed(DIK_SPACE) || PadBothShoulders() || ui.MouseClick(kGoButton) ||
+	                     (LabActive() && c.age > .3f && UI::Pressed(DIK_F1));
 	const bool back = UI::Pressed(DIK_BACK) || UI::PadPressed(XINPUT_GAMEPAD_B) ||
 	                  (input && !UI::UsingPad() && input->IsMouseTrigger(1));
 	// ---- 1. 材料を 3 つ選ぶ ----
@@ -125,6 +189,28 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			c.picks.push_back({bag, -1});
 			PlayDevourSound(devourSounds_.note, .5f, 1.f + .2f * float(c.picks.size() - 1));
 		};
+		// 性質でさがす: 見出しの右の印をクリックすると、その性質を持つ物だけを光らせる (もう一度で戻す)。
+		// Tab・パッドの X で、性質を順に切り替える (最後の次は全部)。切り替えたら、光った最初の物へ升を移す
+		{
+			const auto traits = CraftFilterTraits(c);
+			int want = c.traitFilter;
+			for (int i = 0; i < int(traits.size()); ++i)
+				if (ui.MouseClick(CraftFilterChip(i)))
+					want = want == traits[size_t(i)] ? -1 : traits[size_t(i)];
+			if ((UI::Pressed(DIK_TAB) || UI::PadPressed(XINPUT_GAMEPAD_X)) && !traits.empty()) {
+				const auto at = std::find(traits.begin(), traits.end(), c.traitFilter);
+				want = at == traits.end() ? traits.front() : at + 1 == traits.end() ? -1 : *(at + 1);
+			}
+			if (want != c.traitFilter) {
+				c.traitFilter = want;
+				for (int i = 0; i < n && want >= 0; ++i)
+					if (CraftBagHasTrait(c.bags[size_t(i)], want)) {
+						c.cursor = i;
+						break;
+					}
+				PlayDevourSound(devourSounds_.note, .35f, want < 0 ? .9f : 1.25f);
+			}
+		}
 		// 升を動かす (矢印・十字キー)。マウスを乗せた升も選ぶ
 		if (n > 0) {
 			const int dx =
@@ -135,8 +221,32 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			    (UI::Pressed(DIK_DOWN) || UI::PadPressed(XINPUT_GAMEPAD_DPAD_DOWN | Engine::Input::kPadLsDown) ? 1
 			                                                                                                   : 0) -
 			    (UI::Pressed(DIK_UP) || UI::PadPressed(XINPUT_GAMEPAD_DPAD_UP | Engine::Input::kPadLsUp) ? 1 : 0);
-			if (dx || dy)
+			if ((dx || dy) && c.traitFilter < 0)
 				c.cursor = std::clamp(c.cursor + dx + dy * grid.cols, 0, n - 1);
+			else if (dx || dy) {
+				// 性質でさがしている間は、光っている物から光っている物へ飛ぶ。
+				// ←→ は並びの前後の次の物、↑↓ はその向きの行で一番近い物 (行の近さ → 列の近さ)。無ければ動かない
+				auto lit = [&](int i) { return CraftBagHasTrait(c.bags[size_t(i)], c.traitFilter); };
+				int to = -1;
+				if (dx) {
+					for (int i = c.cursor + dx; i >= 0 && i < n && to < 0; i += dx)
+						if (lit(i))
+							to = i;
+				} else {
+					const int row = c.cursor / grid.cols, col = c.cursor % grid.cols;
+					int best = INT_MAX;
+					for (int i = 0; i < n; ++i) {
+						const int r = i / grid.cols, cc = i % grid.cols;
+						if ((r - row) * dy <= 0 || !lit(i))
+							continue;
+						const int score = std::abs(r - row) * 100 + std::abs(cc - col);
+						if (score < best)
+							best = score, to = i;
+					}
+				}
+				if (to >= 0)
+					c.cursor = to;
+			}
 			for (int i = 0; i < n; ++i) {
 				const auto r = CraftCellRect(grid, i);
 				if (!UI::UsingPad() && ui.Hover(r))
@@ -162,9 +272,13 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			int left = 0;
 			for (int i = 0; i < n; ++i)
 				left += int(c.bags[size_t(i)].items.size()) - c.used[size_t(i)];
-			if (c.picks.empty() || (int(c.picks.size()) < CraftParts && left > 0))
+			if (c.picks.empty() || (int(c.picks.size()) < CraftParts && left > 0 && !LabActive()))
 				notice("先に材料を 3 つ選んでね");
-			else {
+			else if (LabActive()) {
+				// (デバッグ実験室: cm に変える演出と強化の割り振りは飛ばす。強化は全体のレベルで決まる)
+				PlayDevourSound(devourSounds_.rankUp, .55f, .9f);
+				FinishWeaponCraft();
+			} else {
 				c.step = 1;
 				c.stepAge = 0;
 				c.energy = CraftEnergy();
@@ -216,6 +330,16 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 			PlayDevourSound(devourSounds_.pounce, .35f, .8f);
 		return true;
 	};
+	// 札の性質を 1 つずつ見る (X・Tab): その性質の説明を出し、その性質から来た句だけを濃く残す (最後の次は無し)
+	if (UI::Pressed(DIK_TAB) || UI::PadPressed(XINPUT_GAMEPAD_X)) {
+		std::vector<int> have;
+		for (int tr = 0; tr < FuseTraitCount; ++tr)
+			if (weapon.lv[size_t(tr)] > 0)
+				have.push_back(tr);
+		const auto at = std::find(have.begin(), have.end(), c.cardTrait);
+		c.cardTrait = have.empty() ? -1 : at == have.end() ? have.front() : at + 1 == have.end() ? -1 : *(at + 1);
+		PlayDevourSound(devourSounds_.note, .3f, c.cardTrait < 0 ? .9f : 1.2f);
+	}
 	// 行を選ぶ (↑↓・1〜3・行のクリック)
 	{
 		const int dy =
@@ -275,11 +399,23 @@ void ChronoSystem::UpdateWeaponCraft(GameContext& ctx, float dt) {
 				PlayDevourSound(devourSounds_.note, .2f, 1.3f + .1f * float(row));
 		}
 	}
+	// 目の誘導: 使い切ったら (どの行にもこれ以上入らないときも)「これで挑戦」だけを照らす。− で戻したら、また割り振りを照らす
+	if (c.guide > 0) {
+		const int want = CraftBoostsSpent(c, weapon) ? 2 : 1;
+		if (want != c.guide) {
+			c.guide = want;
+			c.guideAge = 0;
+			if (want == 2)
+				PlayDevourSound(devourSounds_.rankUp, .45f, 1.5f);
+		}
+		c.guideAge += dt;
+	}
 	// 戻る: 材料選びへ (割り振った cm は全部戻る)
 	if (back || UI::PadPressed(XINPUT_GAMEPAD_Y) || ui.MouseClick(kAutoButton)) {
 		c.step = 0;
 		c.stepAge = 0;
 		c.alloc = {};
+		c.cardTrait = -1;
 		c.energy = 0;
 		c.holdRow = -1;
 		c.warned = false;
@@ -316,7 +452,33 @@ const std::vector<uint8_t>& CraftPreviewSilhouette(int shape, const WeaponShapeG
 }
 } // namespace
 
-void ChronoSystem::DrawWeaponCraftInventory(UI::Canvas& ui) const {
+const std::vector<ChronoSystem::CraftFit>& ChronoSystem::CraftFits() const {
+	const auto& c = battle_.craft;
+	const BattleWeapon weapon = CraftedWeapon();
+	std::string key = std::to_string(c.bags.size());
+	for (int i = 0; i < weapon.filled; ++i)
+		key += "|" + weapon.ids[size_t(i)];
+	if (key == craftFitKey_ && craftFit_.size() == c.bags.size())
+		return craftFit_;
+	craftFitKey_ = key;
+	craftFit_.assign(c.bags.size(), {});
+	if (weapon.filled >= CraftParts)
+		return craftFit_;
+	for (size_t i = 0; i < c.bags.size(); ++i) {
+		BattleWeapon next = weapon;
+		next.ids[size_t(weapon.filled)] = c.bags[i].id;
+		next.actions[size_t(weapon.filled)] = c.bags[i].action;
+		next.big[size_t(weapon.filled)] = c.bags[i].big;
+		next.filled = weapon.filled + 1;
+		const MotifChoice mc = WeaponMotif(next);
+		craftFit_[i] = {mc.motif, mc.motif >= 0 ? mc.slotOf[size_t(weapon.filled)] : -1};
+	}
+	return craftFit_;
+}
+
+// zoomOnly: 選んでいる升を大きく描き直すだけ (呼ぶ側が OnTop の中で呼ぶ: レンダラーは文字を全部の絵の後に描くので、
+// 普通に重ねると、下になったまわりの升の数の文字が透けて見える)
+void ChronoSystem::DrawWeaponCraftInventory(UI::Canvas& ui, bool zoomOnly) const {
 	using namespace UI::Scale;
 	const auto& b = battle_;
 	const auto& c = b.craft;
@@ -324,22 +486,44 @@ void ChronoSystem::DrawWeaponCraftInventory(UI::Canvas& ui) const {
 	const CraftGrid grid = CraftGridFor(n);
 	const float t = c.age;
 	// ---- 左: 集めた物 (cm に変えたあとは薄く) ----
-	Plate(ui, {40, 130, 710, 436}, Cream);
-	ui.Text(c.step == 0 ? "集めた物" : "集めた物 → cm", 56, 136, 22, Black, Jp);
-	for (int i = 0; i < n; ++i) {
+	if (!zoomOnly)
+		Plate(ui, {40, 130, 710, 436}, Cream);
+	// (目の誘導の間は、この枠に やること を大きく書く: DrawCraftGuide)
+	if (c.step == 2 && c.guide > 0)
+		return;
+	if (!zoomOnly)
+		ui.Text(c.step == 0 ? "集めた物" : "集めた物 → cm", 56, 136, 22, Black, Jp);
+	// 性質でさがす: 集めた物にある性質の印を並べる。光らせている性質 (と、マウスを乗せた性質) は濃く、ほかは薄く
+	const int filter = c.step == 0 ? c.traitFilter : -1;
+	if (c.step == 0 && !zoomOnly) {
+		const auto traits = CraftFilterTraits(c);
+		ui.Text("性質でさがす", kFilterX - 104, kFilterY + 3, 16, UI::WithAlpha(Black, .6f), Jp);
+		for (int i = 0; i < int(traits.size()); ++i) {
+			const auto r = CraftFilterChip(i);
+			const int tr = traits[size_t(i)];
+			const bool on = filter == tr, hover = !UI::UsingPad() && ui.Hover(r);
+			TraitBadge(ui, tr, r, filter < 0 || on || hover ? 1.f : .35f);
+			if (on || hover)
+				ui.RoundedRing(UI::Coach::Grow(r, 2), on ? Black : UI::WithAlpha(Black, .5f), 7);
+		}
+	}
+	// 升 1 つを r に描く (選んでいる升は最後に大きく描き直すので、ここでは飛ばす)
+	const int zoom = c.step == 0 && n > 0 && grid.cell < 80 ? std::clamp(c.cursor, 0, n - 1) : -1;
+	auto drawCell = [&](int i, UI::Rect r) {
 		const auto& bag = c.bags[size_t(i)];
-		const auto r = CraftCellRect(grid, i);
 		const int left = int(bag.items.size()) - c.used[size_t(i)];
 		const float pop = Overshoot((t - float(i) * .015f) / .25f);
 		if (pop <= 0)
-			continue;
+			return;
 		// (変える演出: 升ごとに少しずつ遅れて、絵が縮んで消える。残りの無い升はそのまま)
 		const float gone = c.step == 0 || left <= 0 ? 0.f
 		                   : c.step == 1            ? std::clamp(ConvertProgress(c.stepAge, i, n) * 1.6f, 0.f, 1.f)
 		                                            : 1.f;
 		const float shrink = pop * (1 - .7f * gone);
 		const UI::Rect art{
-		    r.x + r.w * .5f * (1 - shrink) + 4, r.y + r.h * .5f * (1 - shrink) + 4, r.w * shrink - 8, r.h * shrink - 8};
+		    r.x + r.w * .5f * (1 - shrink) + 2, r.y + r.h * .5f * (1 - shrink) + 2, r.w * shrink - 4, r.h * shrink - 4};
+		// (印・点・数の大きさは升に合わせる: 小さな升で大きな印をのせると、絵がほとんど隠れる)
+		const float mark = std::clamp(r.w * .27f, 12.f, 17.f), dot = mark * .26f;
 		const bool lit = left > 0 && gone < 1;
 		ui.Rounded(r, lit ? White : UI::WithAlpha(Black, .12f), 10);
 		const std::string image = ImageOf(bag.id);
@@ -348,22 +532,63 @@ void ChronoSystem::DrawWeaponCraftInventory(UI::Canvas& ui) const {
 		// 点 (大きさ) と残りの数 (変えたあとは 0)
 		const int value = CraftBagValue(bag, b.unit);
 		for (int k = 0; k < value; ++k)
-			ui.Dot(r.x + 9 + float(k) * 11, r.y + 9, 4.5f, lit ? Red : UI::WithAlpha(Red, .35f));
+			ui.Dot(r.x + dot + 4 + float(k) * dot * 2.4f, r.y + dot + 4, dot, lit ? Red : UI::WithAlpha(Red, .35f));
+		// (残りの数は右下の小さな札。1 つしか無い物も「x1」と出す)
 		const std::string count = "x" + std::to_string(gone >= 1 ? 0 : left);
-		const float cw = ui.Width(count, 18, Num) + 8;
-		ui.Fill({r.x + r.w - cw - 2, r.y + r.h - 22, cw, 20}, lit ? Black : UI::WithAlpha(Black, .4f));
-		ui.Text(count, r.x + r.w - cw + 2, r.y + r.h - 25, 18, Yellow, Num);
-		if (i == c.cursor && c.step == 0) {
-			ui.RoundedRing({r.x - 3, r.y - 3, r.w + 6, r.h + 6}, Red, 12);
-			ui.RoundedRing({r.x - 1, r.y - 1, r.w + 2, r.h + 2}, Red, 11);
+		const float countSize = mark, cw = ui.Width(count, countSize, Num) + 6, ch = mark + 1;
+		ui.Fill({r.x + r.w - cw - 1, r.y + r.h - ch - 1, cw, ch}, lit ? Black : UI::WithAlpha(Black, .4f));
+		ui.TextMid(count, r.x + r.w - cw + 2, r.y + r.h - 1 - ch * .5f, countSize, Yellow, Num);
+		// 性質の印 (右上に縦に。1 文字の色の四角): どの物にどの性質があるか、升を見るだけで分かるように
+		// (左上は大きさの点、右下は残りの数なので、空いている右上に置く)
+		if (c.step == 0) {
+			// (下の数の札にかからない所まで。入りきらない性質は升を選ぶと下の説明に出る)
+			float my = r.y + 2;
+			for (FuseTrait tr : FuseTraitsOf(bag.action, bag.big))
+				if (tr != FuseTrait::Count && my + mark <= r.y + r.h - mark - 2) {
+					TraitBadge(ui, int(tr), {r.x + r.w - mark - 2, my, mark, mark});
+					my += mark + 1;
+				}
 		}
+		// 性質でさがしている間: その性質を持つ物は性質の色の縁、持たない物は薄くする
+		if (filter >= 0) {
+			if (CraftBagHasTrait(bag, filter)) {
+				ui.RoundedRing({r.x - 2, r.y - 2, r.w + 4, r.h + 4}, TraitColor(filter), 11);
+				ui.RoundedRing({r.x - 1, r.y - 1, r.w + 2, r.h + 2}, TraitColor(filter), 10);
+				ui.RoundedRing(r, TraitColor(filter), 10);
+			} else
+				ui.Rounded(r, UI::WithAlpha(Cream, .78f), 10);
+		}
+		if (i == c.cursor && c.step == 0) {
+			// (性質でさがしている間は、光った物の性質の色の縁と見分けられるよう、選んでいる升は黒い太い縁にする。
+			// 縁は升の間のすき間 (3px) の中に収める)
+			const Engine::Vector4 ring = filter >= 0 ? Black : Red;
+			for (float g = filter >= 0 ? 0.f : 1.f; g <= 3; g += filter >= 0 ? 1.f : 2.f)
+				ui.RoundedRing({r.x - g, r.y - g, r.w + 2 * g, r.h + 2 * g}, ring, 10 + g);
+		}
+	};
+	// 選んでいる升: 物が多くて升が小さいときは、まわりの升にかぶせて大きく描く (絵と性質の印を見やすく)。
+	// 枠 (左の板) からはみ出さないよう寄せる
+	if (zoomOnly) {
+		if (zoom < 0)
+			return;
+		const auto r = CraftCellRect(grid, zoom);
+		const float size = std::max(84.f, r.w * 1.6f);
+		const float x = std::clamp(r.x + r.w * .5f - size * .5f, 48.f, 742.f - size),
+		            y = std::clamp(r.y + r.h * .5f - size * .5f, 170.f, 560.f - size);
+		ui.Rounded({x + 3, y + 5, size, size}, UI::WithAlpha(Black, .25f), 12);
+		drawCell(zoom, {x, y, size, size});
+		return;
 	}
-	// 割り振る間: 変えたことが分かるように、升の上に一言
-	if (c.step == 2) {
+	for (int i = 0; i < n; ++i)
+		if (i != zoom)
+			drawCell(i, CraftCellRect(grid, i));
+	// 割り振る間: 変えたことが分かるように、升の上に一言 (目の誘導の間は、誘導の札と重なるので出さない)
+
+	if (c.step == 2 && c.guide == 0) {
 		const std::string text = "材料の 3 つ以外は、全部で " + std::to_string(c.energy) + "cm になった！";
 		const float w = ui.Width(text, 22, Jp) + 36;
 		ui.Rounded({395 - w * .5f, 520, w, 40}, UI::WithAlpha(Black, .78f), 10);
-		ui.Text(text, 395 - w * .5f + 18, 526, 22, Yellow, Jp);
+		ui.TextMid(text, 395 - w * .5f + 18, 540, 22, Yellow, Jp);
 	}
 }
 
@@ -468,39 +693,104 @@ void ChronoSystem::DrawWeaponCraftSelection(UI::Canvas& ui, int filled) const {
 		const std::string top = c.noticeAge < 2 ? c.notice
 		                        : c.step == 1   ? std::string("集めた物を cm に変えています…")
 		                                        : std::string("レベルが上がると強くなる");
-		ui.Text(top, 330, 590, 17, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
+		ui.Text(top, 330, 587, 17, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
 		// (操作はキーの絵で出す。マウスでは − ＋ のボタンも押せる)
 		if (c.step == 1)
 			CraftPrompts(ui, {{kKeySkip, "飛ばす"}}, 330, 616, 15);
 		else {
-			CraftPrompts(ui, {{kKeyBoost, "割り振る", pad ? "" : "− ＋ でも"}, {kKeyRow, "行を選ぶ"}}, 330, 612, 15);
-			CraftPrompts(ui, {{kKeyRemove, "材料選びに戻る"}, {kKeyDecide, "挑戦", DecideHow()}}, 330, 644, 15);
+			// (2 行の操作は、下の巻尺 (kTapeTop) にかからないよう詰めて置く: キーの絵の高さは 14 x 1.55)
+			CraftPrompts(
+			    ui,
+			    {{kKeyBoost, "割り振る", pad ? "" : "− ＋ でも"}, {kKeyRow, "行を選ぶ"}, {kKeyFilter, "性質を見る"}},
+			    330, 607, 14);
+			CraftPrompts(ui, {{kKeyRemove, "材料選びに戻る"}, {kKeyDecide, "挑戦", DecideHow()}}, 330, 634, 14);
 		}
 		return;
 	}
-	if (n > 0) {
+	// 1 行目: 物の名前・1 つの cm・どこに入るか (右寄せ)。2〜3 行目: 性質ごとに、印・名前・その性質 1 つで何が起きるか。
+	// 「性質でさがす」の印にマウスを乗せている間は、その性質の説明と、持っている物の数を出す
+	int hoverTrait = -1, holders = 0;
+	if (!UI::UsingPad()) {
+		const auto list = CraftFilterTraits(c);
+		for (int i = 0; i < int(list.size()); ++i)
+			if (ui.Hover(CraftFilterChip(i)))
+				hoverTrait = list[size_t(i)];
+	}
+	auto traitLine = [&](int tr, float y) {
+		TraitBadge(ui, tr, {56, y + 1, 22, 22});
+		const std::string name = FuseTraitName(FuseTrait(tr));
+		ui.TextMid(name, 86, y + 12, 18, TraitInk(tr), Jp);
+		// (長い説明は板 (右端 734) からはみ出さないよう小さくする)
+		const std::string effect = FuseTraitEffect(FuseTrait(tr));
+		const float ex = 86 + ui.Width(name, 18, Jp) + 12, room = 734 - ex, full = ui.Width(effect, 17, Jp);
+		const float es = full <= room ? 17.f : (std::max)(11.f, 17.f * room / full);
+		ui.TextMid(effect, ex, y + 12, es, Black, Jp);
+	};
+	if (hoverTrait >= 0) {
+		for (const auto& bag : c.bags)
+			holders += CraftBagHasTrait(bag, hoverTrait) ? 1 : 0;
+		ui.Text("性質でさがす", 56, 590, 24, Black, Jp);
+		const std::string count = std::to_string(holders) + " 種類の物が持っている (クリックで光らせる)";
+		ui.Text(count, 734 - ui.Width(count, 15, Jp), 597, 15, UI::WithAlpha(Black, .6f), Jp);
+		traitLine(hoverTrait, 624);
+	} else if (n > 0) {
 		const auto& bag = c.bags[size_t(std::clamp(c.cursor, 0, n - 1))];
-		const auto traits = FuseTraitsOf(bag.action);
-		std::string text;
-		for (FuseTrait tr : traits)
-			if (tr != FuseTrait::Count)
-				text += (text.empty() ? "" : "・") + std::string(FuseTraitName(tr));
-		if (text.empty())
-			text = "なし (大きさだけ)";
-		ui.Text(NameOf(bag.id), 56, 590, 28, Black, Jp);
-		ui.Text("性質: " + text, 56 + ui.Width(NameOf(bag.id), 28, Jp) + 18, 600, 20, Black, Jp);
+		const std::string name = NameOf(bag.id);
+		ui.Text(name, 56, 588, 24, Black, Jp);
 		// (材料にしなければ、1 つで何 cm になるか)
 		const std::string worth = "1 つ " + std::to_string(CraftBagValue(bag, b.unit)) + "cm";
-		ui.Text(worth, 734 - ui.Width(worth, 18, Jp), 600, 18, UI::WithAlpha(Black, .6f), Jp);
-		const std::string where = c.noticeAge < 2 ? c.notice
+		const float nameEnd = 56 + ui.Width(name, 24, Jp) + 10;
+		ui.Text(worth, nameEnd, 597, 15, UI::WithAlpha(Black, .55f), Jp);
+		// (入れたら姿のどの枠になるか: 今の材料にこの物を足して当てはめる。姿が変わるなら、変わった後の姿で書く)
+		std::string into = std::string("→ 「") + CraftPartRole(filled) + "」として混ぜる";
+		if (filled < CraftParts && c.noticeAge >= 2) {
+			BattleWeapon next = CraftedWeapon();
+			next.ids[size_t(filled)] = bag.id;
+			next.actions[size_t(filled)] = bag.action;
+			next.big[size_t(filled)] = bag.big;
+			next.filled = filled + 1;
+			const MotifChoice mc = WeaponMotif(next);
+			const int slot = mc.slotOf[size_t(filled)];
+			if (mc.motif >= 0 && slot >= 0)
+				into = "→ " + Motifs()[size_t(mc.motif)].name + "の「" +
+				       Motifs()[size_t(mc.motif)].slots[size_t(slot)].name + "」になる";
+			else if (mc.motif >= 0)
+				into = "→ 形には使わない (性質だけ混ざる)";
+		}
+		// (性質でさがしている間は、どの性質でさがしているかと、持っている物の数)
+		int finders = 0;
+		if (c.traitFilter >= 0)
+			for (const auto& other : c.bags)
+				finders += CraftBagHasTrait(other, c.traitFilter) ? 1 : 0;
+		const std::string where = c.noticeAge < 2      ? c.notice
+		                          : c.traitFilter >= 0 ? std::string("「") + FuseTraitName(FuseTrait(c.traitFilter)) +
+		                                                     "」でさがし中 (" + std::to_string(finders) + " 種類)"
 		                          : filled < CraftParts
-		                              ? std::string("→ 「") + CraftPartRole(filled) + "」として混ぜる"
+		                              ? into
 		                              : std::string("材料がそろった！「決定」で残りの物を全部 cm に変える");
-		ui.Text(where, 56, 630, 20, c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
+		const float room = 734 - (nameEnd + ui.Width(worth, 15, Jp) + 16);
+		const float whereSize = ui.Width(where, 16, Jp) <= room ? 16.f : 13.f;
+		ui.Text(
+		    where, 734 - ui.Width(where, whereSize, Jp), 596 + (16 - whereSize) * .5f, whereSize,
+		    c.noticeAge < 2 ? UI::WithAlpha(Black, .6f) : Red, Jp);
+		float y = 618;
+		for (FuseTrait tr : FuseTraitsOf(bag.action, bag.big))
+			if (tr != FuseTrait::Count) {
+				traitLine(int(tr), y);
+				y += 26;
+			}
+		if (y == 618)
+			ui.Text(
+			    "性質なし: 混ぜても大きさだけ。cm にすると強化に使える", 56, 620, 17, UI::WithAlpha(Black, .6f), Jp);
 	}
 	CraftPrompts(
-	    ui, {{kKeyAdd, "入れる"}, {kKeyRemove, "1 つ戻す"}, {kKeyAuto, "おまかせ"}, {kKeyDecide, "決定", DecideHow()}},
-	    56, 660, 16);
+	    ui,
+	    {{kKeyAdd, "入れる"},
+	     {kKeyRemove, "1 つ戻す"},
+	     {kKeyAuto, "おまかせ"},
+	     {kKeyFilter, "性質でさがす"},
+	     {kKeyDecide, "決定", DecideHow()}},
+	    56, 672, 14);
 }
 
 void ChronoSystem::DrawWeaponCraftSockets(UI::Canvas& ui, const BattleWeapon& weapon) const {
@@ -520,6 +810,25 @@ void ChronoSystem::DrawWeaponCraftSockets(UI::Canvas& ui, const BattleWeapon& we
 	ui.Text(
 	    filled > 0 ? weapon.name : std::string("（材料を 3 つ入れてね）"), kCard.x + 18, kCard.y + 10,
 	    filled > 0 && ui.Width(weapon.name, 22, Jp) > 430 ? 18.f : 22.f, Black, Jp);
+	// 姿の型紙の枠の名前: 入れた物はその物が入った枠 (翼・胴…)、空いた所はまだ埋まっていない枠 (「?」付き)
+	const MotifChoice motifChoice = WeaponMotif(weapon);
+	std::array<std::string, CraftParts> slotLabel{};
+	if (motifChoice.motif >= 0) {
+		const auto& m = Motifs()[size_t(motifChoice.motif)];
+		std::vector<bool> used(m.slots.size(), false);
+		for (int part = 0; part < filled; ++part)
+			if (const int sl = motifChoice.slotOf[size_t(part)]; sl >= 0) {
+				slotLabel[size_t(part)] = m.slots[size_t(sl)].name;
+				used[size_t(sl)] = true;
+			}
+		size_t open = 0;
+		for (int part = filled; part < CraftParts; ++part) {
+			while (open < m.slots.size() && used[open])
+				++open;
+			if (open < m.slots.size())
+				slotLabel[size_t(part)] = m.slots[open++].name + "?";
+		}
+	}
 	for (int part = 0; part < CraftParts; ++part) {
 		const auto s = CraftSocket(part);
 		const bool has = part < filled;
@@ -530,10 +839,19 @@ void ChronoSystem::DrawWeaponCraftSockets(UI::Canvas& ui, const BattleWeapon& we
 			if (!image.empty())
 				ui.Photo(image, {s.x + 5, s.y + 5, s.w - 10, s.h - 10});
 		} else
-			ui.Text("?", s.x + s.w * .5f - 8, s.y + 10, 32, UI::WithAlpha(Black, .3f), Num);
-		ui.Text(CraftPartRole(part), s.x + 4, s.y + s.h + 2, 14, Black, Jp);
+			ui.TextIn("?", s, 32, UI::WithAlpha(Black, .3f), Num);
+		// (下の名前: 姿の型紙に当てはまれば、姿の中での枠の名前 (入れた物は赤・まだ空いた枠は薄く「?」付き)。
+		//  本体は「本体・胴」のように両方。当てはまらなければ 本体・材料)
+		const std::string& slot = slotLabel[size_t(part)];
+		if (slot.empty())
+			ui.Text(CraftPartRole(part), s.x + 4, s.y + s.h + 2, 14, Black, Jp);
+		else {
+			const std::string label = part == 0 ? std::string(CraftPartRole(0)) + "・" + slot : slot;
+			ui.Text(label, s.x + 4, s.y + s.h + 2, 14, has ? Red : UI::WithAlpha(Black, .45f), Jp);
+		}
+
 		if (part + 1 < CraftParts)
-			ui.Text("+", s.x + s.w + 2, s.y + 18, 20, Black, Num);
+			ui.TextMid("+", s.x + s.w + 2, s.y + s.h * .5f, 20, Black, Num);
 	}
 }
 
@@ -543,7 +861,7 @@ void ChronoSystem::DrawWeaponCraftPreview(UI::Canvas& ui, const BattleWeapon& we
 	// 形の見本: 実際のスライムが今の材料の形になって、この窓に映る (TickCraftPreview・CraftPreviewCamera)。窓は枠と名前だけ描く
 	ui.RoundedRing(kPreview, Black, 6);
 	ui.Fill({kPreview.x, kPreview.y, 76, 22}, Black);
-	ui.Text("変形の形", kPreview.x + 6, kPreview.y + 2, 15, White, Jp);
+	ui.TextMid("変形の形", kPreview.x + 6, kPreview.y + 11, 15, White, Jp);
 	if (filled <= 0)
 		ui.Text("材料を入れると変形", kPreview.x + 8, kPreview.y + kPreview.h - 24, 14, White, Jp);
 	else if (!UI::UsingPad())
@@ -578,11 +896,14 @@ void ChronoSystem::DrawWeaponCraftPreview(UI::Canvas& ui, const BattleWeapon& we
 void ChronoSystem::DrawWeaponCraftTraits(UI::Canvas& ui, const BattleWeapon& weapon) const {
 	using namespace UI::Scale;
 	const int filled = weapon.filled;
-	// 性質名と、レベルが2以上の場合の倍率を表示する。
+	// 性質名と、レベルが2以上の場合の倍率を表示する。マウスを乗せた性質は、下の説明でその性質の句だけを濃く残す
 	float x = kCard.x + 16, y = kCard.y + 140;
 	ui.Text("性質", x, y, 17, Black, Jp);
+	ui.Text("(色が説明の色)", x + 42, y + 3, 13, UI::WithAlpha(Black, .45f), Jp);
 	y += 26;
 	bool any = false;
+	int hover = -1;
+	std::vector<std::pair<int, UI::Rect>> chips;
 	for (int tr = 0; tr < FuseTraitCount; ++tr) {
 		const int level = weapon.lv[size_t(tr)];
 		if (level <= 0)
@@ -596,29 +917,129 @@ void ChronoSystem::DrawWeaponCraftTraits(UI::Canvas& ui, const BattleWeapon& wea
 			x = kCard.x + 16;
 			y += 30;
 		}
-		ui.Rounded({x, y, w, 25}, TraitColor(tr), 7);
-		ui.Text(label, x + 7, y + 2, 15, White, Jp);
+		const UI::Rect chip{x, y, w, 25};
+		if (!UI::UsingPad() && ui.Hover(chip))
+			hover = tr;
+		chips.push_back({tr, chip});
+		ui.Rounded(chip, TraitColor(tr), 7);
+		ui.TextMid(label, x + 7, y + 12.5f, 15, TraitChipInk(tr), Jp);
 		x += w + 6;
 	}
+	// マウスを乗せていなければ、X・Tab で選んだ性質 (割り振りの間)。選んでいる印は黒い縁で囲む
+	if (hover < 0 && battle_.craft.step == 2 && battle_.craft.cardTrait >= 0 &&
+	    weapon.lv[size_t(battle_.craft.cardTrait)] > 0)
+		hover = battle_.craft.cardTrait;
+	for (const auto& [tr, chip] : chips)
+		if (tr == hover)
+			ui.RoundedRing(UI::Coach::Grow(chip, 2), Black, 8);
 	if (!any)
 		ui.Text(filled > 0 ? "性質なし" : "材料を入れると並ぶ", kCard.x + 16, y, 15, UI::WithAlpha(Black, .5f), Jp);
-	// どう動くか (性質から作る説明)。見本の窓の左の幅で、言葉の切れ目で行を分ける (強化の行の上まで)
+	// どう動くか (性質から作る説明)。句ごとに、その句を生んだ性質の色で書く (撃ち方・体の特徴は黒)。
+	// 見本の窓の左の幅で、句の切れ目で行を分ける (強化の行の上まで)
 	if (filled > 0) {
-		const auto words = FuseWeaponDescriptionPhrases(weapon.lv);
-		const float width = kPreview.x - 8 - (kCard.x + 16), size = 15, step = 20, bottom = kPreview.y + kPreview.h;
-		std::vector<std::string> lines(1);
-		for (size_t i = 0; i < words.size(); ++i) {
-			const std::string w = words[i] + (i + 1 < words.size() ? "、" : "");
-			if (!lines.back().empty() && ui.Width(lines.back() + w, size, Jp) > width)
-				lines.emplace_back();
-			lines.back() += w;
+		const float left = kCard.x + 16, width = kPreview.x - 8 - left, size = 15, step = 20,
+		            bottom = kPreview.y + kPreview.h;
+		float ly = y + 36, lx = left;
+		// 文を流し込む: 今の行に入らなければ次の行へ。1 行に入りきらない長い文は、1 文字ずつ足してはみ出す前で行を替える
+		// (見本の窓にかからないよう、どの文も width の中に収める。下端を越える行は描かない)
+		auto flow = [&](const std::string& text, const Engine::Vector4& ink) {
+			const float whole = ui.Width(text, size, Jp);
+			if (lx + whole <= left + width) {
+				if (ly + step <= bottom)
+					ui.Text(text, lx, ly, size, ink, Jp);
+				lx += whole;
+				return;
+			}
+			if (lx > left && whole <= width) {
+				lx = left;
+				ly += step;
+				if (ly + step <= bottom)
+					ui.Text(text, lx, ly, size, ink, Jp);
+				lx += whole;
+				return;
+			}
+			std::string line;
+			for (size_t at = 0; at < text.size();) {
+				const unsigned char lead = (unsigned char)text[at];
+				const size_t len = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+				const std::string ch = text.substr(at, len);
+				if (lx + ui.Width(line + ch, size, Jp) > left + width && (!line.empty() || lx > left)) {
+					if (!line.empty() && ly + step <= bottom)
+						ui.Text(line, lx, ly, size, ink, Jp);
+					line.clear();
+					lx = left;
+					ly += step;
+				}
+				line += ch;
+				at += len;
+			}
+			if (ly + step <= bottom)
+				ui.Text(line, lx, ly, size, ink, Jp);
+			lx += ui.Width(line, size, Jp);
+		};
+		// 性質の印に乗せている間: 1 行目に、その性質 1 つで何が起きるか
+		if (hover >= 0) {
+			const std::string head = std::string(FuseTraitName(FuseTrait(hover))) + ": ";
+			ui.Text(head, lx, ly, size, TraitInk(hover), Jp);
+			lx += ui.Width(head, size, Jp);
+			flow(FuseTraitEffect(FuseTrait(hover)), Black);
+			lx = left;
+			ly += step + 6;
 		}
-		float ly = y + 36;
-		for (const auto& l : lines) {
+		auto phrases = FuseWeaponDescription(weapon.lv);
+		// 完全版の特別仕様: 撃ち方の説明の代わりに出す (消防車は弾を撃たないので、ほかの説明も出さない)
+		// (長い 1 つの言葉は折り返せないので、短く区切る)
+		// (飛行機・ロケット・海賊船・新幹線・魔法使いは撃ち方の説明 (先頭) を入れ替え、性質の説明は残す。
+		//  消防車・ドラゴンは弾を撃たないので、ほかの説明も出さない。ロボットの腕はパンチを足す)
+		auto replaceHead = [&](std::vector<FusePhrase> head) {
+			if (!phrases.empty())
+				phrases.erase(phrases.begin());
+			phrases.insert(phrases.begin(), head.begin(), head.end());
+		};
+		switch (weapon.special) {
+		case KitPlane:
+			replaceHead(
+			    {{"【特別仕様】いつも空を飛ぶ"},
+			     {"Space で上昇"},
+			     {"Shift で下降"},
+			     {"速く動いて"},
+			     {"正面へ拡散弾を撃つ"}});
+			break;
+		case KitFireTruck:
+			phrases = {{"【特別仕様】押し続けると放水して"}, {"水の当たった積み木を"}, {"次々に壊す"}};
+			break;
+		case KitDragon:
+			phrases = {{"【特別仕様】押し続けると口から炎を吹いて"}, {"前の積み木を燃やして壊す"}};
+			break;
+		case KitRocket:
+			replaceHead({{"【特別仕様】大きなロケット弾を 1 発"}, {"速くまっすぐ飛んで"}, {"大きく爆発する"}});
+			break;
+		case KitPirate:
+			replaceHead({{"【特別仕様】大砲の玉を横に並べて撃ち"}, {"落ちた所で爆発する"}});
+			break;
+		case KitTrain:
+			replaceHead({{"【特別仕様】車両のように連なった弾が"}, {"まっすぐ走り"}, {"当たると次々に跳び移る"}});
+			break;
+		case KitWizard:
+			replaceHead({{"【特別仕様】光の弾が"}, {"近くの積み木を追いかける"}});
+			break;
+		default:
+			break;
+		}
+		if (weapon.punch > 0)
+			phrases.insert(
+			    phrases.begin(),
+			    {weapon.punch >= 1 ? "【特別仕様】歩くロボット。撃つたびに強いパンチ" : "腕でパンチ (少し)"});
+		for (size_t i = 0; i < phrases.size(); ++i) {
+			const auto& p = phrases[i];
+			const std::string w = p.text + (i + 1 < phrases.size() ? "、" : "");
 			if (ly + step > bottom)
 				break;
-			ui.Text(l, kCard.x + 16, ly, size, Black, Jp);
-			ly += step;
+			const int tr = p.trait == FuseTrait::Count ? -1 : int(p.trait);
+			Engine::Vector4 ink = tr >= 0 ? TraitInk(tr) : Black;
+			if (hover >= 0 && tr != hover)
+				ink = UI::WithAlpha(Black, .22f);
+			flow(w, ink);
 		}
 	}
 }
@@ -640,7 +1061,8 @@ void ChronoSystem::DrawWeaponCraftBoosts(UI::Canvas& ui, const BattleWeapon& wea
 		if (active)
 			ui.RoundedRing(row, Red, 8);
 		const Engine::Vector4 ink = open ? Black : UI::WithAlpha(Black, .4f);
-		ui.Text(CraftBoostName(k), row.x + 8, row.y + 8, 19, ink, Jp);
+		// (名前・Lv・今の値は、行の上下の真ん中にそろえる)
+		ui.TextMid(CraftBoostName(k), row.x + 8, row.y + row.h * .5f, 19, ink, Jp);
 		// − と ＋ (押せないときは薄く)
 		// (記号は文字ではなく線で描く: 小さくならないように)
 		auto button = [&](UI::Rect r, bool plus, bool can) {
@@ -657,7 +1079,7 @@ void ChronoSystem::DrawWeaponCraftBoosts(UI::Canvas& ui, const BattleWeapon& wea
 		// レベル (上がった瞬間は大きく光る)
 		const float flash = std::clamp(1 - c.levelFlash[size_t(k)] / .45f, 0.f, 1.f);
 		const std::string lv = full ? "MAX" : "Lv" + std::to_string(level);
-		ui.Text(lv, row.x + 92, row.y + 6 - 3 * flash, 22 + 6 * flash, full ? Red : flash > 0 ? Red : ink, Num);
+		ui.TextMid(lv, row.x + 92, row.y + row.h * .5f, 22 + 6 * flash, full ? Red : flash > 0 ? Red : ink, Num);
 		// 次のレベルまでの貯め (バー) と「あと何」
 		const UI::Rect bar{row.x + 150, row.y + 10, 110, 10};
 		const int from = CraftLevelNeed(level, cap), to = CraftLevelNeed(level + 1, cap);
@@ -681,18 +1103,20 @@ void ChronoSystem::DrawWeaponCraftBoosts(UI::Canvas& ui, const BattleWeapon& wea
 		const char* unit = "";
 		if (k == 0) {
 			// (撃ち方の数に足した、1 回で撃つ数)
-			snprintf(value, sizeof(value), "%d", FuseShotCount(FusePatternOf(weapon.lv), points, cap));
+			snprintf(value, sizeof(value), "%d", FuseShotCount(weapon.lv, points, cap, weapon.special));
+
 			unit = "発";
 		} else if (k == 1) {
-			snprintf(value, sizeof(value), "x%.1f", CraftPower(points, cap));
+			snprintf(value, sizeof(value), "x%.2f", CraftPower(points, cap, weapon.special));
 		} else {
-			const float iv = CraftInterval(points, weapon.lv[size_t(FuseTrait::Heavy)], cap) *
-			                 FusePatternInterval(FusePatternOf(weapon.lv));
-			snprintf(value, sizeof(value), "%.1f", 1 / iv);
+			const float iv = CraftInterval(points, weapon.lv[size_t(FuseTrait::Heavy)], cap, weapon.special) *
+			                 FusePatternInterval(FusePatternOf(weapon.lv)) * FuseIntervalScale(weapon.lv);
+
+			snprintf(value, sizeof(value), "%.2f", 1 / iv);
 			unit = "回/秒";
 		}
-		ui.Text(value, row.x + 272, row.y + 3, 24, ink, Num);
-		ui.Text(unit, row.x + 274 + ui.Width(value, 24, Num), row.y + 12, 14, ink, Jp);
+		ui.TextMid(value, row.x + 272, row.y + row.h * .5f, 24, ink, Num);
+		ui.TextMid(unit, row.x + 274 + ui.Width(value, 24, Num), row.y + row.h * .5f + 4, 14, ink, Jp);
 	}
 }
 
@@ -718,10 +1142,132 @@ void ChronoSystem::DrawWeaponCraft(GameContext& ctx) {
 	if (c.step == 1)
 		return;
 	DrawWeaponCraftButtons(ui, weapon);
-	// 初めての説明 (升の数などの文字も含めて、一番上に重ねる)
+	// 初めての説明 (升の数などの文字も含めて、一番上に重ねる)。選んでいる升の拡大は、その下の一番上
 	{
 		UI::Coach::OnTop top(ctx.renderer);
+		DrawWeaponCraftInventory(ui, true);
+		DrawCraftGuide(ui);
 		DrawCraftCoach(ui);
+	}
+}
+
+namespace {
+// holes の外を暗くする (窓を何個でも開けられる Dim)。窓の縁で画面を升に切り、窓の外の升を横につなげて塗る
+void DimAround(UI::Canvas& ui, const std::vector<UI::Rect>& holes, float alpha) {
+	if (alpha <= 0)
+		return;
+	std::vector<float> xs{-400, 1680}, ys{-400, 1120};
+	for (const auto& h : holes) {
+		xs.insert(xs.end(), {h.x, h.x + h.w});
+		ys.insert(ys.end(), {h.y, h.y + h.h});
+	}
+	std::sort(xs.begin(), xs.end());
+	xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
+	std::sort(ys.begin(), ys.end());
+	ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+	const Engine::Vector4 color{0, 0, 0, alpha};
+	for (size_t j = 0; j + 1 < ys.size(); ++j) {
+		const float cy = (ys[j] + ys[j + 1]) * .5f;
+		size_t run = SIZE_MAX;
+		for (size_t i = 0; i + 1 < xs.size(); ++i) {
+			const float cx = (xs[i] + xs[i + 1]) * .5f;
+			bool inside = false;
+			for (const auto& h : holes)
+				inside = inside || (cx > h.x && cx < h.x + h.w && cy > h.y && cy < h.y + h.h);
+			if (!inside && run == SIZE_MAX)
+				run = i;
+			if ((inside || i + 2 == xs.size()) && run != SIZE_MAX) {
+				const float right = inside ? xs[i] : xs[i + 1];
+				ui.Fill({xs[run], ys[j], right - xs[run], ys[j + 1] - ys[j]}, color);
+				run = SIZE_MAX;
+			}
+		}
+	}
+}
+} // namespace
+
+// 強化の説明のあとの目の誘導 (触れる)。ほかの UI の上に札を重ねないよう、やることは左の大きい枠 (誘導の間は
+// 集めた物の升を出さない) に大きく書き、照らす所には番号の丸だけを付ける。
+//   割り振る間: ① のこりの cm (巻尺) ・② 強化の行 (巻尺)・③ 見本の窓 (赤い縁) を明るく残す
+//   使い切ったら: 「これで挑戦」のボタンだけを明るく残す
+void ChronoSystem::DrawCraftGuide(UI::Canvas& ui) const {
+	namespace S = UI::Scale;
+	namespace C = UI::Coach;
+	const auto& c = battle_.craft;
+	if (c.guide <= 0 || c.step != 2 || coach_.hint != 0)
+		return;
+	auto text = [](const char* key) -> const std::string& {
+		return Data::Text("ui_text.json", std::string("tutorial.") + key);
+	};
+	const float t = c.guideAge, fade = S::Clamp01(t / .3f), wave = std::sin(c.age * 6);
+	// 番号の丸 (赤に白の数字、黒い縁)
+	auto badge = [&](float x, float y, int number, float r) {
+		ui.Dot(x, y, r + 2.5f, S::Black);
+		ui.Dot(x, y, r, S::Red);
+		const std::string n = std::to_string(number);
+		const float size = r * 1.35f;
+		// (Anton の数字は、渡した y の下 .21〜.77 に描かれるので、その真ん中を丸の中心に合わせる)
+		ui.TextMid(n, x - ui.Width(n, size, S::Num) * .5f, y, size, S::White, S::Num);
+	};
+	const UI::Rect board{40, 130, 710, 436}, energy = C::Grow({40, 584, 710, 116}, 2);
+	const UI::Rect boosts{
+	    CraftBoostRow(0).x - 6, CraftBoostRow(0).y + 1, CraftBoostRow(0).w + 12,
+	    CraftBoostRow(2).y + CraftBoostRow(2).h - CraftBoostRow(0).y + 5};
+	// (強化の行の巻尺の上の帯は、見本の窓の下の縁にちょうど付く。見本の窓は巻尺ではなく赤い縁で照らす)
+	std::vector<UI::Rect> holes, tapes;
+	if (c.guide == 1) {
+		holes = {energy, boosts, kPreview};
+		tapes = {energy, boosts};
+	} else
+		holes = tapes = {C::Grow(kGoButton, 8)};
+	DimAround(ui, holes, .5f * fade);
+	for (size_t i = 0; i < tapes.size(); ++i)
+		C::TapeFrame(ui, tapes[i], (t - .12f * float(i)) / C::TapeTime, c.age);
+	// 左の大きい枠: やること
+	S::Plate(ui, board, S::Cream);
+	if (c.guide == 1) {
+		const float red = .5f + .5f * wave;
+		for (int i = 0; i < 3; ++i)
+			ui.RoundedRing(C::Grow(kPreview, -float(i)), UI::WithAlpha(S::Red, fade * (.7f + .3f * red)), 6);
+		int spent = 0;
+		for (int v : c.alloc)
+			spent += v;
+		const float x = board.x + 36;
+		C::Rich(ui, text("guideTitle1"), x, board.y + 22, 54);
+		C::Rich(ui, text("guideTitle2"), x, board.y + 90, 54);
+		// あと ○○cm (大きい数字)
+		{
+			const float base = board.y + 268;
+			const std::string left = text("guideLeft"), number = std::to_string(std::max(0, c.energy - spent));
+			ui.Text(left, x, base - 36, 30, S::Black, S::Jp);
+			const float nx = x + ui.Width(left, 30, S::Jp) + 12;
+			ui.Text(number, nx, base - 100 * .8f, 100, S::Red, S::Num);
+			ui.Text("cm", nx + ui.Width(number, 100, S::Num) + 6, base - 44 * .8f, 44, S::Red, S::Num);
+		}
+		// 番号と説明
+		const char* keys[] = {"guideCm", "guideBoost", "guidePreview"};
+		for (int i = 0; i < 3; ++i) {
+			const float y = board.y + 300 + float(i) * 44;
+			badge(x + 14, y + 16, i + 1, 14);
+			C::Rich(ui, text(keys[i]), x + 40, y, 24);
+		}
+		// 照らす所の番号 (のこりの cm は枠の右上、強化の行は左の縁、見本の窓は右上の内側)
+		if (t > .15f) {
+			const float r = 15 + 1.5f * wave;
+			badge(energy.x + energy.w - 26, energy.y + 24, 1, r);
+			badge(boosts.x - 14, boosts.y + boosts.h * .5f, 2, r);
+			badge(kPreview.x + kPreview.w - 22, kPreview.y + 22, 3, r);
+		}
+	} else {
+		const float x = board.x + 36;
+		C::Rich(ui, text("guideGo1"), x, board.y + 80, 64);
+		C::Rich(ui, text("guideGo2"), x, board.y + 170, 54);
+		C::Rich(ui, text("guideGoSub"), x, board.y + 260, 24, UI::WithAlpha(S::Black, .65f));
+		CraftPrompts(ui, {{kKeyDecide, text("boostGo"), DecideHow()}}, x, board.y + 320, 24);
+		// 「これで挑戦」の上 (札の下の空き) から下を指す
+		const float cx = kGoButton.x + kGoButton.w * .5f;
+		if (t > .15f)
+			C::Pointer(ui, cx, 624 + 3 * (.5f + .5f * wave), 0, 1, 10);
 	}
 }
 
@@ -735,7 +1281,7 @@ void ChronoSystem::DrawWeaponCraftButtons(UI::Canvas& ui, const BattleWeapon& we
 	                 Engine::Vector4 ink, float alpha) {
 		const float chip = 34, kx = r.x + 12, right = KeyChip(ui, key, kx, r.y + (r.h - chip) * .5f, chip, pad, alpha);
 		const float w = ui.Width(text, size, Jp), tx = right + std::max(10.f, (r.x + r.w - right - w) * .5f);
-		ui.Text(text, tx, r.y + (r.h - size) * .5f - 3, size, ink, Jp);
+		ui.TextMid(text, tx, r.y + r.h * .5f, size, ink, Jp);
 	};
 	Plate(ui, kAutoButton, Cream);
 	label(kAutoButton, c.step == 0 ? kKeyAuto : kKeyRemove, c.step == 0 ? "おまかせ" : "戻る", 24, Black, 1);

@@ -55,6 +55,9 @@ struct CityGeometry {
 	std::vector<Engine::VertexData> vertices;
 	std::vector<uint32_t> indices;
 };
+// 大きな形を水平の区画 (cell 四方) ごとに分ける。町全体を 1 つのメッシュにすると、
+// 画面や影の外の部分も毎回すべて描くことになるので、区画に分けて範囲外を飛ばせるようにする
+std::vector<CityGeometry> SplitCityGeometry(const CityGeometry& g, float cell);
 // 街の形を材質ごとのメッシュとして組み立てる
 struct CityBuilder {
 	// 材質ごとの形と、テクスチャを繰り返す大きさ

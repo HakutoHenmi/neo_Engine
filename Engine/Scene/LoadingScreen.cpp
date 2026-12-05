@@ -42,7 +42,7 @@ struct Context {
 	int depth = 0;
 	bool quit = false;
 	std::atomic<int> units{0};
-	std::atomic<bool> finished{false}, stop{false}, skipped{false};
+	std::atomic<bool> finished{false}, stop{false}, skipped{false}, shownComplete{false};
 	Expectation expected;
 	float minimumSeconds = 0, skippableAfter = 0;
 	Clock::time_point start, lastPump;
@@ -302,7 +302,7 @@ void LoadingScreen::Begin(const std::string& scene, bool startup) {
 	c.longestFlatMs = 0;
 	c.flatFrom = c.flatProgress = 0;
 	c.frames = 0;
-	c.finished = c.stop = c.skipped = false;
+	c.finished = c.stop = c.skipped = c.shownComplete = false;
 	c.state = {};
 	c.state.scene = scene;
 	c.state.startup = startup;
@@ -350,6 +350,12 @@ void LoadingScreen::Pump() {
 	PumpMessages(c);
 }
 
+void LoadingScreen::ReportShownComplete() {
+	auto& c = Get();
+	if (c.finished)
+		c.shownComplete = true;
+}
+
 void LoadingScreen::End() {
 	auto& c = Get();
 	if (c.depth == 0 || --c.depth > 0)
@@ -359,6 +365,15 @@ void LoadingScreen::End() {
 	if (c.worker.joinable()) {
 		// 短いロゴ画面を最低時間まで、またはプレイヤーが飛ばすまで表示し続ける。
 		while (!c.skipped && std::chrono::duration<float>(Clock::now() - c.start).count() < c.minimumSeconds) {
+			PumpMessages(c);
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+		// バーが見た目でも 100% になるまで閉じない (途中の割合のまま切り替わらないように)。
+		// 描画側が知らせない場合に備えて上限を設ける。
+		constexpr float kShownWaitSeconds = 1.2f;
+		const auto finishedAt = Clock::now();
+		while (!c.shownComplete &&
+		       std::chrono::duration<float>(Clock::now() - finishedAt).count() < kShownWaitSeconds) {
 			PumpMessages(c);
 			std::this_thread::sleep_for(std::chrono::milliseconds(5));
 		}

@@ -147,6 +147,10 @@ void ChronoSystem::SyncSlimeBodies(GameContext& ctx) {
 		// 広がった口の壁を埋めきれず、口の幕に穴が開く (大きい物ほど開きやすい)
 		if (biting && devourBiteScale_ > 1)
 			common.density /= devourBiteScale_ * devourBiteScale_ * devourBiteScale_;
+		// 作った武器の大きな形 (組み立てキットの乗り物) も、広い形を同じ数の粒子で埋めるので密度を下げる
+		if (gimmick && shape >= Chrono::WeaponShapeFirst)
+			if (const auto* g = Chrono::WeaponShapeOf(shape))
+				common.density *= g->density;
 		auto heading = liquid ? b.liquidForward : b.forward;
 		common.forward = {heading.x, float(i), heading.z};
 		common.omega = liquid                           ? life_.recipe.Cohesion()
@@ -175,6 +179,21 @@ void ChronoSystem::SyncSlimeBodies(GameContext& ctx) {
 			               : shape == Chrono::GimmickHeliShape  ? 80.f
 			               : shape == Chrono::GimmickSheetShape ? 30.f
 			                                                    : 48.f;
+		// 作った武器の形: 目の所を形から渡す (形の外の箱の真ん中だと、とげや羽で目が顔から外れる)
+		if (i == 0) {
+			bool eye = false;
+			if (gimmick && shape >= Chrono::WeaponShapeFirst)
+				if (const auto* g = Chrono::WeaponShapeOf(shape); g && g->hasEye) {
+					// (口の中は動かさない: 上あごといっしょにかむと、口の外へ出てしまう)
+					const V e =
+					    (g->mouth ? g->eye : Chrono::GimmickPosePoint(DevourPoseShape(), g->eye, DevourToolPose())) *
+					    scale;
+					ctx.renderer->SetSlimeEyeAnchor({e.x, e.y, e.z}, true, g->mouth);
+					eye = true;
+				}
+			if (!eye)
+				ctx.renderer->SetSlimeEyeAnchor({}, false);
+		}
 		if (liquid)
 			common.reserved = {
 			    b.flowShape.x, b.flowShape.z, b.coreLead.x - b.fluidOffset.x, b.coreLead.z - b.fluidOffset.z};
@@ -500,6 +519,23 @@ LifeFrameInput ChronoSystem::ReadLifeActionInput(
 	bool morphNow = hotkey > 0;
 	if (morphNow)
 		life_.form = forms[size_t(hotkey - 1)];
+	// 設置型の掃除機: 台座のまわりの輪の中で、休み時間でなければ変形できる
+	// (デバッグ実験室では変形をいつでも使えるので、輪の制限をかけない)
+	if (devour_ && vacuumStation_.active && devourTestForm_ < 0 && !Chrono::DebugLab().active) {
+		const auto& st = vacuumStation_;
+		vacuumStation_.inside = !GimmickRiding() &&
+		                        Length(V{body.at.x - st.at.x, 0, body.at.z - st.at.z}) < DevourVacuumStationRadius &&
+		                        std::abs(body.at.y - st.at.y) < 20;
+		if (body.action != LifeAction::Vacuum)
+			devourItemReady_ = vacuumStation_.inside && st.rest <= 0 && body.action == LifeAction::Idle;
+		if (devourItemReady_) {
+			body.vacuumUnlocked = true;
+			life_.form = LifeAction::Vacuum;
+		} else if (firePressed && vacuumStation_.inside && st.rest > 0 && body.action == LifeAction::Idle) {
+			life_.message = "掃除機は休み中… あと " + std::to_string(int(std::ceil(st.rest))) + " 秒";
+			life_.messageAge = 1.2f;
+		}
+	}
 	// 攻撃か数字キーを押したとき: 選んだ形が解放済みなら変形し、まだなら (攻撃なら) タックルする
 	// 吸収モードの変形は、アイテムを拾って使える状態のときだけ
 	bool itemLocked = devour_ && !devourItemReady_;
@@ -527,6 +563,8 @@ LifeFrameInput ChronoSystem::ReadLifeActionInput(
 			if (devour_) {
 				devourItemReady_ = false;
 				devourMorphLeft_ = CurrentDevourStage().itemTime;
+				if (vacuumStation_.active && body.action == LifeAction::Vacuum)
+					vacuumStation_.rest = DevourVacuumStationRest;
 				++devourLog_.morphs;
 				DevourLogEvent("morph_start");
 			}

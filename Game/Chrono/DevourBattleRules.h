@@ -126,7 +126,7 @@ inline constexpr float BattleCoinLife = 2.5f, BattleDiscLife = 4.5f, BattleBounc
                        BattlePierceLife = 1.6f, BattleHomingTurn = 5;
 
 // 時間の基準 (チャレンジの時間が決まる前の値)
-inline constexpr float BattleTime = 120;
+inline constexpr float BattleTime = 150;
 
 // 威力の倍率: クリアの大きさ (最初の目標) で 1
 inline float BattlePower(const DevourStage& stage, float mass) {

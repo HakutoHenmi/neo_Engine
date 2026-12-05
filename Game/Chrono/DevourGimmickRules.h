@@ -99,6 +99,10 @@ bool GimmickInsideKoma(Vec p);
 // (scale は形全体の大きさ。変形武器の形が出てくるとき (F5) にだけ使い、ほかの形では 1 のまま)
 struct GimmickPose {
 	float spin = 0, tip = 0, pitch = 0, roll = 0, squash = 0, scale = 1;
+	// 振り下ろす部品の角度 (ラジアン。正で前へ倒れる)
+	float swing = 0;
+	// 歩く足の位相 (進んだ長さで進む)・突き出すこぶしの出方 (0 引いている 〜 1 いっぱいに出す)
+	float walk = 0, punch = 0;
 };
 // 変形武器の形の姿勢 (WeaponShapeGrids の後ろで定義する)
 inline Vec WeaponShapePose(int shape, Vec p, const GimmickPose& pose);
@@ -163,9 +167,23 @@ struct WeaponShapeGrid {
 		bool spin = false;
 		Vec pivot{};
 		float radius = 0;
+		// (スライムの型に置く物) いっしょに動く部品 (pieces の番号。-1 は部品の動きなし。部品の動きで場所と向きを回す)・
+		// raw なら pos に置くのは物のモデルの点 at (モデルそのものの座標)。でなければ物の範囲の真ん中
+		int piece = -1;
+		bool raw = false;
+		Vec at{};
 	};
 	std::vector<Model> models;
+	// 目の所 (体の中の、目の高さの真ん中の点。形の座標)。hasEye が無ければ、目は形の外の箱から置く
+	Vec eye{};
+	bool hasEye = false;
+	// 目の代わりに口 (怪物の形): eye の点を、目ではなく口の中の暗いかたまりにする
+	bool mouth = false;
+	// 液体の粒子の密度の倍率: ふつうより大きな形 (組み立てキットの乗り物) は、同じ数の粒子で広い形を埋めるので密度を下げる
+	// (下げないと粒子が普段の間隔に固まって、液体の表面ができない)
+	float density = 1;
 	int PieceAt(Vec p) const;
+
 	bool Inside(Vec p) const;
 };
 std::vector<WeaponShapeGrid>& WeaponShapeGrids();
@@ -174,6 +192,8 @@ GimmickBounds GimmickShapeBounds(int shape);
 // 変形武器の形の姿勢: 部品ごとの動き (はばたく: roll・回る: spin・縮む/弾む: tip・ゆらぐ: pitch) のあとに、
 // 形全体の反動 (squash: 前後に縮んで横に広がる) と大きさ (scale。床の高さ 0 を中心に)
 Vec WeaponShapePose(int shape, Vec p, const GimmickPose& pose);
+// 部品を決めて姿勢をつける (その点の箱の部品ではなく piece の動き。-1 なら部品の動きなし)。形に置いた物のモデル用
+Vec WeaponShapePoseAs(int shape, int piece, Vec p, const GimmickPose& pose);
 bool GimmickInside(int shape, Vec p);
 GimmickCore GimmickShapeCore(int shape);
 // 物の大きさ (半分の幅) の上限と、芯から散らす幅 (形の倍率をかける前)

@@ -33,8 +33,16 @@ struct SdfField {
 inline constexpr float SdfItemThicken = .5f;
 std::vector<SdfField>& SdfFields();
 // 部品の動き (F5): 無し・はばたく (翼。支点の前後の軸のまわりに上下)・回る (羽根。支点の上下の軸のまわり)・
-// 縮む (ばねの足。支点 (床) へ向けて縮む)・ゆらぐ (炎。支点のまわりに大きさが揺れる)・弾む (分身の玉。上下に揺れる)
-enum class SdfMotion : uint8_t { None, Flap, Rotor, Leg, Flicker, Bob };
+// 縮む (ばねの足。支点 (床) へ向けて縮む)・ゆらぐ (炎。支点のまわりに大きさが揺れる)・弾む (分身の玉。上下に揺れる)・
+// 振り下ろす (ハンマー。撃つたびに、支点の左右の軸のまわりに前へ振り下ろす。左右に鏡で置かない部品だけ)・
+// 斜めにはばたく (ドラゴンの羽。はばたくと同じ角度で、軸を前後から SdfStrokeTilt だけ上へ傾ける。
+// 羽の先は上と後ろ・下と前を斜めに行き来する)・
+// かむ (怪物の上あご。支点 (後ろ。鏡に映さない) の左右の軸のまわりに、前を上へ開いては閉じる。
+// いつも少し開いていて (SdfChompRest ラジアン)、さらに SdfChompWide まで開く)・
+// プロペラ (飛行機の前の羽根。支点の前後の軸のまわりに回る)
+enum class SdfMotion : uint8_t { None, Flap, Rotor, Leg, Flicker, Bob, Swing, Stroke, Chomp, Prop, Walk, Punch };
+inline constexpr float SdfStrokeTilt = .8f, SdfChompRest = .1f, SdfChompWide = .28f;
+
 // 基本形: 種類・中心・向き (右 u・上 v・前 w の単位ベクトル)・半分の大きさ (u v w の向き。カプセルは w が長さの半分 (端の球を含む)、半径は u)・
 // 角の丸み (箱)・部品の番号 (1 本体・2 前・3 左右)・左右に鏡で 1 つずつ置くか
 // (front は体の前の端に付く太く短い先 (ドリル・砲口)、flat は低く平たい部品 (水たまり)。どちらも真ん中の線上で体の外へ出てよい部品)

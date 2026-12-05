@@ -53,6 +53,9 @@ private:
 	int startChoice_ = -1;
 	float startAge_ = 0;
 	std::array<float, 2> startLift_{};
+	// 今の札を選んでからの秒 (流れの札が左から光るのを、選び直すたびに最初から見せる)
+	float choiceAge_ = 0;
+	int choiceShown_ = -1;
 	bool startChosen_ = false;
 	std::chrono::steady_clock::time_point lastTime_{};
 };

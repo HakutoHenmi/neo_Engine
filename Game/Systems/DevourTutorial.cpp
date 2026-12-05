@@ -111,7 +111,7 @@ bool ChronoSystem::TutorialHintWanted(int hint) const {
 	                  off = !force && (wcsstr(GetCommandLineW(), L"--devour-no-tutorial") != nullptr ||
 	                                   wcsstr(GetCommandLineW(), L"--devour-battle-auto") != nullptr ||
 	                                   wcsstr(GetCommandLineW(), L"--slime-life-smoke") != nullptr);
-	if (off || slimePlayerDemo_ || (diagnostic_ && !force))
+	if (off || slimePlayerDemo_ || (diagnostic_ && !force) || Chrono::DebugLab().active)
 		return false;
 	// このプレイで一度出した説明は、もう出さない
 	if ((tutorialShownRun_ & hint) != 0)
@@ -182,7 +182,7 @@ void ChronoSystem::StartDevourTutorial() {
 	tutorialShownRun_ = 0;
 	const auto& stage = CurrentDevourStage();
 	// 確認用: --devour-no-tutorial ではチュートリアルも始まりの演出もしない (すぐ時間が進む)
-	if (wcsstr(GetCommandLineW(), L"--devour-no-tutorial"))
+	if (wcsstr(GetCommandLineW(), L"--devour-no-tutorial") || Chrono::DebugLab().active)
 		return;
 	// 確認用: --devour-tutorial-from-brief ではベッドの下の課題を飛ばし、目標の発表から始める (坂の町と同じ)
 	if (devour_ && (TownStage(stage) || wcsstr(GetCommandLineW(), L"--devour-tutorial-from-brief"))) {
@@ -507,7 +507,7 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 		S::Plate(ui, {x, y, w, h}, clear > 0 ? yellow : cream);
 		ui.Fill({x, y, w, 34}, black);
 		tape({x, y, w, h});
-		ui.Text(head, x + 16, y + 3, 22, yellow, S::Jp);
+		ui.TextMid(head, x + 16, y + 17, 22, yellow, S::Jp);
 		C::Rich(ui, text, x + 20, y + 44, 28);
 		if (clear > 0)
 			check(x + w - 40 - 18, y + 44, 40, red);
@@ -516,7 +516,7 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 	// メモの 1 行: キーの絵と操作の名前。できたら、名前の上に赤ペンの線を左から引いて消す (少し斜め・2 回なぞる)
 	auto row = [&](UI::Rect box, float y, const S::InputKey& art, const std::string& what, float doneAt) {
 		const float x = S::KeyChip(ui, art, box.x + 24, y, 40, pad) + 12;
-		ui.Text(what, x, y + 5, 26, doneAt >= 0 ? UI::WithAlpha(black, .45f) : black, S::Jp);
+		ui.TextMid(what, x, y + 20, 26, doneAt >= 0 ? UI::WithAlpha(black, .45f) : black, S::Jp);
 		if (doneAt < 0)
 			return;
 		const float w = ui.Width(what, 26, S::Jp) + 12, u = S::EaseOut((t.age - doneAt) / .28f);
@@ -538,12 +538,12 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 		                  now = DevourSizeText(std::min(cm, goal));
 		S::Plate(ui, {x, y, w, h}, clear > 0 ? yellow : cream, 3, 4);
 		ui.Fill({x, y, 48, h}, black);
-		ui.Text(head, x + 9, y + 11, 20, yellow, S::Jp);
-		ui.Text(text, x + 62, y + 5, 24, black, S::Jp);
+		ui.TextMid(head, x + 9, y + h * .5f, 20, yellow, S::Jp);
+		ui.TextMid(text, x + 62, y + h * .5f, 24, black, S::Jp);
 		if (clear > 0)
-			check(x + w - 40, y + 8, 28, red);
+			check(x + w - 40, y + h * .5f - 14, 28, red);
 		else
-			ui.Text(now, x + w - 14 - ui.Width(now, 22, S::Jp), y + 6, 22, black, S::Jp);
+			ui.TextMid(now, x + w - 14 - ui.Width(now, 22, S::Jp), y + h * .5f, 22, black, S::Jp);
 		const float start = stage.start, u = std::clamp((cm - start) / std::max(.01f, goal - start), 0.f, 1.f),
 		            bx = x + 62, bw = w - 76;
 		ui.Fill({bx, y + h - 11, bw, 6}, {0, 0, 0, .18f});
@@ -583,7 +583,7 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 			UI::Canvas label(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 			label.MultiplyAlpha(appear);
 			S::Plate(label, {60, 560, label.Width(name, 34, S::Jp) + 48, 56}, yellow);
-			label.Text(name, 84, 565, 34, black, S::Jp);
+			label.TextMid(name, 84, 588, 34, black, S::Jp);
 		}
 		// このあとのチャレンジはずっと右上に出しておく
 		const std::string next = C::Plain(C::Put(Tx("briefTour"), "name", info.name));
@@ -629,7 +629,7 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 		const float size = 40 * (.8f + .2f * pop), w = ui.Width(text, size, S::Jp) + 60;
 		ui.MultiplyAlpha(fade);
 		S::Plate(ui, {640 - w * .5f, 150, w, size * 1.6f}, red);
-		ui.Text(text, 640 - w * .5f + 30, 150 + size * .15f, size, white, S::Jp);
+		ui.TextMid(text, 640 - w * .5f + 30, 150 + size * .8f, size, white, S::Jp);
 	} else if (t.step == 1 && t.clear < 0) {
 		// 巻尺の見方: ゲームを止めて、説明する所へ窓を縮める (2 ページ目は、大きさの札から目標の旗へ窓が動く)
 		auto focus = [&](int page) -> UI::Rect {

@@ -338,6 +338,9 @@ void ChronoSystem::EndGimmickRide(bool) {
 void ChronoSystem::TickDevourGimmicks(entt::registry& r, GameContext& ctx, float dt) {
 	devourPaintFlash_ = std::max(0.f, devourPaintFlash_ - dt * 1.5f);
 	gimmickMatchCool_ = std::max(0.f, gimmickMatchCool_ - dt);
+	// 設置型の掃除機の休み時間 (掃除機になっている間は減らさない: 変形が終わってから数える)
+	if (vacuumStation_.active && life_.bodies[0].action != Chrono::LifeAction::Vacuum)
+		vacuumStation_.rest = std::max(0.f, vacuumStation_.rest - dt);
 	for (auto& jet : gimmickJets_)
 		jet.age += dt;
 	TickTownGimmicks(r);
@@ -402,28 +405,10 @@ uint32_t ChronoSystem::GimmickCurtainMesh(size_t index) {
 	g.curtainAt = g.at;
 	g.curtainRadius = g.radius;
 	g.curtainSlot = -1;
-	constexpr int segments = 48;
-	constexpr float flat = .15f;
-	const float height = Chrono::GimmickCurtainHeight(g.radius);
-	float rise[segments + 1];
-	float low = 1e9f, high = -1e9f;
-	for (int i = 0; i <= segments; ++i) {
-		const float a = 6.2831853f * float(i) / float(segments);
-		rise[i] = InkGround(g.at + V{std::cos(a) * g.radius, 0, std::sin(a) * g.radius}) - g.at.y;
-		low = std::min(low, rise[i]);
-		high = std::max(high, rise[i]);
-	}
-	if (high - low < flat && std::abs(low) < flat)
-		return 0;
 	std::vector<Engine::VertexData> vertices;
-	for (int i = 0; i <= segments; ++i) {
-		const float a = 6.2831853f * float(i) / float(segments), c = std::cos(a), s = std::sin(a);
-		for (int k = 0; k < 2; ++k)
-			vertices.push_back(
-			    {{c * g.radius, rise[i] + float(k) * height, s * g.radius, 1},
-			     {float(i) / float(segments), float(k)},
-			     {c, 0, s}});
-	}
+	if (!CurtainVertices(g.at, g.radius, vertices))
+		return 0;
+	constexpr int segments = CurtainSegments;
 	if (gimmickCurtains_.size() <= index) {
 		std::vector<uint32_t> indices;
 		for (uint32_t i = 0; i < uint32_t(segments); ++i) {
@@ -436,6 +421,68 @@ uint32_t ChronoSystem::GimmickCurtainMesh(size_t index) {
 		Engine::Renderer::GetInstance()->UpdateDynamicMesh(gimmickCurtains_[index], vertices);
 	g.curtainSlot = int(index);
 	return gimmickCurtains_[index];
+}
+// 縁に沿って地面の高さを測り、下の端をその高さに置いた膜の頂点 (中心からの位置) を作る。
+// 縁の地面がほぼ平らなら false を返す (頂点は作る)
+bool ChronoSystem::CurtainVertices(V at, float radius, std::vector<Engine::VertexData>& vertices) {
+	constexpr int segments = CurtainSegments;
+	constexpr float flat = .15f;
+	const float height = Chrono::GimmickCurtainHeight(radius);
+	float rise[segments + 1];
+	float low = 1e9f, high = -1e9f;
+	for (int i = 0; i <= segments; ++i) {
+		const float a = 6.2831853f * float(i) / float(segments);
+		rise[i] = InkGround(at + V{std::cos(a) * radius, 0, std::sin(a) * radius}) - at.y;
+		low = std::min(low, rise[i]);
+		high = std::max(high, rise[i]);
+	}
+	vertices.clear();
+	for (int i = 0; i <= segments; ++i) {
+		const float a = 6.2831853f * float(i) / float(segments), c = std::cos(a), s = std::sin(a);
+		for (int k = 0; k < 2; ++k)
+			vertices.push_back(
+			    {{c * radius, rise[i] + float(k) * height, s * radius, 1},
+			     {float(i) / float(segments), float(k)},
+			     {c, 0, s}});
+	}
+	return high - low >= flat || std::abs(low) >= flat;
+}
+// 設置型の掃除機の膜: ほかのギミックと同じ光の膜を、台座の輪の縁に立てる。
+// 使えるときは橙 (輪の中では濃く脈打つ)、休み中は灰色で薄く、休みが明けるにつれて橙へ戻る
+void ChronoSystem::DrawVacuumCurtain(GameContext& ctx) {
+	const auto& st = vacuumStation_;
+	if (!devour_ || !st.active || life_.bodies.empty() || life_.bodies[0].action == LifeAction::Vacuum)
+		return;
+	const float radius = DevourVacuumStationRadius;
+	const V base{st.at.x, InkGround(V{st.at.x, st.at.y + 2, st.at.z}), st.at.z};
+	auto* render = Engine::Renderer::GetInstance();
+	if (!vacuumCurtain_ || vacuumCurtainAt_.x != base.x || vacuumCurtainAt_.y != base.y ||
+	    vacuumCurtainAt_.z != base.z) {
+		std::vector<Engine::VertexData> vertices;
+		CurtainVertices(base, radius, vertices);
+		if (!vacuumCurtain_) {
+			std::vector<uint32_t> indices;
+			for (uint32_t i = 0; i < uint32_t(CurtainSegments); ++i) {
+				const uint32_t a = i * 2;
+				indices.insert(indices.end(), {a, a + 1, a + 3, a, a + 3, a + 2});
+			}
+			vacuumCurtain_ = render->CreateDynamicMesh(vertices, indices);
+		} else
+			render->UpdateDynamicMesh(vacuumCurtain_, vertices);
+		vacuumCurtainAt_ = base;
+	}
+	Engine::Vector4 color;
+	if (st.rest > 0) {
+		const float ready = 1 - std::clamp(st.rest / Chrono::DevourVacuumStationRest, 0.f, 1.f), warm = ready * ready;
+		color = {.55f + .45f * warm, .55f, .58f - .5f * warm, .45f};
+	} else if (st.inside)
+		color = {1, .66f, .1f, .95f * (.85f + .15f * std::sin(life_.age * 7))};
+	else
+		color = {1, .52f, .05f, .8f};
+	Engine::Transform t;
+	t.translate = EV(base + V{0, .05f, 0});
+	t.scale = {1, 1, 1};
+	ctx.renderer->DrawMeshInstanced(vacuumCurtain_, white_, t, color, "GimmickCurtain");
 }
 // 水鉄砲の水を、体と同じ液体の管として描く (撃った瞬間に伸びて、届くと細くなって消える)
 void ChronoSystem::GimmickJets(std::vector<Engine::Renderer::FluidTendril>& arms) const {
@@ -476,8 +523,19 @@ void ChronoSystem::GimmickRidePrompts(std::vector<UI::Scale::Prompt>& out) const
 }
 // 作動範囲の中で押せる操作: 「変形キー ギミックの名前」。小さすぎるときは薄くして、何 cm から使えるかを添える
 bool ChronoSystem::GimmickNearPrompt(UI::Scale::Prompt& out) const {
-	if (GimmickRiding() || gimmickNear_ < 0)
+	if (GimmickRiding())
 		return false;
+	// 設置型の掃除機: 台座の輪の中なら同じ吹き出しで出す。休み中は薄くして、あと何秒かを添える
+	if (gimmickNear_ < 0) {
+		const auto& st = vacuumStation_;
+		if (!devour_ || !st.active || !st.inside || life_.bodies.empty() || life_.bodies[0].action != LifeAction::Idle)
+			return false;
+		const bool resting = st.rest > 0;
+		out = {
+		    UI::Scale::KeyMorph, "掃除機", "",
+		    resting ? "休み あと " + std::to_string(int(std::ceil(st.rest))) + " 秒" : "", resting};
+		return true;
+	}
 	const auto& g = gimmicks_[size_t(gimmickNear_)];
 	const bool tooSmall = DevourSizeCm(CurrentDevourStage(), life_.bodies[0].mass) + 1e-3f < g.minCm;
 	out = {UI::Scale::KeyMorph, g.name, "", tooSmall ? DevourSizeText(g.minCm) + " から" : "", tooSmall};

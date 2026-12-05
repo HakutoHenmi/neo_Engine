@@ -31,6 +31,9 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		return;
 	}
 	ctx.renderer->SetWorldFrozen(false);
+	// デバッグ実験室: 積み木を戻す・キーの操作 (ギミックの場所へ移ったら、このフレームは終わり)
+	if (LabActive() && TickLab(r, ctx, dt))
+		return;
 	Engine::WindowDX::SetCursorVisible(b.phase == BattleStep::Craft);
 	// 変形武器を作る画面 (決めたら始まりの演出へ)
 	if (b.phase == BattleStep::Craft) {
@@ -75,6 +78,10 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	    b.impactMemo.end());
 	// 移動 (突進の間は向きに進む)
 	V move{};
+	// 完全版 飛行機: いつも宙に浮いている (上下は戦う間だけ動かせる)
+	const bool planeFlying = WeaponsActive() && b.weapon.special == KitPlane;
+	if (b.phase != BattleStep::Fight)
+		b.flyClimb = 0;
 	if (b.phase == BattleStep::Fight) {
 		// (リモコンで時計が止まっている間は、チャレンジの時間が進まない)
 		if (b.timeStop > 0)
@@ -91,9 +98,10 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		Controls::Move(input.x, input.z);
 		if (autoPlay) {
 			input = {std::sin(life_.age * .7f), 0, .3f * std::cos(life_.age * .5f)};
-			// 衛星 (体のまわりでしか当たらない撃ち方): 一番近い相手へ近づく
+			// 衛星 (体のまわりでしか当たらない撃ち方)・完全版 ドラゴンの炎 (近くまでしか届かない): 一番近い相手へ近づく
 			BattleTarget close;
-			if (WeaponsActive() && FusePatternOf(b.weapon.lv) == FusePattern::Orbit &&
+			if (WeaponsActive() &&
+			    (FusePatternOf(b.weapon.lv) == FusePattern::Orbit || b.weapon.special == KitDragon) &&
 			    NearestBattleTarget(body.at, 1e9f, close)) {
 				V to = close.at - body.at;
 				to.y = 0;
@@ -114,6 +122,9 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		// 速さは普段の移動と同じ (配合と大きさで決まり、加速と減速もある)
 		// (変形武器の体の特徴: 速い・転がるで速く、重いで少し遅く)
 		float walk = life_.recipe.Speed() * LifeTravelScale(body) * DevourSpeedScale(body.mass) * WeaponMoveScale();
+		// 完全版 飛行機: 速く動く
+		if (planeFlying)
+			walk *= KitPlaneSpeed;
 		// 絵の具の床の上では速い
 		for (const auto& pl : b.placed)
 			if (pl.kind == BattleAction::Paint) {
@@ -139,11 +150,21 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		    (t == BattleShieldShape || t == BattleHammerShape || t == BattleSwordShape || t == GimmickGunShape ||
 		     t == BattleVacuumShape || t == BattleShogiShape || t == BattleEraserShape))
 			body.forward = Forward(yaw_, 0);
+		// 完全版 飛行機: ホバリングなので前へ進み続けない。いつもカメラの向き (撃つ向き) を向き、横や後ろへも動ける
+		else if (!dashing && planeFlying)
+			body.forward = LifeWeaponFacing(body.forward, Forward(yaw_, 0), dt);
 		// 変形武器: 移動の向きへなめらかに回る (撃つ向きは体の向き。一瞬で向きを変えると、大きな形がガクッと回る)
 		else if (!dashing && WeaponsActive() && Length(wish) > .1f)
 			body.forward = LifeWeaponFacing(body.forward, Unit(wish), dt);
 		else if (!dashing && Length(wish) > .1f)
 			body.forward = Unit(wish);
+		// 完全版 飛行機: Space / A で上がり、Shift・C / LB で下がる (確認用の自動操作では 4 unit の高さまで上がる)
+		if (planeFlying) {
+			float rise = (Controls::FlyUp() ? 1.f : 0.f) - (Controls::FlyDown() ? 1.f : 0.f);
+			if (autoPlay)
+				rise = b.flyAlt < unit * 4 ? 1.f : 0.f;
+			b.flyClimb += (rise * unit * KitPlaneClimb - b.flyClimb) * std::min(1.f, dt * 8);
+		}
 		// 使う (押し続けると待ち時間ごとに使う)
 		bool fire = Controls::MorphAttack();
 		if (autoPlay) {
@@ -160,7 +181,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 			}
 			fire = true;
 			// (連打で出す撃ち方は、押す・離すをくり返す)
-			if (WeaponsActive() && FusePatternTap(FusePatternOf(b.weapon.lv)))
+			if (WeaponsActive() && !KitOwnShot(b.weapon.special) && FusePatternTap(FusePatternOf(b.weapon.lv)))
 				fire = fire && std::fmod(b.clock, .3f) < .15f;
 		}
 		// 確認用 (--challenge-impact-check): 袋は使わず、全部の能力を順に 1 回ずつ使う (一番近い相手がいればそちらを向く)
@@ -187,7 +208,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		// (変形武器: 押している間、連射の間隔ごとに撃つ。衛星・置き罠は押した瞬間だけ (連打): FusePatternTap)
 		if (WeaponsActive()) {
 			auto& w = b.weapon;
-			if (FusePatternTap(FusePatternOf(w.lv))) {
+			if (!KitOwnShot(w.special) && FusePatternTap(FusePatternOf(w.lv))) {
 				if (fire && !b.previousFire)
 					w.tapBuffer = FuseTapBuffer;
 				if (w.tapBuffer > 0 && w.cool <= 0) {
@@ -298,8 +319,10 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 				at = at + d * ((reach - len) / len);
 		}
 		// 積み木は通れない (下の面が体より低いもの。体当たりや能力で壊して進む)
+		// (飛んでいる飛行機は、足元より低い積み木の上を通れる)
+		const float flyFeet = planeFlying ? body.at.y - ChallengeBodyGround + unit * .15f : -1e9f;
 		for (const auto& blk : b.blocks) {
-			if (!blk.alive || blk.at.y - blk.size * .5f > at.y + R * .3f)
+			if (!blk.alive || blk.at.y - blk.size * .5f > at.y + R * .3f || blk.at.y + blk.size * .5f < flyFeet)
 				continue;
 			V d = at - blk.at;
 			d.y = 0;
@@ -319,7 +342,21 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		}
 		// 積み木の街: 体の下の 9 か所から求めた傾いた面に乗る (足元から段以内の面。橋の下を通るときは下の面)。
 		// 段より高い所から下りたら、すぐ下へ移さずに落ちる
-		if (BlocksStageActive())
+		if (planeFlying) {
+			// 完全版 飛行機: 高さは自分で決める (下の面から KitPlaneHoverMin〜KitPlaneCeiling unit)。体は傾けない
+			V slope;
+			const float ground = BlocksStageActive() ? BlocksFootprint(at, body.at.y, R, slope) + ChallengeBodyGround
+			                                         : InkGround(at) + 1.25f;
+			float y = body.at.y + b.flyClimb * dt;
+			const float low = ground + unit * KitPlaneHoverMin, high = ground + unit * KitPlaneCeiling;
+			if (y < low)
+				y += (low - y) * std::min(1.f, dt * 10);
+			y = std::min(y, high);
+			at.y = y;
+			b.flyAlt = y - ground;
+			b.fallSpeed = 0;
+			b.groundSlope = {};
+		} else if (BlocksStageActive())
 			at.y = BlocksSettle(at, body.at, R, dt, b.fallSpeed, b.groundSlope);
 		else {
 			b.stuckTime = 0;
@@ -328,7 +365,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		}
 		// 積み木の街ではまったら抜け出す: 進もうとしている (入力の 1 割より) のに、落ちていない間ずっと動けなかったら、
 		// 0.5 秒で近くの空いた所へ出す (坂や橋に上から落ちて、どの向きへも進めなくなったときのため)
-		if (BlocksStageActive()) {
+		if (BlocksStageActive() && !planeFlying) {
 			const float want = Length(V{move.x, 0, move.z}), got = Length(V{at.x - body.at.x, 0, at.z - body.at.z});
 			if (want > R * .002f && got < want * .1f && b.fallSpeed <= 0)
 				b.stuckTime += dt;
@@ -597,9 +634,14 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 				    << b.broken[2] << " cm=" << DevourSizeCm(stage, body.mass) << " items_left=" << left;
 				if (b.crafted)
 					log << " weapon=" << b.weapon.name << " pattern=" << FusePatternName(FusePatternOf(b.weapon.lv))
-					    << " shots=" << FuseShotCount(FusePatternOf(b.weapon.lv), b.weapon.points[0], b.weapon.caps[0])
-					    << " power=" << CraftPower(b.weapon.points[1], b.weapon.caps[1]) << " interval="
-					    << CraftInterval(b.weapon.points[2], b.weapon.lv[size_t(FuseTrait::Heavy)], b.weapon.caps[2]);
+					    << " shots="
+					    << FuseShotCount(
+					           FusePatternOf(b.weapon.lv), b.weapon.points[0], b.weapon.caps[0], b.weapon.special)
+					    << " power=" << CraftPower(b.weapon.points[1], b.weapon.caps[1], b.weapon.special)
+					    << " interval="
+					    << CraftInterval(
+					           b.weapon.points[2], b.weapon.lv[size_t(FuseTrait::Heavy)], b.weapon.caps[2],
+					           b.weapon.special);
 				log << '\n';
 			}
 			if (b.impactCheck)

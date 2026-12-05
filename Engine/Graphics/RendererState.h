@@ -196,6 +196,10 @@ struct RendererState {
 	std::vector<SpriteDrawCall> spriteDrawCalls_;               // スプライト用
 	std::vector<SpriteDrawCall> overlaySprites_;
 	std::unordered_map<std::string, std::vector<TextVertex>> overlayText_;
+	// 重ねる待ち行列のさらに上 (シーン切り替えの幕)。最前面の UI の文字も幕の下に隠れるように、別に描く
+	std::vector<SpriteDrawCall> topSprites_;
+	std::unordered_map<std::string, std::vector<TextVertex>> topText_;
+	bool topQueue_ = false;
 	bool overlayQueue_ = false;
 	bool editorPresented_ = false, preserveEditorLoading_ = false;
 	D3D12_VIEWPORT editorLoadingViewport_{};

@@ -309,6 +309,7 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 	// 確認用 (Release でも使える): --devour-time=秒 で制限時間を差し替える
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--devour-time="))
 		devourClock_.left = float(_wtof(arg + 14));
+	devourClock_.total = devourClock_.left;
 #ifndef NDEBUG
 	// 確認用: --devour-cm=大きさ で体の大きさを差し替える
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--devour-cm="); arg && devour_ && !life_.bodies.empty())
@@ -329,6 +330,11 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 #endif
 	devourItemReady_ = false;
 	devourMorphLeft_ = 0;
+	vacuumStation_.rest = 0;
+	vacuumStation_.inside = false;
+	// (設置型の掃除機は最初から使える形にしておく: 拾ったときの「手に入れた」の知らせは出さない)
+	if (vacuumStation_.active && !life_.bodies.empty())
+		life_.bodies[0].vacuumUnlocked = true;
 	devourSucks_.clear();
 	devourSuckClock_ = 0;
 	devourSucking_ = false;

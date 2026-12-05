@@ -96,9 +96,7 @@ void Segment(Canvas& ui, Rect b, const std::string& label, bool active) {
 	const bool hover = ui.Hover(b);
 	S::Focus(ui, b);
 	ui.Fill(b, active ? S::Black : WithAlpha(S::Black, hover ? .26f : .14f));
-	ui.Text(
-	    label, b.x + (b.w - ui.Width(label, 24, S::Num)) * .5f, b.y + (b.h - 29) * .5f, 24,
-	    active ? S::Yellow : S::Black, S::Num);
+	ui.TextIn(label, b, 24, active ? S::Yellow : S::Black, S::Num);
 }
 
 int ActivePreset(const Engine::Renderer::GraphicsSettings& s) {
@@ -134,14 +132,12 @@ void DrawGraphics(Canvas& ui, const Engine::Renderer& renderer) {
 		if (hover)
 			ui.Fill(row, WithAlpha(S::Black, .08f));
 		ui.Fill({row.x, row.y + row.h - 2, row.w, 2}, S::Black);
-		ui.Text(std::to_string(i + 1), row.x + 2, row.y + 2, 30, S::Black, S::Num);
-		ui.Text(Str(names[i]), row.x + 44, row.y + 10, 26, S::Black, S::Jp);
 		const Rect badge{row.x + row.w - 92, row.y + 6, 92, 34};
+		ui.TextMid(std::to_string(i + 1), row.x + 2, badge.y + badge.h * .5f, 30, S::Black, S::Num);
+		ui.TextMid(Str(names[i]), row.x + 44, badge.y + badge.h * .5f, 26, S::Black, S::Jp);
 		ui.Fill(badge, on ? S::Black : WithAlpha(S::Black, .14f));
 		const std::string& label = Str(on ? "graphics.on" : "graphics.off");
-		ui.Text(
-		    label, badge.x + (badge.w - ui.Width(label, 24, S::Num)) * .5f, badge.y + 3, 24, on ? S::Yellow : S::Black,
-		    S::Num);
+		ui.TextIn(label, badge, 24, on ? S::Yellow : S::Black, S::Num);
 	}
 	// DLSS の欄 (使えない場合は理由を表示する)
 	ui.Text(Str("graphics.dlssTitle"), 650, 170, 24, S::Black, S::Num);
@@ -203,13 +199,13 @@ void DrawGraphics(Canvas& ui, const Engine::Renderer& renderer) {
 	if (active < 0) {
 		const Rect custom{12, 564, 136, 43};
 		ui.Fill(custom, S::Black);
-		ui.Text(Str("graphics.presetCustom"), custom.x + 14, custom.y + 8, 24, S::Yellow, S::Jp);
+		ui.TextMid(Str("graphics.presetCustom"), custom.x + 14, custom.y + custom.h * .5f, 24, S::Yellow, S::Jp);
 	}
 	for (int i = 0; i < 3; ++i) {
 		const bool on = i == active;
 		S::Focus(ui, bars[i]);
 		ui.Fill(bars[i], on ? S::Black : WithAlpha(S::Black, ui.Hover(bars[i]) ? .26f : .14f));
-		ui.Text(Str(labels[i]), bars[i].x + 14, bars[i].y + 8, 24, on ? S::Yellow : S::Black, S::Jp);
+		ui.TextMid(Str(labels[i]), bars[i].x + 14, bars[i].y + bars[i].h * .5f, 24, on ? S::Yellow : S::Black, S::Jp);
 	}
 	S::Tape(ui, {{5}, {30}, {100}, {500}, {2200}});
 }

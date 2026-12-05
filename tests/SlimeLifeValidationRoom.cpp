@@ -138,6 +138,43 @@ void SlimeLifeValidationScene::UpdateSlopeIntro() {
 	}
 }
 
+// 部屋の設置型の掃除機: 台座の光の膜を、体が輪の外にいるとき・中にいるとき (吹き出しの操作の案内も) に斜め上から撮る
+// (--slime-life-room-vacuum → tests/out/room-vacuum-0.png・room-vacuum-1.png)
+void SlimeLifeValidationScene::UpdateRoomVacuum() {
+	using namespace Game;
+	using namespace Game::Chrono;
+	auto player = FindObjectByName("Player");
+	GetComponents().get<ControlFrame>(player) = {};
+	auto* chrono = GetChronoSystem();
+	auto& life = const_cast<SlimeLife&>(chrono->LifeState());
+	Vec at;
+	if (frames_ > 60 && !chrono->VacuumStationAt(at)) {
+		std::ofstream("tests/out/room-vacuum.txt") << "no vacuum station\n";
+		PostQuitMessage(2);
+		return;
+	}
+	if (frames_ >= 40 && chrono->VacuumStationAt(at)) {
+		const int shot = frames_ < 140 ? 0 : 1;
+		const Vec place = at + (shot == 0 ? Vec{0, 1.25f, -45} : Vec{11, 1.25f, -4});
+		life.bodies[0].at = place;
+		GetComponents().get<Player>(player).velocity = {};
+		GetComponents().get<TransformComponent>(player).translate = {place.x, place.y, place.z};
+		const Vec eye = at + Vec{20, 45, -85}, focus = at + Vec{0, 8, 0}, to = focus - eye;
+		GetCamera().SetPosition(eye.x, eye.y, eye.z);
+		GetCamera().SetRotation(std::atan2(-to.y, std::sqrt(to.x * to.x + to.z * to.z)), std::atan2(to.x, to.z), 0);
+	}
+	Game::GameScene::Update();
+	++frames_;
+	if (frames_ == 130 || frames_ == 230) {
+		std::wstring path = L"tests/out/room-vacuum-" + std::to_wstring(frames_ == 130 ? 0 : 1) + L".png";
+		Capture(path.c_str());
+	}
+	if (frames_ > 240) {
+		std::ofstream("tests/out/room-vacuum.txt") << "ok\n";
+		PostQuitMessage(0);
+	}
+}
+
 void SlimeLifeValidationScene::UpdateSlopeRings() {
 	using namespace Game;
 	using namespace Game::Chrono;
@@ -393,4 +430,57 @@ void SlimeLifeValidationScene::UpdateRoom() {
 		std::ofstream("tests/out/slime-life-room.txt") << "FAIL timeout phase=" << roomPhase_ << roomNotes_;
 		PostQuitMessage(2);
 	}
+}
+// 部屋の物の大きさの並び (--slime-life-room-sizes): 床の物ごとに、覆うのに要る体の大きさ (cm) と出口の収納ケースからの距離を書き、
+// 距離の帯ごとの数と中央値を tests/out/room-sizes.txt にまとめる (出口から奥へ大きい物が広がっているかを見る)
+void SlimeLifeValidationScene::UpdateRoomSizes() {
+	using namespace Game;
+	using namespace Game::Chrono;
+	Game::GameScene::Update();
+	if (++frames_ < 40)
+		return;
+	auto* chrono = GetChronoSystem();
+	const auto& life = chrono->LifeState();
+	const auto& stage = DevourStages()[size_t(chrono->DevourStageIndex())];
+	const Vec exit{(RoomExitX0 - 60) * .5f, 0, -172};
+	constexpr float kBand = 60;
+	std::vector<std::vector<float>> bands(8);
+	std::string rows = "x z dist needCm\n";
+	int bed = 0, high = 0;
+	for (const auto& prop : life.props) {
+		if (!prop.active || prop.beacon || prop.orb)
+			continue;
+		if (prop.at.x < -72 && prop.at.z < -192) {
+			++bed;
+			continue;
+		}
+		if (RoomGround(prop.at) > 1) {
+			++high;
+			continue;
+		}
+		float need = 1;
+		while (need < 400 && !DevourCanCover(DevourGoalMass(stage, need), prop.radius))
+			need += .5f;
+		const float dx = prop.at.x - exit.x, dz = prop.at.z - exit.z, dist = std::sqrt(dx * dx + dz * dz);
+		char line[96];
+		sprintf_s(line, "%.0f %.0f %.0f %.1f\n", prop.at.x, prop.at.z, dist, need);
+		rows += line;
+		if (need < 60)
+			bands[std::min(size_t(dist / kBand), bands.size() - 1)].push_back(need);
+	}
+	std::string text = "band count p25 median p75 max (floor props outside the bed, coverable under 60cm)\n";
+	for (size_t i = 0; i < bands.size(); ++i) {
+		auto& b = bands[i];
+		if (b.empty())
+			continue;
+		std::sort(b.begin(), b.end());
+		char line[128];
+		sprintf_s(
+		    line, "%3.0f-%3.0f %4zu %5.1f %5.1f %5.1f %5.1f\n", float(i) * kBand, float(i + 1) * kBand, b.size(),
+		    b[b.size() / 4], b[b.size() / 2], b[b.size() * 3 / 4], b.back());
+		text += line;
+	}
+	text += "bed " + std::to_string(bed) + " high " + std::to_string(high) + "\n";
+	std::ofstream("tests/out/room-sizes.txt") << text << rows;
+	PostQuitMessage(0);
 }

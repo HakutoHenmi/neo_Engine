@@ -61,7 +61,8 @@ float DevourStiffness(float age, float wall);
 float DevourFormBlend(float age);
 // 残り時間とコンボ。flash は目標に届いた直後の演出の残り時間
 struct DevourClock {
-	float left = 0;
+	// total は始めの残り時間 (時計の円ゲージの割合に使う)
+	float left = 0, total = 0;
 	int combo = 0;
 	float comboClock = 0, flash = 0;
 };

@@ -40,6 +40,15 @@ entt::entity ChronoSystem::Mesh(entt::registry& r, const std::string& name, cons
 
 // PLAY 開始時の初期化: モードを決め、前回のエンティティを消し、プレイヤー・音・ステージ・記録を用意する
 void ChronoSystem::Reset(entt::registry& r) {
+	// 確認用: --lab で起動すると、デバッグ実験室から始める (Chrono/DebugLab.h。最初の 1 回だけ読む)
+	{
+		static bool labArgRead = false;
+		if (!labArgRead) {
+			labArgRead = true;
+			if (HasArg(L"--lab"))
+				Chrono::DebugLab().active = true;
+		}
+	}
 	// 結果の間に隠した物を戻す
 	for (auto e : resultHidden_)
 		if (r.valid(e) && r.all_of<MeshRendererComponent>(e))
@@ -198,7 +207,12 @@ void ChronoSystem::Reset(entt::registry& r) {
 		return false;
 	};
 	// (タイトルの隠しコマンドのチャレンジ直行も、成長を飛ばしてフル装備で始める)
-	if (devour_ && (skipGrowth() || Chrono::QuickChallenge().active) && !life_.bodies.empty()) {
+	// (デバッグ実験室も、成長を飛ばしてステージの物を全部持って始める。ギミックの場所は成長の場面のまま: StartLabGimmicks)
+	if (LabGimmicks())
+		StartLabGimmicks(r);
+	else if (
+	    devour_ && (skipGrowth() || Chrono::QuickChallenge().active || Chrono::DebugLab().active) &&
+	    !life_.bodies.empty()) {
 		PrepareBattleForTest(r);
 		StopLoopSounds();
 		battlePendingRank_ = DevourRankAt(CurrentDevourStage(), life_.bodies[0].mass);
@@ -363,6 +377,9 @@ void ChronoSystem::Update(entt::registry& r, GameContext& ctx) {
 		UpdateDevourBattle(r, r.get<Player>(player_), ctx);
 		return;
 	}
+	// デバッグ実験室のギミックの場所: 時間を止め、キーで移る・戻る (作り直したらこのフレームは終わり)
+	if (LabGimmicks() && !finished_ && TickLabGimmicks(r, ctx))
+		return;
 	if (finished_) {
 		auto& p = r.get<Player>(player_);
 		{
@@ -556,6 +573,9 @@ auto ChronoSystem::LifeForms() const -> const std::vector<Chrono::LifeAction>& {
 			t[i] = {A(i)};
 		return t;
 	}();
+	// (デバッグ実験室のギミックの場所では、昔のようにハンマー・タイヤ・掃除機・ばねを全部使える)
+	if (LabGimmicks())
+		return all;
 	if (devour_)
 		return single[size_t(
 		    devourTestForm_ >= 0 ? devourTestForm_ : int(Chrono::DevourItemForm(CurrentDevourStage().item)))];

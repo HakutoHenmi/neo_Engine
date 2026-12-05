@@ -43,6 +43,41 @@ void ChronoSystem::DrawSlimeLife(entt::registry& r, GameContext& ctx) {
 		DrawCityStage(ctx);
 	// 信号機の灯器・横断歩道・止まった敵とマーカー
 	DrawSignal(ctx);
+	// 設置型の掃除機: 台座の上で回り、輪の縁に光の膜を立てる (使える間は橙の膜と広がる波、休み中は灰色の膜と減っていく点)
+	if (devour_ && vacuumStation_.active) {
+		const auto e = entt::entity(vacuumStationVisual_);
+		if (r.valid(e) && r.all_of<TransformComponent>(e)) {
+			auto& spin = r.get<TransformComponent>(e);
+			spin.rotate.y = life_.age * 1.6f;
+			spin.translate.y = devourItemY_ + .5f * std::sin(life_.age * 3);
+		}
+		const V at = vacuumStation_.at;
+		const float ground = InkGround(V{at.x, at.y + 2, at.z}) + .2f, radius = DevourVacuumStationRadius;
+		if (vacuumStation_.rest <= 0) {
+			for (int k = 0; k < 3; ++k) {
+				const float u = std::fmod(life_.age * .7f + float(k) / 3, 1.f);
+				Engine::Transform wave;
+				wave.translate = {at.x, ground, at.z};
+				wave.scale = {radius * (.3f + .7f * u), 1, radius * (.3f + .7f * u)};
+				ctx.renderer->DrawMeshInstanced(
+				    swarmQuad_, white_, wave, {1, .65f, .08f, .45f * (1 - u)}, "HordeEffect");
+			}
+		}
+		// 休み中は、輪の縁に残り時間の分だけ灰色の点を並べる
+		if (vacuumStation_.rest > 0) {
+			const float left = vacuumStation_.rest / DevourVacuumStationRest;
+			constexpr int dots = 36;
+			for (int i = 0; i < dots; ++i) {
+				const float a = 6.2831853f * float(i) / float(dots);
+				Engine::Transform dot;
+				dot.translate = {at.x + std::cos(a) * radius, ground, at.z + std::sin(a) * radius};
+				dot.scale = {1.1f, 1, 1.1f};
+				const Engine::Vector4 color = float(i) / float(dots) < left ? Engine::Vector4{.35f, .35f, .38f, .7f}
+				                                                            : Engine::Vector4{1, .65f, .08f, .35f};
+				ctx.renderer->DrawMeshInstanced(swarmQuad_, white_, dot, color, "HordeEffect");
+			}
+		}
+	}
 	// 変形アイテム (タイヤ・消火栓) を光らせ、足元の輪と上の矢印で示す
 	for (const auto& prop : life_.props)
 		if (prop.active && prop.morphItem != LifeMorphItem::None) {
@@ -88,8 +123,10 @@ void ChronoSystem::DrawSlimeLife(entt::registry& r, GameContext& ctx) {
 		}
 	// 部屋のギミックの作動範囲の膜
 	// (戦闘フェーズとその後の結果画面ではギミックを使わないので、作動範囲の光の膜を出さない)
-	if (devour_ && DevourShelfDive() <= 0 && battle_.tries == 0)
+	if (devour_ && DevourShelfDive() <= 0 && battle_.tries == 0) {
 		DrawGimmickCurtains(ctx);
+		DrawVacuumCurtain(ctx);
+	}
 	// こぼれた液体 (近いものだけ)
 	if (devour_)
 		DrawDevourSpills(ctx);
@@ -306,6 +343,7 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 	// 戦闘フェーズの HUD (DevourBattle.cpp)
 	if (BattleActive() && !finished_) {
 		DrawDevourBattleUI(ctx);
+		DrawLabUI(ctx);
 		return;
 	}
 	if (finished_) {
@@ -332,6 +370,7 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 		// 吸収モード: 見出し・残りの敵・門・体力の代わりに、制限時間・大きさの段階・大きさを出す
 		DrawDevourUI(ctx);
 		DrawChallengeCard(ctx);
+		DrawLabGimmicksUI(ctx);
 		// 左下: 体力の数値と、工事の縞の上を満たすスライムのゲージ
 		// 下中央: 今の形で使う操作だけを 1 枚の札に並べる (ゲーム全体で同じ「黒い台のキー + 名前」の見た目。UI::Scale::PromptBar)
 		{

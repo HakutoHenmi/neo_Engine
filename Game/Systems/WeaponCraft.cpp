@@ -21,6 +21,37 @@ namespace {
 constexpr float kDemoScale = .1f, kDemoLook = .7f, kDemoSpeed = 2.5f, kDemoLife = 3;
 // 撃つ時計: 長押しの撃ち方は kDemoPeriod 秒ごとに kDemoHold 秒撃ち続ける。連打の撃ち方は kDemoTapPeriod 秒ごとに 1 回
 constexpr float kDemoPeriod = 2.6f, kDemoHold = 1.f, kDemoTapPeriod = 1.4f;
+// 確認用 (--craft-shape-dump): 武器の形を横・正面・上から見た影絵にして tests/out/craft-shape.ppm に書く
+void DumpCraftShape(int shape) {
+	if (const auto* g = WeaponShapeOf(shape)) {
+		std::filesystem::create_directories("tests/out");
+		const int px = 5, W = (g->nz + g->nx + g->nx + 4) * px, H = std::max(g->ny, g->nz) * px + 2 * px;
+		std::vector<uint8_t> img(size_t(W * H * 3), 255);
+		auto dot = [&](int x, int y, uint8_t shade) {
+			for (int a = 0; a < px; ++a)
+				for (int k = 0; k < px; ++k) {
+					const int X = x * px + a, Y = y * px + k;
+					if (X < 0 || Y < 0 || X >= W || Y >= H)
+						continue;
+					uint8_t* q = &img[size_t((Y * W + X) * 3)];
+					q[0] = std::min(q[0], shade);
+					q[1] = std::min(q[1], uint8_t(shade / 2 + 60));
+					q[2] = std::min(q[2], uint8_t(shade / 3 + 40));
+				}
+		};
+		for (int z = 0; z < g->nz; ++z)
+			for (int y = 0; y < g->ny; ++y)
+				for (int x = 0; x < g->nx; ++x)
+					if (g->fill[size_t((z * g->ny + y) * g->nx + x)]) {
+						dot(z, g->ny - 1 - y, uint8_t(60 + 150 * x / std::max(1, g->nx)));
+						dot(g->nz + 1 + x, g->ny - 1 - y, uint8_t(60 + 150 * z / std::max(1, g->nz)));
+						dot(g->nz + g->nx + 3 + x, g->nz - 1 - z, uint8_t(60 + 150 * y / std::max(1, g->ny)));
+					}
+		std::ofstream out("tests/out/craft-shape.ppm", std::ios::binary);
+		out << "P6" << '\n' << W << " " << H << '\n' << "255" << '\n';
+		out.write(reinterpret_cast<const char*>(img.data()), std::streamsize(img.size()));
+	}
+}
 } // namespace
 
 void ChronoSystem::OpenWeaponCraft() {
@@ -40,6 +71,9 @@ void ChronoSystem::OpenWeaponCraft() {
 		return x.items.size() > y.items.size();
 	});
 	c.used.assign(c.bags.size(), 0);
+	// 大きい物だけが 2 つ目の性質を持つ (材料 1 つの cm で決める)
+	for (auto& bag : c.bags)
+		bag.big = FuseBigItem(CraftBagValue(bag, b.unit));
 	// 確認用 (--craft-census): 袋ごとの数と 1 つの点、全部の点を tests/out/craft-census-<ステージ>.txt に書く
 	if (HasArg(L"--craft-census")) {
 		std::filesystem::create_directories("tests/out");
@@ -77,6 +111,7 @@ BattleWeapon ChronoSystem::CraftedWeapon() const {
 		const size_t i = size_t(w.filled++);
 		w.ids[i] = bag.id;
 		w.actions[i] = bag.action;
+		w.big[i] = bag.big;
 		w.items[i] = bag.items.front();
 	}
 	// 強化の点 = 割り振った cm
@@ -93,8 +128,30 @@ BattleWeapon ChronoSystem::CraftedWeapon() const {
 		}
 	}
 	w.caps = CurrentDevourStage().craftMax;
-	w.lv = FuseLevelsOf(w.actions, w.filled);
-	w.name = w.filled > 0 ? FuseWeaponName(w.lv, NameOf(w.ids[0])) : std::string();
+	w.lv = FuseLevelsOf(w.actions, w.filled, w.big);
+	// 組み立てキット: 部品が 2 つで main、3 つ (完全版) でさらに extra の性質が 1 つ上がる
+	int kitMask = 0;
+	const int kit = Chrono::CraftKitOf(w.ids.data(), w.filled, kitMask);
+	const int kitParts = kit >= 0 ? Chrono::CraftKitCount(kitMask) : 0;
+	if (kitParts >= 2)
+		++w.lv[size_t(Chrono::CraftKits[size_t(kit)].main)];
+	if (kitParts >= 3) {
+		++w.lv[size_t(Chrono::CraftKits[size_t(kit)].extra)];
+		w.special = kit + 1;
+	}
+	// ロボットの腕: 1 つだけでも少しパンチが付き、3 つそろうと強いパンチ
+	if (kit + 1 == KitRobot && (kitMask & 2))
+		w.punch = kitParts >= 3 ? 1.f : .5f;
+	// 名前: 姿の型紙に当てはまれば「{翼}の飛行機」のような姿の名前。当てはまらなければ性質の言葉 + 本体の名前
+	if (w.filled > 0) {
+		w.name = WeaponMotifName(w, WeaponMotif(w));
+		if (w.name.empty())
+			w.name = FuseWeaponName(w.lv, NameOf(w.ids[0]));
+		// (組み立てキットを 3 つそろえたら、キットの名前だけ:「飛行機」)
+		if (kitParts >= 3)
+			w.name = Chrono::CraftKits[size_t(kit)].name;
+	}
+
 	return w;
 }
 
@@ -145,7 +202,7 @@ void ChronoSystem::AutoWeaponCraft(bool boosts) {
 	} else {
 		std::vector<BattleAction> seen;
 		for (int i = 0; i < n && int(c.picks.size()) < CraftParts; ++i) {
-			const auto traits = FuseTraitsOf(c.bags[size_t(i)].action);
+			const auto traits = FuseTraitsOf(c.bags[size_t(i)].action, c.bags[size_t(i)].big);
 			const bool plain = traits[0] == FuseTrait::Count;
 			if ((plain && !c.picks.empty()) ||
 			    std::find(seen.begin(), seen.end(), c.bags[size_t(i)].action) != seen.end())
@@ -186,42 +243,21 @@ void ChronoSystem::FinishWeaponCraft() {
 	c.demoNewShots.clear();
 	b.fx.clear();
 	b.weaponKick = 0;
+	b.weaponSwing = -1;
+
 	b.weapon = CraftedWeapon();
+	if (LabActive())
+		ApplyLabBoost(b.weapon);
 	b.weapon.shape = BuildWeaponShape(b.weapon);
-	// 確認用 (--craft-shape-dump): 武器の形を横・正面・上から見た影絵にして tests/out/craft-shape.ppm に書く
 	if (HasArg(L"--craft-shape-dump"))
-		if (const auto* g = WeaponShapeOf(b.weapon.shape)) {
-			std::filesystem::create_directories("tests/out");
-			const int px = 5, W = (g->nz + g->nx + g->nx + 4) * px, H = std::max(g->ny, g->nz) * px + 2 * px;
-			std::vector<uint8_t> img(size_t(W * H * 3), 255);
-			auto dot = [&](int x, int y, uint8_t shade) {
-				for (int a = 0; a < px; ++a)
-					for (int k = 0; k < px; ++k) {
-						const int X = x * px + a, Y = y * px + k;
-						if (X < 0 || Y < 0 || X >= W || Y >= H)
-							continue;
-						uint8_t* q = &img[size_t((Y * W + X) * 3)];
-						q[0] = std::min(q[0], shade);
-						q[1] = std::min(q[1], uint8_t(shade / 2 + 60));
-						q[2] = std::min(q[2], uint8_t(shade / 3 + 40));
-					}
-			};
-			for (int z = 0; z < g->nz; ++z)
-				for (int y = 0; y < g->ny; ++y)
-					for (int x = 0; x < g->nx; ++x)
-						if (g->fill[size_t((z * g->ny + y) * g->nx + x)]) {
-							dot(z, g->ny - 1 - y, uint8_t(60 + 150 * x / std::max(1, g->nx)));
-							dot(g->nz + 1 + x, g->ny - 1 - y, uint8_t(60 + 150 * z / std::max(1, g->nz)));
-							dot(g->nz + g->nx + 3 + x, g->nz - 1 - z, uint8_t(60 + 150 * y / std::max(1, g->ny)));
-						}
-			std::ofstream out("tests/out/craft-shape.ppm", std::ios::binary);
-			out << "P6" << '\n' << W << " " << H << '\n' << "255" << '\n';
-			out.write(reinterpret_cast<const char*>(img.data()), std::streamsize(img.size()));
-		}
+		DumpCraftShape(b.weapon.shape);
 	b.crafted = true;
 	b.phase = BattleStep::Intro;
 	b.intro = 0;
 	CraftScreenOpen() = false;
+	// (デバッグ実験室: 始まりの演出は飛ばしてすぐ使う。材料を覚えておく)
+	if (LabActive())
+		LabCraftFinished();
 	PlayDevourSound(devourSounds_.rankUp, .6f);
 }
 
@@ -256,23 +292,45 @@ void ChronoSystem::DrawWeaponStickers(GameContext& ctx) {
 		ui.Photo(image, {r.x + 2, r.y + 2, r.w - 4, r.h - 4});
 	}
 	const FusePattern pattern = FusePatternOf(w.lv);
-	const float interval =
-	    CraftInterval(w.points[2], w.lv[size_t(FuseTrait::Heavy)], w.caps[2]) * FusePatternInterval(pattern);
+	// (勢いでコンボが続くと速くなる。今の速さを出す)
+	const float interval = FusedInterval();
+
 	if (w.cool > 0 && interval > .15f) {
 		const float share = std::clamp(w.cool / interval, 0.f, 1.f);
 		ui.Fill({inner.x, inner.y + inner.h * (1 - share), inner.w, inner.h * share}, {0, 0, 0, .4f});
 	}
 	// 名前と、弾数・威力・連射
 	char stats[96];
-	snprintf(
-	    stats, sizeof(stats), "%s%s  %d発  x%.1f  %.1f回/秒", FusePatternName(pattern),
-	    FusePatternTap(pattern) ? " (連打)" : "", FuseShotCount(pattern, w.points[0], w.caps[0]),
-	    CraftPower(w.points[1], w.caps[1]), 1 / interval);
+	const char* own = KitShotName(w.special);
+	if (KitSprays(w.special))
+		snprintf(stats, sizeof(stats), "%s (押し続ける)  x%.1f", own, CraftPower(w.points[1], w.caps[1], w.special));
+	else
+		snprintf(
+		    stats, sizeof(stats), "%s%s%s  %d発  x%.1f  %.1f回/秒", own ? own : FusePatternName(pattern),
+		    !own && FusePatternTap(pattern) ? " (連打)" : "", w.punch > 0 ? "+パンチ" : "",
+		    KitSpecialShots(w.special, FuseShotCount(w.lv, w.points[0], w.caps[0], w.special)),
+		    CraftPower(w.points[1], w.caps[1], w.special),
+		    1 / (w.special == KitRocket   ? interval * KitRocketGap
+		         : w.special == KitPirate ? interval * KitPirateGap
+		                                  : interval));
 	const float nw = std::max(ui.Width(w.name, 20, Jp), ui.Width(stats, 16, Jp)) + 24, nx = outer.x - 16 - nw;
 	Plate(ui, {nx, cy - 30, nw, 60}, Cream, 3, 4);
-	ui.Text(w.name, nx + 12, cy - 28, 20, Black, Jp);
-	ui.Text(stats, nx + 12, cy + 2, 16, Black, Jp);
+	// (2 行を札の上下の真ん中にそろえる)
+	ui.TextMid(w.name, nx + 12, cy - 13, 20, Black, Jp);
+	ui.TextMid(stats, nx + 12, cy + 14, 16, Black, Jp);
+	// 右: 撃つ操作の案内 (キーボードなら左クリック、コントローラーなら RT の絵。使っている方に切り替わる)。
+	// チャレンジ中はずっと出し、押している間は札を少し沈めて押せていることを見せる
+	{
+		const bool tap = !own && FusePatternTap(pattern);
+		const std::string label = tap ? "連打で撃つ" : "長押しで撃つ";
+		constexpr float textSize = 18, chip = textSize * 1.7f;
+		const float hx = outer.x + outer.w + 26, hw = chip + 10 + ui.Width(label, textSize, Jp) + 28,
+		            down = Controls::MorphAttack() ? 3.f : 0.f;
+		Plate(ui, {hx, cy - 26 + down, hw, 52}, Cream, 3, 4 - down);
+		Hint(ui, "mouse_left", "xbox_rt", label, hx + 14, cy - chip * .5f + down, Black, textSize, -1);
+	}
 }
+
 // ---- 作る画面の形の見本 (実際のスライム) ----
 // 今の材料で作った形に、実際のスライムをする (形が変わったら、形になってからの秒を 0 に戻して、ぽんと出てくるところから)
 void ChronoSystem::TickCraftPreview(GameContext& ctx, float dt) {
@@ -285,6 +343,10 @@ void ChronoSystem::TickCraftPreview(GameContext& ctx, float dt) {
 	}
 	b.weaponShape = shape;
 	b.weaponForm = shape > 0 ? 1.f : 0.f;
+	if (static int dumped = 0; shape > 0 && shape != dumped && HasArg(L"--craft-shape-dump")) {
+		dumped = shape;
+		DumpCraftShape(shape);
+	}
 	auto& c = b.craft;
 	// ---- 見本の撃ち方: 見本の窓のスライムが、今の材料と強化で撃って見せる ----
 	// (材料が変わったら、出ている弾を消して最初から)
@@ -315,10 +377,10 @@ void ChronoSystem::TickCraftPreview(GameContext& ctx, float dt) {
 		const FusePattern pattern = FusePatternOf(b.weapon.lv);
 		const float before = c.demoClock;
 		c.demoClock += dt;
-		if (FusePatternTap(pattern)) {
+		if (!KitOwnShot(b.weapon.special) && FusePatternTap(pattern)) {
 			if (before == 0 || int(before / kDemoTapPeriod) != int(c.demoClock / kDemoTapPeriod))
 				UseBattleWeapon(ctx);
-		} else if (std::fmod(c.demoClock, kDemoPeriod) < kDemoHold)
+		} else if (KitSprays(b.weapon.special) || std::fmod(c.demoClock, kDemoPeriod) < kDemoHold)
 			UseBattleWeapon(ctx);
 		// 出たばかりの弾: 見える大きさは体の半径に比べて決まった大きさに (大きい物も細い物も同じくらいに見える)、
 		// 残る秒を短く、衛星は窓に収まるよう回る半径を縮める。まっすぐ飛ぶ撃ち方は、窓の中を目で追える速さまでに抑える
@@ -370,7 +432,18 @@ void ChronoSystem::CraftPreviewCamera(GameContext& ctx) {
 	// (形が無いときは液体の体の大きさ)
 	const V bounds = g ? V{g->bounds.x, g->bounds.y, g->bounds.z} : V{2.55f, 3.6f, 2.55f};
 	const V center = body.at + V{0, -1.25f + bounds.y * .5f * scale, 0};
-	const float radius = std::max({bounds.x, bounds.y * .5f, bounds.z}) * scale;
+	float radius = std::max({bounds.x, bounds.y * .5f, bounds.z}) * scale;
+	// (はばたく羽・振り下ろすハンマー・回るプロペラは、作ったときの形の外へ動くので、少し広く映す)
+	if (g)
+		for (const auto& piece : g->pieces)
+			if (piece.motion == uint8_t(Chrono::SdfMotion::Flap) || piece.motion == uint8_t(Chrono::SdfMotion::Swing) ||
+			    piece.motion == uint8_t(Chrono::SdfMotion::Stroke) ||
+			    piece.motion == uint8_t(Chrono::SdfMotion::Prop) || piece.motion == uint8_t(Chrono::SdfMotion::Walk) ||
+			    piece.motion == uint8_t(Chrono::SdfMotion::Punch)) {
+				radius *= 1.2f;
+				break;
+			}
+
 	// (前の右から見る角度 0.64 ラジアンに、回した角度を足す)
 	const float yaw = .64f + battle_.craft.previewYaw, pitch = battle_.craft.previewPitch;
 	const V flat = f * std::cos(yaw) + side * std::sin(yaw);
@@ -406,7 +479,8 @@ void ChronoSystem::DrawCraftBackdrop(GameContext& ctx) {
 	f = Length(f) > .01f ? Unit(f) : V{0, 0, 1};
 	const V side{f.z, 0, -f.x};
 	const V eye = c.previewEye;
-	const float reach = Dot(c.previewCenter - eye, f) + c.previewRadius * 2.2f, back = 4;
+	// (奥の壁はスライムからずっと離す: すぐ後ろにあると、明るい壁がスライムに貼り付いて見える)
+	const float reach = Dot(c.previewCenter - eye, f) + c.previewRadius * 9.f, back = 4;
 	const float aspect = ctx.viewportSize.x / std::max(1.f, ctx.viewportSize.y), tanHalf = std::tan(fov_ * .5f);
 	const float halfWide = (reach + back) * tanHalf * aspect * 1.6f + c.previewRadius * 2;
 	const float bottom = c.previewFloor + .02f, top = std::max(eye.y, c.previewCenter.y) + reach * tanHalf * 2 + 10;
@@ -427,8 +501,8 @@ void ChronoSystem::DrawCraftBackdrop(GameContext& ctx) {
 		m.m[3][3] = 1;
 		ctx.renderer->DrawMeshInstanced(cube_, white_, m, color, shader);
 	};
-	// (色は直線の明るさで渡す: 薄い水色の壁と、少し暗い床)
-	box(at, side * halfWide, V{0, (top - bottom) * .5f, 0}, f * ((reach + back) * .5f), {.62f, .78f, .86f, 1},
+	// (色は直線の明るさで渡す: 空色の壁と、少し暗い床。白に近いと壁がスライムより目立つので、少し深い色にする)
+	box(at, side * halfWide, V{0, (top - bottom) * .5f, 0}, f * ((reach + back) * .5f), {.46f, .66f, .80f, 1},
 	    "CraftBackdrop");
 	// 丸い影 (床の少し上。スライムの大きさに合わせる)
 	if (disc_ != 0) {

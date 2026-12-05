@@ -25,8 +25,8 @@ const char* CraftPartRole(int part);
 // Homing 追いかける・Pierce 突き抜ける・Bounce 跳ねる・Roll 床を転がる・Heavy 重い (大きく強いが遅い)・Split 当たると分かれる・
 // Explode 当たる/落ちると爆発・Chain 次の相手へ跳び移る・Spin 回って当たりが広い・Stun 揺らす (当たった所のまわりの積み木にも当たる)・
 // Burn 熱い (当てた積み木を焦がして少しずつ崩す)・
-// Magnet まわりを吸い寄せる・Speed 速い・Paint 通った跡もたっぷり塗る・Wall 止まった所に壁 (積み木の塔) を建てる・Float ふわふわ長く浮く・
-// Weaken ひび (当てた積み木とそのまわりにひびを入れ、次の当たりを強くする)・Return ブーメランのように戻ってくる
+// Magnet まわりを吸い寄せる・Speed 速い・Float ふわふわ長く浮く・Weaken ひび (当てた積み木とそのまわりにひびを入れ、次の当たりを強くする)・Return ブーメランのように戻ってくる・
+// Momentum 勢い (コンボが続くほど連射が速くなる)・Snowball 雪だるま (連射は遅いが、床を転がって積み木をくっつけて大きくなり、壁で崩れる)
 // (どの性質も、積み木を崩すための物。相手を止める・弱らせるような、生き物の相手に向けた効き目は無い)
 enum class FuseTrait : uint8_t {
 	Homing,
@@ -42,21 +42,32 @@ enum class FuseTrait : uint8_t {
 	Burn,
 	Magnet,
 	Speed,
-	Paint,
-	Wall,
 	Float,
 	Weaken,
 	Return,
+	Momentum,
+	Snowball,
 	Count
 };
 inline constexpr int FuseTraitCount = int(FuseTrait::Count);
 const char* FuseTraitName(FuseTrait t);
 // 武器の名前に付ける言葉
 const char* FuseTraitWord(FuseTrait t);
+// 性質 1 つだけで何が起きるか (材料を選ぶときの説明)
+std::string FuseTraitEffect(FuseTrait t);
 // 物の技ごとの性質 (2 つまで。Count は無し)。ふつうに投げる物は性質なし (本体の大きさだけ効く)
-std::array<FuseTrait, 2> FuseTraitsOf(BattleAction a);
+// big が偽 (大きくない物) なら 1 つ目の性質だけ。大きい物だけが 2 つ目も持つ (FuseTwoTraitValue)
+std::array<FuseTrait, 2> FuseTraitsOf(BattleAction a, bool big = true);
+// 2 つ目の性質を持つ大きさ: 材料 1 つの cm (CraftValue。1〜3) がこれ以上の物
+inline constexpr int FuseTwoTraitValue = 3;
+inline bool FuseBigItem(int craftValue) {
+	return craftValue >= FuseTwoTraitValue;
+}
 using FuseLevels = std::array<int, FuseTraitCount>;
-FuseLevels FuseLevelsOf(const std::array<BattleAction, CraftParts>& actions, int filled);
+// big は部品ごとの「大きい物か」(FuseTraitsOf)。省略はすべて大きい物
+FuseLevels FuseLevelsOf(
+    const std::array<BattleAction, CraftParts>& actions, int filled,
+    const std::array<bool, CraftParts>& big = {true, true, true});
 // 武器の名前: 強い順に性質の言葉を 3 つまで + 本体の名前 (性質が無ければ本体の名前だけ)
 std::string FuseWeaponName(const FuseLevels& lv, const std::string& body);
 
@@ -80,6 +91,15 @@ inline constexpr float FuseHomingTurn = 3.f, FuseExplodeReach = 1.6f, FuseExplod
 inline constexpr float FuseShakeReach = 1.4f, FuseShakeStep = .6f, FuseShakeShare = .45f, FuseCrackReach = 1.3f;
 // 分かれた弾の大きさ・場に出せる弾の数の上限 (重くならないように)
 inline constexpr float FuseSplitScale = .6f;
+// 雪だるま: 連射の間隔の倍率 (1 レベルごとに足す)・速さの倍率・残る秒の伸び (レベルごと)・
+// くっつけた積み木 1 つで大きくなる割合 (最初の大きさに対して。レベルごと)・最大の大きさ (最初の何倍)・
+// 壁で崩れたときのまわりへの当たり (今の当たりに対する割合) と届く距離 (今の半径の何倍)
+inline constexpr float FuseSnowSlow = 1.6f, FuseSnowSpeed = .8f, FuseSnowLife = 1.4f, FuseSnowGrow = .06f,
+                       FuseSnowMax = 3.2f, FuseSnowCrumble = .6f, FuseSnowCrumbleReach = 2.2f;
+// 勢い: このコンボ数で最大・1 レベルごとの連射の伸び (最大で 1 秒に撃つ回数が 1 + この値 倍)・勢いで縮める間隔の下限 (秒)
+inline constexpr float FuseMomentumCombo = 60, FuseMomentumStep = .5f, FuseMomentumFloor = .06f;
+// 性質で変わる連射の間隔の倍率 (雪だるまで遅くなる。勢いはコンボで変わるので、撃つときに掛ける)
+float FuseIntervalScale(const FuseLevels& lv);
 inline constexpr int FuseShotLimit = 220;
 
 // ---- 撃ち方 (性質の組み合わせで決まる) ----
@@ -120,6 +140,12 @@ std::vector<std::string> FuseBodyPhrases(const FuseLevels& lv);
 
 // 武器の動きの説明。画面側は、返された句を幅に合わせて並べる。
 std::vector<std::string> FuseWeaponDescriptionPhrases(const FuseLevels& levels);
+// 説明の句と、その句を生んだ性質 (撃ち方・体の特徴など、1 つの性質から来ない句は Count)。画面で性質の色に塗り分ける
+struct FusePhrase {
+	std::string text;
+	FuseTrait trait = FuseTrait::Count;
+};
+std::vector<FusePhrase> FuseWeaponDescription(const FuseLevels& levels);
 
 // ---- 材料の点と強化 ----
 // 材料の点: 物の大きさ (半径。unit に対する割合) で 1〜3 点
@@ -140,27 +166,43 @@ inline constexpr CraftCaps CraftDefaultCaps{215, 215, 215};
 inline constexpr int CraftLevels = 10;
 int CraftLevelNeed(int level, int cap);
 int CraftLevelOf(int points, int cap);
-// 強化の伸び: レベルの割合で、最大までまっすぐ伸びる。弾数 1→40 発・威力 1→8 倍・連射 (1 秒の回数) 約 1.8→25 回
-inline constexpr int CraftShotsMax = 40;
-inline constexpr float CraftPowerMax = 8, CraftIntervalBase = .55f, CraftIntervalMin = .04f;
-inline float CraftShare(int points, int cap) {
-	return float(CraftLevelOf(points, cap)) / float(CraftLevels);
+// 強化の伸び: レベルの割合で、最大までまっすぐ伸びる。弾数 1→11 発 (1 レベルで必ず 1 発増える)・威力 1→2.2 倍
+// (1 レベルで 0.12 倍ずつ)・連射 (1 秒の回数) 約 1.8→5 回。どの強化も 1 レベル上げれば必ず値が上がる
+// (弾数・威力・連射は掛け算で効くので、どれも控えめにする。1 秒あたりの強さは Lv5 で約 18 倍・Lv10 で約 67 倍)
+inline constexpr int CraftShotsMax = 1 + CraftLevels;
+inline constexpr float CraftPowerMax = 2.2f, CraftIntervalBase = .55f, CraftIntervalMin = .2f;
+// 完全版 (組み立てキット。BattleWeapon::special が 0 でない) は始めから強いので、強化はこの割合しか効かない
+// (Lv10 でふつうの Lv3 くらい。1 秒あたりの強さは Lv10 で約 7 倍)
+inline constexpr float KitBoostShare = .3f;
+
+// 強化の効く割合 (0〜1)。special は BattleWeapon::special (完全版なら KitBoostShare 倍)
+inline float CraftShare(int points, int cap, int special = 0) {
+	return float(CraftLevelOf(points, cap)) / float(CraftLevels) * (special ? KitBoostShare : 1.f);
 }
 inline bool CraftBoostFull(int points, int cap) {
 	return CraftLevelOf(points, cap) >= CraftLevels;
 }
-inline int CraftShots(int points, int cap) {
-	return 1 + int(float(CraftShotsMax - 1) * CraftShare(points, cap) + 1e-4f);
+inline int CraftShots(int points, int cap, int special = 0) {
+	return 1 + int(float(CraftShotsMax - 1) * CraftShare(points, cap, special) + 1e-4f);
 }
 // 1 回で撃つ数 (強化の弾数の点から)。強化していなければ撃ち方の数のまま
-inline int FuseShotCount(FusePattern p, int shotPoints, int cap) {
-	return FusePatternBase(p) + CraftShots(shotPoints, cap) - 1;
+inline int FuseShotCount(FusePattern p, int shotPoints, int cap, int special = 0) {
+	return FusePatternBase(p) + CraftShots(shotPoints, cap, special) - 1;
 }
-inline float CraftPower(int points, int cap) {
-	return 1 + (CraftPowerMax - 1) * CraftShare(points, cap);
+// 性質も入れた 1 回の数: 雪だるまは 1 つずつ大きく育てるので、数を FuseSnowShots 分の 1 に減らす
+inline constexpr int FuseSnowShots = 6;
+inline int FuseShotCount(const FuseLevels& lv, int shotPoints, int cap, int special = 0) {
+	const int n = FuseShotCount(FusePatternOf(lv), shotPoints, cap, special);
+	return lv[size_t(FuseTrait::Snowball)] > 0 ? 1 + (n - 1) / FuseSnowShots : n;
+}
+// 連なり撃ちの 1 発ごとの間の倍率 (雪だるまは 1 つずつ見えるように離す)
+inline constexpr float FuseSnowBurstGap = 4;
+
+inline float CraftPower(int points, int cap, int special = 0) {
+	return 1 + (CraftPowerMax - 1) * CraftShare(points, cap, special);
 }
 // 連射: 1 秒に撃つ回数を割合でまっすぐ伸ばす (重い物は始めが遅いが、最大では同じ)
-float CraftInterval(int points, int heavy, int cap);
+float CraftInterval(int points, int heavy, int cap, int special = 0);
 // 何発も撃つときの扇の広がり (ラジアン、1 発ごと・最大)
 inline constexpr float CraftSpreadStep = .11f, CraftSpreadMax = 1.4f;
 // 体が武器の形でいる秒 (撃つたびに延びる)
@@ -168,6 +210,9 @@ inline constexpr float CraftFormTime = .5f;
 // (F5) 形が出てくる (ぽんと大きくなる) 秒・1 発の反動 (前後に縮む割合)
 // (CraftFlap は翼のはばたきの角度 (ラジアン)。後ろからのカメラでも見えるよう大きめ)
 inline constexpr float CraftPopTime = .28f, CraftKick = .14f, CraftFormHold = .4f, CraftFlap = .55f;
+// ハンマーの振り下ろし: 振りかぶり終わる秒・床をたたく秒・たたいたまま止まる秒・戻る秒・振りかぶる角度・振り下ろす角度 (ラジアン)
+inline constexpr float CraftSwingWind = .1f, CraftSwingHit = .19f, CraftSwingHold = .1f, CraftSwingReturn = .22f,
+                       CraftSwingBack = .45f, CraftSwingDown = 2.15f;
 
 // ---- 形の組み合わせ方 (形の座標。先が +z、下が y=0) ----
 // 本体はモデルの一番長い辺を CraftBaseSize にそろえる。材料の部品は本体に対する大きさ
@@ -182,5 +227,111 @@ inline constexpr float CraftMinThick = 1.9f, CraftBlend = .06f, CraftFrontLift =
 // (体積は液体の体 (半径 2.55・1.8・2.55 のだ円体 = 約 49) に合わせる。小さいと、液体の体より小ぢんまりした形になる)
 // (CraftShapeLongest は一番長い辺の上限。翼や履帯を大きく張り出した形も、体積をそろえた大きさまで出せるように)
 inline constexpr float CraftShapeVolume = 48, CraftShapeLongest = 12;
+// (スライムの型 (ガラクタ合体) の一番長い辺の上限。大きな羽や長いしっぽで体が小さくならないよう、広くとる。見本のカメラは形の大きさに合わせて引く)
+inline constexpr float CraftSlimeLongest = 20;
+// ドラゴンの型の量 (ふつうの型の何倍。大きな特別な型)
+inline constexpr float CraftDragonVolume = 1.5f;
+// 組み立てキットの乗り物 (飛行機・消防車) の、本体の部品があるときの量 (ふつうの型の何倍)
+// (翼や車輪は太さの下限より太くなるので、大きくしないと形が玉になる。大きな特別な型)
+inline constexpr float CraftKitVolume = 3.f;
+// 完全版の特別仕様 (BattleWeapon::special = 組み立てキットの番号 + 1。CraftKits の並び)。ネコと雪だるまは性質だけ (撃ち方は普通)
+// 宙を飛ぶキットの弾 (飛行機・ロケット・新幹線): 撃ち出す高さの下限と、狙う着地点の高さ (どちらも弾の半径の倍)。
+// 宙の弾は地面から半径の .3 より下で終わるので、出す所はそれより上、狙う所はそれより下にする
+inline constexpr float KitAerialLift = .6f, KitAerialLand = .15f;
+enum KitSpecial : int {
+	KitNone,
+	KitPlane,
+	KitFireTruck,
+	KitDragon,
+	KitCat,
+	KitRocket,
+	KitRobot,
+	KitSnowman,
+	KitPirate,
+	KitTrain,
+	KitWizard
+};
+// 普通の撃ち方の代わりに、特別な撃ち方をするか (ロボットは普通の弾にパンチを足す)
+inline bool KitOwnShot(int s) {
+	return s == KitPlane || s == KitFireTruck || s == KitDragon || s == KitRocket || s == KitPirate || s == KitTrain ||
+	       s == KitWizard;
+}
+// 押し続けて吹き出す撃ち方 (放水・炎)
+inline bool KitSprays(int s) {
+	return s == KitFireTruck || s == KitDragon;
+}
+// 飛行機: いつも浮いている (地面からの高さ KitPlaneHoverMin〜KitPlaneCeiling unit)。上下の速さ (unit/秒)・移動の速さの倍率。
+// 拡散弾: 弾の数 (強化の分は足す)・広がり (ラジアン)・弾が地面に届く前の距離 (unit。下へ向けて撃つ)
+inline constexpr float KitPlaneHoverMin = 1.2f, KitPlaneCeiling = 11, KitPlaneClimb = 7, KitPlaneSpeed = 1.6f;
+inline constexpr int KitPlaneFanShots = 5;
+inline constexpr float KitPlaneFanSpread = 1.0f, KitPlaneFanReach = 13;
+// 消防車: 放水の間隔 (秒)・水の速さ (unit/秒)・上向きの角度 (ラジアン)・水の重力 (unit/秒²)・当たりの太さ (unit)・
+// 落ちた所のしぶきの半径 (unit)・1 回の当たりの強さ (投げる弾の何倍)・押す強さ
+inline constexpr float KitSprayGap = .08f, KitSpraySpeed = 24, KitSprayLift = .32f, KitSprayGravity = 22,
+                       KitSprayWidth = 1.3f, KitSpraySplash = 3.2f, KitSprayDamage = 1.2f, KitSprayPush = 2.5f;
+// ドラゴン: 口から吹く炎 (速さ unit/秒・粒の届く秒・浮き上がる強さ unit/秒²・当たりの強さ・当たりの届く距離 (unit)・広がり (cos))
+inline constexpr float KitFireSpeed = 20, KitFireTime = .6f, KitFireRise = 4, KitFireDamage = 1.6f, KitFireReach = 9,
+                       KitFireCone = .8f;
+// ロケット: 間隔の倍率・速さの倍率・大きさ・威力・爆発の倍率・狙う距離 (unit)
+inline constexpr float KitRocketGap = 2.6f, KitRocketSpeed = 1.2f, KitRocketLaunch = .9f, KitRocketSide = 1.6f,
+                       KitRocketLift = 1.6f, KitRocketSize = 1.6f, KitRocketDamage = 3.5f, KitRocketBlast = 3,
+                       KitRocketReach = 16;
+// 変形チャレンジのカメラ: 武器の形を包む球の何倍を映すか・連射の速さで引く量 (この回/秒から、1 回/秒ごとに半径を何割
+// 大きくするか・最大で何割)
+inline constexpr float CraftCameraFit = 1.15f, CraftCameraRateFrom = 2, CraftCameraRateStep = .06f,
+                       CraftCameraRateMax = .45f;
+// ロケットの弾の見た目の長さ (弾の大きさの何倍。噴射口・燃料タンク・先のモデルをつないだ長さ)
+inline constexpr float KitRocketShotLength = 2.2f;
+// ロボット: パンチの届く距離 (unit)・広がり (cos)・強さ (投げる弾の何倍)。腕だけなら半分
+inline constexpr float KitPunchReach = 3.5f, KitPunchCone = .45f, KitPunchDamage = 2.2f;
+// 海賊船: 玉の数・横の間隔 (unit)・届く距離 (unit)・飛ぶ秒・間隔の倍率
+inline constexpr int KitPirateBalls = 5;
+inline constexpr float KitPirateSpacing = 1.6f, KitPirateReach = 12, KitPirateTime = .85f, KitPirateGap = 1.5f;
+// 新幹線: 車両の数・車両の間隔 (unit)・跳び移る数・速さの倍率
+inline constexpr int KitTrainCars = 4, KitTrainChain = 3;
+inline constexpr float KitTrainSpacing = 1.7f, KitTrainSpeed = 1.25f;
+// 魔法使い: 光の弾の数・広がり (ラジアン)・追いかける強さに足すレベル
+inline constexpr int KitWizardOrbs = 3, KitWizardHoming = 2;
+inline constexpr float KitWizardSpread = .9f;
+// 特別な撃ち方の 1 回の弾の数 (普通の撃ち方なら shots のまま)
+inline int KitSpecialShots(int s, int shots) {
+	const int extra = shots > 1 ? (shots - 1) / 3 : 0;
+	switch (s) {
+	case KitPlane:
+		return std::min(KitPlaneFanShots + extra, 9);
+	case KitRocket:
+		return 1;
+	case KitPirate:
+		return std::min(KitPirateBalls + extra, 9);
+	case KitTrain:
+		return std::min(KitTrainCars + extra, 8);
+	case KitWizard:
+		return std::min(KitWizardOrbs + extra, 7);
+	default:
+		return shots;
+	}
+}
+// 特別な撃ち方の名前 (普通の撃ち方なら nullptr)
+inline const char* KitShotName(int s) {
+	switch (s) {
+	case KitPlane:
+		return "拡散弾";
+	case KitFireTruck:
+		return "放水";
+	case KitDragon:
+		return "炎の息";
+	case KitRocket:
+		return "ロケット弾";
+	case KitPirate:
+		return "横並びの大砲";
+	case KitTrain:
+		return "連結弾";
+	case KitWizard:
+		return "光の弾";
+	default:
+		return nullptr;
+	}
+}
+
 inline constexpr int CraftItemCells = 12, CraftShapeCells = 44;
 } // namespace Game::Chrono

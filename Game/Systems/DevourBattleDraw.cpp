@@ -22,6 +22,8 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 	const auto& b = battle_;
 	const auto& body = life_.bodies[0];
 	DrawChallenge(ctx);
+	// デバッグ実験室の床の輪 (ギミックの場所へ行く)
+	DrawLab(ctx);
 	// 変形武器を作る画面: 見本の窓にステージが映らないよう、スライムのまわりを背景の箱で囲む
 	DrawCraftBackdrop(ctx);
 	// (見た目の無い物の代わりの玉・飛んだ跡や当たったときの効果の粒・水の玉・ふわふわの粒は描かない。技の物 (モデル) だけを見せる)
@@ -96,11 +98,21 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 						for (auto& axis : axes)
 							axis = roll(axis);
 					}
-					const V local = WeaponShapePose(b.weaponShape, pos, b.weaponPose);
+					// (スライムの型に置いた物は、置いた部品の動きで場所と向きを回す: はばたく羽・回るプロペラ・かむあご)
+					const V local = m.piece >= 0 ? WeaponShapePoseAs(b.weaponShape, m.piece, pos, b.weaponPose)
+					                             : WeaponShapePose(b.weaponShape, pos, b.weaponPose);
+					if (m.piece >= 0)
+						for (auto& axis : axes) {
+							const V moved = WeaponShapePoseAs(b.weaponShape, m.piece, pos + axis, b.weaponPose) - local;
+							if (Length(moved) > 1e-4f)
+								axis = Unit(moved);
+						}
 					V origin = local;
+					// (raw の物は、モデルの点 at を置いた所に。ほかは物の範囲の真ん中)
 					const float offs[3] = {
-					    mid.x * kk + prof->look.center.x, mid.y * kk + prof->look.center.y,
-					    mid.z * kk + prof->look.center.z};
+					    m.raw ? m.at.x * kk : mid.x * kk + prof->look.center.x,
+					    m.raw ? m.at.y * kk : mid.y * kk + prof->look.center.y,
+					    m.raw ? m.at.z * kk : mid.z * kk + prof->look.center.z};
 					for (int a = 0; a < 3; ++a)
 						origin = origin - axes[size_t(a)] * (s * offs[a]);
 					const V at = body.at + V{0, -1.25f, 0} + world(origin) * scale;
@@ -123,7 +135,8 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 			}
 			for (int i = 0; i < std::min(g->anchors, shownWeapon.filled); ++i) {
 				// (J3) モデルを並べた形では、浮かべるのは 1 つ目の物 (土台の比率を決めた物) だけ
-				if (!g->models.empty() && i > 0)
+				// (スライムの型では、形に置いた物は浮かべない (anchorFit が 0))
+				if (!g->models.empty() && !g->motif.empty() && i > 0)
 					break;
 				const V local = BodyTiltApply(WeaponShapePose(b.weaponShape, g->anchor[size_t(i)], b.weaponPose));
 				const float size = 2 * g->anchorFit[size_t(i)] * scale * grow;
@@ -149,7 +162,56 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 			ctx.renderer->DrawMeshInstanced(m.mesh, lowPalette_, t, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
 		} else if (s.style == 2)
 			continue;
-		else if (s.mode != BattleAction::Throw) {
+		else if (s.style == 5) {
+			// 完全版 ロケットの弾: 噴射口・燃料タンク・ロケットの先のモデルを、飛ぶ向きに縦につないだ小さなロケット (後ろに火)
+			// (モデルは立てた形 (y が上)。x 回しで y を前 (z) へ寝かせ、y 回しで飛ぶ向きへ向ける)
+			const V dir = Length(s.velocity) > .01f ? Unit(s.velocity) : V{0, 0, 1};
+			const float yaw = std::atan2(dir.x, dir.z), pitch = 1.5707963f - std::asin(std::clamp(dir.y, -1.f, 1.f));
+			const char* parts[3] = {"rocket_nozzle", "rocket_tank", "rocket_nose"};
+			float total = 0;
+			for (const char* id : parts) {
+				const auto& m = LowModelOf(id);
+				total += m.hi.y - m.lo.y;
+			}
+			const float k = s.size * KitRocketShotLength / std::max(total, .001f);
+			float along = -total * k * .5f;
+			for (const char* id : parts) {
+				const auto& m = LowModelOf(id);
+				Engine::Transform t;
+				t.scale = {k, k, k};
+				t.rotate = {pitch, yaw, s.age * 4};
+				t.translate = EV(s.at + dir * (along - m.lo.y * k));
+				ctx.renderer->DrawMeshInstanced(m.mesh, lowPalette_, t, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
+				along += (m.hi.y - m.lo.y) * k;
+			}
+			// 噴射の火 (またたく橙と黄の玉)
+			Engine::Transform t;
+			const float flame = s.size * .22f * (1 + .25f * std::sin(s.age * 40));
+			t.translate = EV(s.at - dir * (total * k * .5f + flame * .8f));
+			t.scale = {flame, flame, flame};
+			ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {1, .55f, .12f, 1});
+			t.translate = EV(s.at - dir * (total * k * .5f + flame * .3f));
+			t.scale = {flame * .6f, flame * .6f, flame * .6f};
+			ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {1, .95f, .5f, 1});
+		} else if (s.style == 3 || s.style == 4) {
+			// 魔法の光の弾 (明るい黄色の玉がまたたき、まわりに小さな光の粒が回る) と、海賊船の大砲の玉 (黒い鉄の玉)
+			Engine::Transform t;
+			t.translate = EV(s.at);
+			if (s.style == 3) {
+				const float r = s.radius * (1.05f + .2f * std::sin(s.age * 18));
+				t.scale = {r, r, r};
+				ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {1, .97f, .55f, 1});
+				for (int k = 0; k < 3; ++k) {
+					const float a = s.age * 9 + float(k) * 2.094f;
+					t.translate = EV(s.at + V{std::cos(a), std::sin(a * .7f) * .5f, std::sin(a)} * (s.radius * 1.9f));
+					t.scale = {s.radius * .3f, s.radius * .3f, s.radius * .3f};
+					ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {.75f, .9f, 1, 1});
+				}
+			} else {
+				t.scale = {s.radius, s.radius, s.radius};
+				ctx.renderer->DrawMeshInstanced(sphere_, white_, t, {.16f, .16f, .2f, 1});
+			}
+		} else if (s.mode != BattleAction::Throw) {
 			// 飛び道具: 進む向きを向いて飛ぶ。十円玉と輪とボールは回る
 			// (十円玉とトランプは寝かせたモデルなので、起こして面を見せる。鉛筆はモデルの長い向き (x) を進む向きへ向ける)
 			float yaw = std::atan2(s.velocity.x, s.velocity.z), tilt = 0;
@@ -165,6 +227,25 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 				propAround(s.visual, s.at, s.size, yaw, tilt);
 		} else
 			DrawCityPropInTentacle(ctx, s.visual, s.at, 1.f);
+	}
+	// 完全版 消防車の放水: 水の粒を小さな球で描く (流体の計算はしない)。流れる粒は進む向きへ少し伸ばし、
+	// 3 つに 1 つは白っぽくして水の筋に見せる。しぶきは消える前に小さくなる
+	for (size_t k = 0; k < b.water.size(); ++k) {
+		const auto& d = b.water[k];
+		Engine::Transform t;
+		t.translate = EV(d.at);
+		const float fade = d.splash ? std::clamp((d.life - d.age) / .25f, 0.f, 1.f) : 1.f;
+		float s = d.size * (d.splash ? .5f + .5f * fade : std::min(1.f, .4f + d.age * 6));
+		Engine::Vector4 color = k % 3 == 0 ? Engine::Vector4{.85f, .95f, 1, 1} : Engine::Vector4{.35f, .68f, 1, 1};
+		// 炎の粒: 出たては小さく黄色、ふくらみながら橙から赤へ、最後は暗く小さくなって消える
+		if (d.fire) {
+			const float u = std::clamp(d.age / std::max(d.life, .01f), 0.f, 1.f);
+			s = d.size * (.5f + 1.6f * u) * (u > .8f ? (1 - u) / .2f : 1.f);
+			color = u < .3f ? Engine::Vector4{1, .95f - u, .4f - u, 1}
+			                : Engine::Vector4{1 - .5f * (u - .3f), .65f - .9f * (u - .3f), .1f, 1};
+		}
+		t.scale = {s, s, s};
+		ctx.renderer->DrawMeshInstanced(sphere_, white_, t, color);
 	}
 	// 置いた物
 	for (const auto& pl : b.placed) {
@@ -267,7 +348,7 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		            w = std::max({ui.Width(name, 30, Jp), ui.Width(sub, 20, Jp), ui.Width(status, 18, Jp)}) + 32,
 		            h = status.empty() ? 90.f : 120.f;
 		Plate(ui, {x, top, w, h}, Yellow);
-		ui.Text(name, x + 16, top + 4, 30, Black, Jp);
+		ui.TextMid(name, x + 16, top + 25, 30, Black, Jp);
 		ui.Fill({x, top + 50, w, 3}, Black);
 		ui.Text(sub, x + 16, top + 58, 20, Black, Jp);
 		if (!status.empty())
@@ -288,7 +369,7 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		if (!buffs.empty()) {
 			const float bw = ui.Width(buffs, 18, Jp) + 24;
 			Plate(ui, {x, top + h + 16, bw, 32}, cream, 3, 4);
-			ui.Text(buffs, x + 12, top + h + 19, 18, Black, Jp);
+			ui.TextMid(buffs, x + 12, top + h + 32, 18, Black, Jp);
 		}
 	}
 	// ---- 上の真ん中: スコアとコンボ、自己ベスト ----
@@ -297,15 +378,15 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		const float vw = ui.Width(value, 52, Num), lw = ui.Width("スコア", 22, Jp), w = std::max(220.f, vw + lw + 48),
 		            x = 640 - w * .5f, top = 24;
 		Plate(ui, {x, top, w, 70}, Yellow);
-		ui.Text("スコア", x + 16, top + 24, 22, Black, Jp);
-		ui.Text(value, x + w - 16 - vw, top + 35 - .56f * 52, 52, Black, Num);
+		ui.TextMid("スコア", x + 16, top + 35, 22, Black, Jp);
+		ui.TextMid(value, x + w - 16 - vw, top + 35, 52, Black, Num);
 		const bool beat = b.best > 0 && b.score > b.best;
 		const std::string best = beat         ? std::string("自己ベスト更新中！")
 		                         : b.best > 0 ? "自己ベスト " + std::to_string(b.best)
 		                                      : std::string("初挑戦");
 		const float bw = ui.Width(best, 18, Jp) + 24;
 		Plate(ui, {640 - bw * .5f, top + 84, bw, 30}, beat ? Red : cream, 3, 4);
-		ui.Text(best, 640 - bw * .5f + 12, top + 86, 18, beat ? White : Black, Jp);
+		ui.TextMid(best, 640 - bw * .5f + 12, top + 99, 18, beat ? White : Black, Jp);
 		if (b.combo > 1) {
 			char text[32];
 			snprintf(text, sizeof(text), "%dコンボ ×%.1f", b.combo, ChallengeComboScale(b.combo));
@@ -313,21 +394,19 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 			            size = 26 * (1 + .25f * kick);
 			const float cw = ui.Width(text, size, Jp) + 28;
 			Plate(ui, {x + w + 16, top + 12, cw, size * 1.6f}, Red, 3, 4);
-			ui.Text(text, x + w + 30, top + 12 + size * .15f, size, White, Jp);
+			ui.TextMid(text, x + w + 30, top + 12 + size * .8f, size, White, Jp);
 		}
 	}
-	// ---- 右上: 残り時間 (残り 10 秒で赤く脈打つ) ----
-	{
-		const float leftTime = std::max(0.f, b.time - b.clock);
-		const bool hurry = leftTime <= 10 && b.phase == BattleStep::Fight;
-		const float beat = hurry ? .5f + .5f * std::sin(life_.age * 10) : 0, size = 64 * (1 + .06f * beat);
-		const std::string clock = Clock(leftTime), label = "のこり";
-		const float clockW = ui.Width(clock, 64, Num), labelW = ui.Width(label, 22, Jp), w = clockW + labelW + 46,
-		            x = 1280 - 24 - w;
-		const auto ink = hurry ? White : Black;
-		Plate(ui, {x, 24, w, 70}, hurry ? Red : Yellow);
-		ui.Text(label, x + 16, 24 + 22, 22, ink, Jp);
-		ui.Text(clock, x + labelW + 28, 24 + 35 - .56f * size, size, ink, Num);
+	// ---- 右上: 残り時間の円ゲージ。デバッグ実験室は時間なし ----
+	if (LabActive()) {
+		const std::string label = "時間なし";
+		const float w = ui.Width(label, 26, Jp) + 40, x = 1280 - 24 - w;
+		Plate(ui, {x, 24, w, 70}, Yellow);
+		ui.TextMid(label, x + 20, 24 + 35, 26, Black, Jp);
+	} else {
+		TimeDial(
+		    ui, 1280 - 28 - TimeDialOuter, 28 + TimeDialOuter, std::max(0.f, b.time - b.clock), b.time, life_.age,
+		    b.phase == BattleStep::Fight);
 	}
 	// ---- 下の真ん中: 変形武器のステッカー ----
 	if (WeaponsActive())
@@ -346,7 +425,7 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		const float w = ui.Width(text, size, Jp) + 40;
 		ui.MultiplyAlpha(alpha);
 		Plate(ui, {640 - w * .5f, y, w, size * 1.35f}, fill, 3, 5);
-		ui.Text(text, 640 - w * .5f + 20, y + size * .08f, size, ink, Jp);
+		ui.TextMid(text, 640 - w * .5f + 20, y + size * .675f, size, ink, Jp);
 		ui.MultiplyAlpha(alpha > 0 ? 1 / alpha : 1);
 	};
 	if (b.phase == BattleStep::Intro) {
@@ -408,6 +487,11 @@ void ChronoSystem::PickChallenge() {
 		challenge_ = ChallengeKind(forced);
 		return;
 	}
+	// デバッグ実験室は積み木
+	if (DebugLab().active) {
+		challenge_ = ChallengeKind::Blocks;
+		return;
+	}
 	// タイトルの隠しコマンドのチャレンジ直行: 札で選んだチャレンジ
 	if (QuickChallenge().active && ChallengeReady(ChallengeKind(QuickChallenge().kind))) {
 		challenge_ = ChallengeKind(QuickChallenge().kind);
@@ -426,7 +510,7 @@ void ChronoSystem::PickChallenge() {
 // 成長の間: 長押しでチャレンジへ移る。残り ChallengeAutoAt 秒になったら自動で移る。移ったら true
 // (チュートリアルの間は時計が止まっているので、自分でも移れない)
 bool ChronoSystem::TickChallengeMove(Player& p, float dt, bool held) {
-	if (!devour_ || finished_ || !BattleEnabled()) {
+	if (!devour_ || finished_ || !BattleEnabled() || LabGimmicks()) {
 		challengeHold_ = 0;
 		return false;
 	}
@@ -487,7 +571,7 @@ bool ChronoSystem::ChallengeMaterialsReady() const {
 void ChronoSystem::DrawChallengeCard(GameContext& ctx) {
 	using namespace UI::Scale;
 	if (!devour_ || finished_ || BattleActive() || !BattleEnabled() || DevourTutorialCutscene() ||
-	    DevourShelfDive() > 0)
+	    DevourShelfDive() > 0 || LabGimmicks())
 		return;
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	const auto& info = ChallengeOf(challenge_);
@@ -512,8 +596,8 @@ void ChronoSystem::DrawChallengeCard(GameContext& ctx) {
 	{
 		const float tw = ui.Width(tag, 16, Jp) + 16;
 		ui.Fill({x + 12, top + 10, tw, 26}, Red);
-		ui.Text(tag, x + 20, top + 11, 16, White, Jp);
-		ui.Text(info.name, x + 24 + tw, top + 4, 26, Black, Jp);
+		ui.TextMid(tag, x + 20, top + 23, 16, White, Jp);
+		ui.TextMid(info.name, x + 24 + tw, top + 23, 26, Black, Jp);
 	}
 	ui.Text(info.goal, x + 16, top + 42, 18, Black, Jp);
 	ui.Text(note, x + 16, top + 70, 16, {.35f, .35f, .35f, 1}, Jp);
@@ -525,13 +609,14 @@ void ChronoSystem::DrawChallengeCard(GameContext& ctx) {
 	const int materials = ChallengeMaterialCount();
 	if (!ChallengeMaterialsReady()) {
 		const std::string need = "あと " + std::to_string(ChallengeMinItems - materials) + " 個飲むと武器づくりへ";
-		ui.Text(need, x + 16, top + 111, 18, Red, Jp);
+		ui.TextMid(need, x + 16, top + 122, 18, Red, Jp);
 		return;
 	}
 	const InputKey key{"keyboard_enter", "xbox_button_y"};
 	const float kx = KeyChip(ui, key, x + 14, top + 108, 28, UI::UsingPad()) + 8;
 	const std::string how = "長押しで武器づくりへ";
-	ui.Text(how, kx, top + 111, 18, Black, Jp);
+	ui.TextMid(how, kx, top + 122, 18, Black, Jp);
+
 	const float hold = std::clamp(challengeHold_ / ChallengeMoveHold, 0.f, 1.f);
 	if (hold > 0) {
 		const float gx = kx + ui.Width(how, 18, Jp) + 10, gw = 70;
@@ -587,7 +672,7 @@ void ChronoSystem::PrepareBattleForTest(entt::registry& r) {
 		PostQuitMessage(0);
 	}
 	// (--devour-battle-all: ステージの物を全部集め、最後の目標の大きさで始める。全部集めたときの強化の点を確かめる用)
-	const bool all = HasArg(L"--devour-battle-all");
+	const bool all = HasArg(L"--devour-battle-all") || DebugLab().active;
 	float cm = all ? stage.goals.back() : stage.goals[std::min<size_t>(1, stage.goals.size() - 1)];
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--devour-battle-cm="))
 		cm = std::max(stage.start, float(_wtof(arg + 19)));

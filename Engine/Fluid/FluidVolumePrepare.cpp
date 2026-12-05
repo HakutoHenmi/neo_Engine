@@ -206,6 +206,17 @@ void Renderer::PrepareFluidVolume() {
 			}
 			cb.playerBodyCenter = (lo + hi) * .5f;
 			cb.playerRadii = (hi - lo) * .5f;
+			// 目の所が分かる形: 目の探し始め (真ん中 + 高さ x 0.38。SlimeDecoration.hlsli) がその点になるよう、真ん中をずらす
+			if (slimeEyeAnchor_.w > .5f) {
+				const auto& e = slimeEyeAnchor_;
+				const Vector3 at =
+				    t.origin +
+				    Vector3{t.forward.z * e.x + t.forward.x * e.z, e.y, -t.forward.x * e.x + t.forward.z * e.z};
+				cb.playerBodyCenter = {at.x, at.y - cb.playerRadii.y * .38f, at.z};
+				// 口の形: 有効かどうか (w) を 2 にして、飾りに目ではなく口の中を描かせる (SlimeDecoration.hlsli の SlimeMouthMode)
+				if (e.w > 1.5f)
+					cb.playerMorph.w = 2;
+			}
 		}
 	}
 	cb.playerSlope.y = scale; // 飾りの大きさは質量で決め、体の伸びには決して依らない。

@@ -53,9 +53,11 @@ bool Pressed(BYTE key) {
 }
 
 bool UsingPad() {
-	// 最後に使った機器がゲームパッドなら true
+	// 最後に使った機器がゲームパッドなら true。
+	// 確認用 (--pad-prompts): パッドが無くても、パッドの案内 (ボタンの絵) で画面を出す (キーボードの操作はそのまま効く)
+	static const bool forced = wcsstr(GetCommandLineW(), L"--pad-prompts") != nullptr;
 	auto* input = Engine::Input::GetInstance();
-	return input && input->UsingGamepad();
+	return forced || (input && input->UsingGamepad());
 }
 
 bool PadPressed(uint32_t button) {
@@ -390,6 +392,22 @@ void Canvas::Text(const std::string& label, float x, float y, float size, Engine
 	r_->DrawString(label, ox_ + x * s_, oy_ + y * s_, size / tier * s_, Tint(color), FontKey(font, tier));
 }
 
+float Canvas::GlyphMiddle(const std::string& label, const char* font) {
+	const std::string f = font ? font : "";
+	bool ascii = true;
+	for (unsigned char ch : label)
+		ascii = ascii && ch < 0x80;
+	if (f.find("Anton") != std::string::npos)
+		return .496f;
+	if (f.find("ZenKaku") != std::string::npos)
+		return ascii ? .559f : .537f;
+	if (f.find("Rajdhani") != std::string::npos)
+		return .477f;
+	if (f.find("MPLUS") != std::string::npos)
+		return .51f;
+	return .5f;
+}
+
 float Canvas::Width(const std::string& label, float size, const char* font) const {
 	const float tier = FontTier(size);
 	return r_->MeasureTextWidth(label, size / tier, FontKey(font, tier));
@@ -487,7 +505,7 @@ float Canvas::PadPrompt(
 	// ボタン画像
 	PadGlyph(pad, x, y, size);
 	// その右に文字
-	Text(label, x + size + 6, y + (size - textSize) * .5f - 1, textSize, color, font);
+	TextMid(label, x + size + 6, y + size * .5f, textSize, color, font);
 	return x + size + 6 + Width(label, textSize, font);
 }
 
@@ -531,14 +549,14 @@ void Canvas::Button(Rect b, const std::string& label, bool primary, const char* 
 		x += glyphSize + gap;
 	}
 	// 文字 (主ボタンは濃い色)
-	Spaced(label, x, r.y + (r.h - size) * .5f - 1, size, spacing, primary ? Ink : Paper);
+	Spaced(label, x, r.y + r.h * .5f - GlyphMiddle(label, Font) * size, size, spacing, primary ? Ink : Paper);
 }
 
 void Canvas::Prompt(const char* key, const std::string& label, float x, float y, float size, float textSize) {
 	Image(
 	    std::string("Resources/Textures/UI/kenney_input-prompts_1.5/Keyboard & Mouse/Default/") + key + ".png",
 	    {x, y, size, size});
-	Text(label, x + size + 8, y + (size - textSize) * .5f - 1, textSize, Muted);
+	TextMid(label, x + size + 8, y + size * .5f, textSize, Muted, Font);
 }
 
 void Canvas::Prompt(

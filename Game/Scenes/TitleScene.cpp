@@ -15,6 +15,7 @@
 #include "../../Engine/Core/WindowDX.h"
 #include "../Systems/UISystem.h"
 #include "../Chrono/QuickChallenge.h"
+#include "../Chrono/DebugLab.h"
 #include "../Chrono/ChallengeRules.h"
 #include "../Chrono/BlocksLandRules.h"
 #include "../ObjectTypes.h"
@@ -42,6 +43,7 @@ void TitleScene::Initialize(Engine::WindowDX* dx, const Engine::SceneParameters&
 	quickOpen_ = false;
 	quickChoice_ = 0;
 	Chrono::QuickChallenge() = {};
+	Chrono::DebugLab() = {};
 	// タイトル BGM を流す
 	Music::Play(Music::Title);
 	// 次のセレクト画面の曲を裏で展開しておく (読み込み画面で MP3 の展開を待たない)
@@ -245,6 +247,13 @@ void TitleScene::Update() {
 			quickOpen_ = false;
 			UI::PlayUISound(UI::UISound::Move);
 		}
+		return;
+	}
+	// 確認用: F9 でデバッグ実験室へ (セレクトで選んだステージの物を全部材料にして、武器を何度でも作り直して試す)
+	if (UI::Pressed(DIK_F9)) {
+		Chrono::DebugLab().active = true;
+		UI::PlayUISound(UI::UISound::Confirm);
+		leaving_ = 0;
 		return;
 	}
 	// 隠しコマンド: ↑↑↓↓←→←→ B A (矢印キーと B・A キー、または十字キーと B・A ボタン)。入れ終わったらチャレンジ直行の札を開く

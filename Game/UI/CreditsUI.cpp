@@ -79,8 +79,8 @@ void DrawCredits(Canvas& ui, int page) {
 		const Rect b = CreditsTab(i);
 		const bool on = i == page;
 		ui.Fill(b, on ? S::Black : WithAlpha(S::Black, .14f));
-		ui.Text(
-		    std::to_string(i + 1) + " " + credits.pages[size_t(i)].tab, b.x + 12, b.y + 8, 22,
+		ui.TextMid(
+		    std::to_string(i + 1) + " " + credits.pages[size_t(i)].tab, b.x + 12, b.y + b.h * .5f, 22,
 		    on ? S::Yellow : S::Black, S::Jp);
 	}
 	S::Tape(ui, {{5}, {30}, {100}, {500}, {2200}});

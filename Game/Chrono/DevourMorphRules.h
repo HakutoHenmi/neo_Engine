@@ -26,6 +26,12 @@ bool DevourInsideSpring(Vec p);
 // 掃除機: 吸い込める大きさはタイヤと同じ。届く距離 (吸い口から)・前の広がり (内積)・吸い込む間隔・飛んでくる時間・吸い込む間の移動の速さ
 inline constexpr float DevourVacuumCone = .72f, DevourVacuumInterval = .06f, DevourVacuumFlight = .32f,
                        DevourVacuumSlow = .45f;
+// 設置型の掃除機 (部屋の台座): 輪の半径と、掃除機を使った後にまた使えるまでの休み時間 (秒。変形が終わってから数える)
+inline constexpr float DevourVacuumStationRadius = 18, DevourVacuumStationRest = 20;
+// 掃除機で吸った物が、吸い口から柄とホースの中を通って本体へ入るまでの秒
+inline constexpr float DevourVacuumTubeTime = .45f;
+// 吸い口からホースを通って本体へ入る道 (体の向きの座標。x は右、y は足元から上、z は前。DevourInsideVacuum の形に合わせる)。t は 0〜1
+Vec DevourVacuumTubePoint(float t);
 inline float DevourVacuumRange(float mass) {
 	return 15 * LifeScale(mass);
 }

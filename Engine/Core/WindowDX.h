@@ -20,7 +20,8 @@ public:
 	static constexpr uint32_t kH = 1080;
 	static constexpr uint32_t kBackBufferCount = 2;
 	static constexpr uint32_t kSrvStaticCount = 1000;
-	static constexpr uint32_t kSrvDynamicCountPerFrame = 1048;
+	// 1 フレームで描画ごとに使う SRV の数 (インスタンス描画 1 回で 6 個。区画に分けた町の地面も 1 回ずつ使う)
+	static constexpr uint32_t kSrvDynamicCountPerFrame = 4096;
 	static constexpr uint32_t kSrvDescriptorCount = kSrvStaticCount + kBackBufferCount * kSrvDynamicCountPerFrame;
 
 	// 現在のドロップ先ディレクトリを保持する静的変数

@@ -891,6 +891,14 @@ void SlimeLifeValidationScene::Update() {
 		UpdateSlopeIntro();
 		return;
 	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-room-vacuum")) {
+		UpdateRoomVacuum();
+		return;
+	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-room-sizes")) {
+		UpdateRoomSizes();
+		return;
+	}
 	if (wcsstr(GetCommandLineW(), L"--slime-life-slope-rings")) {
 		UpdateSlopeRings();
 		return;

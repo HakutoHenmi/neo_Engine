@@ -393,6 +393,574 @@ def bane():
     return s
 
 
+# ---- 特別な形の部品 (組み立てキットの部品。そろえると特別な形になる) ------------------------------------------
+# 飛行機のキット: 翼・プロペラ・胴体。消防車のキット: タイヤ・車体・ホース。
+# どの部品も 1 つだけでも普通の材料として使える (collection.json の action)
+def plate(s, pts, color, lift=lambda x, z: 0.0, thick=.8):
+    """床に寝かせた板: (x, z) の凸の形を、lift(x, z) の高さから thick だけ上へ押し出す"""
+    e = s.grow()
+    bottom = [(x, lift(x, z) - e, z) for x, z in pts]
+    top = [(x, lift(x, z) + thick + e, z) for x, z in pts]
+    s.loft([bottom, top], color)
+    s.cap(list(reversed(bottom)), color)
+    s.cap(top, color)
+
+
+@model()
+def plane_wing():
+    # 飛行機の翼: 根もとが太く先が細い赤い主翼。先は上へ反り (上反角)、先の近くに白い帯。真ん中に胴へはめる白い突起
+    s = Shape()
+    rise = lambda x, z: .13 * abs(z)
+    for side in (1, -1):
+        half = [(3.0, 0), (2.4, 9.2), (1.4, 10.4), (-1.0, 10.4), (-2.0, 9.4), (-3.4, 0)]
+        pts = [(x, side * z) for x, z in half]
+        plate(s, pts if side > 0 else list(reversed(pts)), "red", rise, .9)
+        band = [(2.58, 6.8), (2.48, 7.8), (-2.2, 7.8), (-2.32, 6.8)]
+        pts = [(x, side * z) for x, z in band]
+        plate(s, pts if side > 0 else list(reversed(pts)), "white", rise, .9)
+    s.tube((0, .8, 0), (0, 2.0, 0), .9, .9, "white", sides=8)
+    s.tube((0, 2.0, 0), (0, 2.3, 0), .55, .55, "gray_light", sides=8)
+    return s
+
+
+@model()
+def plane_propeller():
+    # プロペラ: 真ん中の赤いとがった帽子 (上向き) と、ねじれた 3 枚の木の羽根 (先は黄色)。床に寝かせた形
+    s = Shape()
+    s.lathe([(1.9, 0), (2.1, .9), (1.7, 2.2), (1.0, 3.4), (0, 4.3)], "red", sides=10)
+    blade = [(1.4, -.6), (4.5, -1.25), (7.0, -1.05), (7.7, 0), (7.0, 1.05), (4.5, 1.25), (1.4, .6)]
+    tip = [(6.0, -1.15), (7.0, -1.05), (7.7, 0), (7.0, 1.05), (6.0, 1.15)]
+    for k in range(3):
+        a = k * 2.0943951 + .4
+        c, n = math.cos(a), math.sin(a)
+        place = lambda pts: [(u * c - v * n, u * n + v * c) for u, v in pts]
+        # (羽根の前のふちを上げて、ねじれて見せる)
+        twist = lambda x, z, c=c, n=n: 1.1 + .3 * (-x * n + z * c)
+        plate(s, place(blade), "wood_light", twist, .5)
+        plate(s, place(tip), "yellow", twist, .5)
+    return s
+
+
+@model()
+def plane_body():
+    # 飛行機の胴体: 前が丸く後ろへ細くなる白い胴 (床に寝かせる)。赤い鼻先と尾翼、水色の窓、
+    # 翼をはめる黒い溝と、プロペラをはめる軸
+    s = Shape()
+    s.tube((-8, 2.3, 0), (5, 2.3, 0), 1.0, 2.2, "white", sides=10)
+    s.tube((5.0, 2.3, 0), (6.4, 2.3, 0), 2.2, 1.6, "red", sides=10)
+    s.tube((6.4, 2.3, 0), (7.1, 2.3, 0), 1.6, .7, "red", sides=10)
+    s.ball((2.4, 3.9, 0), 1.35, "sky", squash=.7, level=2)
+    prism(s, [(-8.4, 2.4), (-6.4, 2.4), (-7.5, 5.8), (-8.7, 5.8)], -.3, .3, "red")
+    s.box((-8.6, 2.0, -2.8), (-6.6, 2.5, 2.8), "red")
+    s.box((-1.6, 2.0, -2.3), (1.6, 2.7, 2.3), "charcoal")
+    s.tube((7.0, 2.3, 0), (8.4, 2.3, 0), .38, .38, "gray", sides=6)
+    return s
+
+
+@model()
+def fire_tire():
+    # 消防車のタイヤ: 太い黒いゴムに、溝の山。真ん中は銀色のホイールと赤い軸受け。立てて置く
+    s = Shape()
+    r, w = 4.4, 1.7
+    s.tube((0, r, -w), (0, r, w), r - .4, r - .4, "black", sides=14)
+    for k in range(14):
+        a = k * 6.2831853 / 14
+        z = .75 if k % 2 else -.75
+        p0 = (math.cos(a) * (r - .9), r + math.sin(a) * (r - .9), z)
+        p1 = (math.cos(a) * (r - .12), r + math.sin(a) * (r - .12), z)
+        s.tube(p0, p1, .55, .55, "charcoal", sides=4)
+    s.tube((0, r, -w - .12), (0, r, w + .12), 2.4, 2.4, "gray_light", sides=10)
+    s.tube((0, r, -w - .3), (0, r, w + .3), .95, .95, "red", sides=6)
+    return s
+
+
+@model()
+def fire_body():
+    # 消防車の車体 (タイヤが外れている): 運転席が前に乗った箱形 (キャブオーバー)。後ろの高い荷台の箱と、前の一段高い運転席。
+    # 運転席は大きな前の窓と横の窓、屋根に赤い回転灯の台。荷台は横に扉 (シャッター) の線、屋根にはしご。
+    # 横に白い帯、前に銀のバンパーと黒いグリルと黄色いライト。下にタイヤをはめる黒い軸受け
+    s = Shape()
+    s.box((-9, 1.4, -3.6), (3.6, 7.6, 3.6), "red")
+    s.box((3.6, 1.4, -3.6), (9, 8.6, 3.6), "red")
+    s.box((8.95, 5.0, -3.1), (9.1, 8.0, 3.1), "sky")
+    s.box((5.6, 5.2, -3.7), (8.4, 7.9, 3.7), "sky")
+    s.box((5.1, 1.6, -3.7), (5.35, 7.9, 3.7), "red_dark")
+    s.box((-9.1, 3.0, -3.7), (9.1, 3.5, 3.7), "white")
+    for x in (-6.2, -3.0, .2):
+        s.box((x, 3.7, -3.7), (x + .25, 7.2, 3.7), "red_dark")
+    for z in (-1.7, 1.7):
+        s.box((-8.4, 7.6, z - .25), (3.0, 8.2, z + .25), "gray_light")
+    for i in range(8):
+        x = -8.0 + i * 1.5
+        s.box((x, 7.65, -1.7), (x + .3, 7.95, 1.7), "gray_light")
+    s.box((5.4, 8.6, -2.2), (7.8, 9.3, 2.2), "red")
+    s.box((5.6, 9.3, -1.6), (7.6, 9.6, 1.6), "white")
+    s.box((9, .9, -3.5), (9.7, 2.4, 3.5), "white")
+    s.box((9.0, 2.5, -1.8), (9.15, 4.2, 1.8), "charcoal")
+    for z in (-2.7, 2.7):
+        s.box((9.0, 2.6, z - .6), (9.2, 3.5, z + .6), "yellow")
+    for x0, x1 in ((4.6, 7.6), (-7.4, -4.4)):
+        s.box((x0, 0, -3.0), (x1, 1.6, 3.0), "charcoal")
+    return s
+
+
+@model()
+def fire_hose():
+    # 消防車のホース: 床にくるくる巻いた白いホースと、外の端の金色の筒先 (ノズル)、内の端の赤い金具
+    s = Shape()
+    rad = .75
+    turns, steps = 2.2, 30
+    pts = []
+    for k in range(steps + 1):
+        u = k / steps
+        a = u * turns * 6.2831853
+        r = 2.4 + 3.8 * u
+        pts.append((r * math.cos(a), rad, r * math.sin(a)))
+    for i in range(steps):
+        s.tube(pts[i], pts[i + 1], rad, rad, "white", sides=6)
+        if i:
+            s.ball(pts[i], rad, "white", level=1)
+    # 内の端: 赤い金具
+    d = [pts[0][j] - pts[1][j] for j in range(3)]
+    l = math.sqrt(sum(v * v for v in d))
+    d = [v / l for v in d]
+    s.tube(pts[0], tuple(pts[0][j] + d[j] * 1.1 for j in range(3)), .95, .95, "red", sides=8)
+    # 外の端: まっすぐ伸びて、金色の筒先
+    d = [pts[-1][j] - pts[-2][j] for j in range(3)]
+    l = math.sqrt(sum(v * v for v in d))
+    d = [v / l for v in d]
+    end = tuple(pts[-1][j] + d[j] * 2.0 for j in range(3))
+    s.tube(pts[-1], end, rad, rad, "white", sides=6)
+    s.tube(end, tuple(end[j] + d[j] * .8 for j in range(3)), .95, .95, "red", sides=8)
+    nozzle = tuple(end[j] + d[j] * 4.0 for j in range(3))
+    s.tube(tuple(end[j] + d[j] * .8 for j in range(3)), nozzle, .8, .42, "gold", sides=8)
+    return s
+
+
+# ---- 組み立てキットの部品 (2): ドラゴン・ネコ・ロケット・ロボット・雪だるま・海賊船・新幹線・魔法使い -------------------
+# どれも前は +x、上は +y。そろえると特別な形になる (WeaponShapeGrammar.h の CraftKits)
+def path_tube(s, pts, radii, color, sides=6, joints=True):
+    """点の列をつなぐ太さの変わる管 (曲がった角・しっぽ)。color は色の名前か (区間の番号) を受ける関数"""
+    pick = color if callable(color) else (lambda i: color)
+    for i in range(len(pts) - 1):
+        s.tube(pts[i], pts[i + 1], radii[i], radii[i + 1], pick(i), sides=sides)
+        if joints and 0 < i:
+            s.ball(pts[i], radii[i], pick(i), level=1)
+
+
+def extrude(s, poly, origin, u, v, n, d0, d1, color):
+    """平面 (origin から u・v の向き) に描いた凸の形 poly を、n の向きへ d0 から d1 まで押し出す"""
+    at = lambda a, b, d: tuple(origin[k] + u[k] * a + v[k] * b + n[k] * d for k in range(3))
+    lo = [at(a, b, d0) for a, b in poly]
+    hi = [at(a, b, d1) for a, b in poly]
+    s.loft([lo, hi], color)
+    s.cap(list(reversed(lo)), color)
+    s.cap(hi, color)
+
+
+def star_plate(s, origin, u, v, n, r_out, r_in, half, color):
+    """星形の板 (へこんだ多角形は 1 面にできないので、真ん中の五角形と 5 つの三角に分ける)"""
+    a0 = 1.5707963
+    outer = [(r_out * math.cos(a0 + k * 1.2566371), r_out * math.sin(a0 + k * 1.2566371)) for k in range(5)]
+    inner = [(r_in * math.cos(a0 + .6283185 + k * 1.2566371), r_in * math.sin(a0 + .6283185 + k * 1.2566371)) for k in range(5)]
+    extrude(s, inner, origin, u, v, n, -half, half, color)
+    for k in range(5):
+        extrude(s, [inner[k - 1], outer[k], inner[k]], origin, u, v, n, -half, half, color)
+
+
+# ドラゴン (恐竜のおもちゃの部品)
+@model()
+def dino_horn():
+    # 恐竜の角: 緑の台座から上へ伸びて後ろへ反る、象牙色の太い角 (根もとに茶色の輪)
+    s = Shape()
+    s.lathe([(2.4, 0), (2.6, .8), (2.0, 1.4)], "green_dark", sides=10)
+    pts, radii = [], []
+    for k in range(7):
+        u = k / 6
+        pts.append((-2.2 * u * u, 1.2 + 7.0 * u, 0))
+        radii.append(1.9 * (1 - u) + .15)
+    path_tube(s, pts, radii, lambda i: "wood_light" if i else "wood", sides=8)
+    return s
+
+
+@model()
+def dino_wing():
+    # 恐竜 (翼竜) の翼: 肩から外へ伸びる骨と 3 本の指の骨、そのあいだの緑の膜 (床に寝かせた形。外は +z)
+    s = Shape()
+    wrist = (1.0, .6, 7.0)
+    s.tube((0, .6, 0), wrist, 1.0, .7, "green_dark", sides=6)
+    tips = [(-1.5, .6, 14.5), (-5.0, .6, 12.0), (-7.0, .6, 7.5)]
+    for t in tips:
+        s.tube(wrist, t, .55, .25, "green_dark", sides=5)
+    s.tube(wrist, (3.0, .6, 9.0), .5, .2, "cream", sides=5)
+    lift = lambda x, z: .3
+    plate(s, [(0, 0), (1.0, 7.0), (-7.0, 7.5), (-5.0, 2.0)], "green_leaf", lift, .35)
+    plate(s, [(1.0, 7.0), (-1.5, 14.5), (-3.8, 12.6)], "green_leaf", lift, .35)
+    plate(s, [(1.0, 7.0), (-3.8, 12.6), (-5.0, 12.0), (-5.6, 9.6)], "green_leaf", lift, .35)
+    plate(s, [(1.0, 7.0), (-5.6, 9.6), (-7.0, 7.5)], "green_leaf", lift, .35)
+    return s
+
+
+@model()
+def dino_tail():
+    # 恐竜のしっぽ: 根もと (前) が太く、後ろへ細く垂れる緑のしっぽ。背中にオレンジのとげが並ぶ
+    s = Shape()
+    pts, radii = [], []
+    for k in range(8):
+        u = k / 7
+        pts.append((-14.0 * u, 2.6 - 1.4 * u + .8 * math.sin(u * 3.0), 1.2 * math.sin(u * 4.0)))
+        radii.append(2.5 * (1 - u) + .35)
+    path_tube(s, pts, radii, "green_leaf", sides=8)
+    s.lathe([(2.6, 0), (2.8, .3)], "green_dark", sides=8, at=(0, 0))
+    for k in range(1, 7):
+        x, y, z = pts[k]
+        r = radii[k]
+        h = 1.6 * (1 - k / 8) + .5
+        extrude(s, [(-h * .6, 0), (h * .6, 0), (0, h)], (x, y + r * .8, z), (1, 0, 0), (0, 1, 0), (0, 0, 1), -.25, .25, "orange")
+    return s
+
+
+# ネコ
+@model()
+def cat_ears():
+    # ネコ耳のカチューシャ: 黒い半円の輪 (立てた形) の上に、黒い三角の耳と桃色の内側
+    s = Shape()
+    pts = []
+    for k in range(11):
+        a = math.pi * k / 10
+        pts.append((0, 5.0 * math.sin(a), 5.0 * math.cos(a)))
+    path_tube(s, pts, [.45] * 11, "black", sides=6)
+    for side in (1, -1):
+        a = math.pi * (.5 - side * .22)
+        cz, cy = 5.0 * math.cos(a), 5.0 * math.sin(a)
+        # (耳の面は前 (+x) へ向ける: 三角は左右 (z)・上 (y) の面に描き、前後 (x) へ厚みを付ける)
+        o = (0, cy - .3, cz)
+        extrude(s, [(-1.8, 0), (1.8, 0), (0, 3.6)], o, (0, 0, 1), (0, 1, 0), (1, 0, 0), -.5, .5, "black")
+        extrude(s, [(-1.1, .5), (1.1, .5), (0, 2.8)], o, (0, 0, 1), (0, 1, 0), (1, 0, 0), .5, .65, "pink")
+    return s
+
+
+@model()
+def cat_bell():
+    # 鈴の首輪: 床に寝かせた赤い輪と、前に下がる金の鈴 (割れ目と玉)
+    s = Shape()
+    pts = []
+    for k in range(17):
+        a = 6.2831853 * k / 16
+        pts.append((4.0 * math.cos(a), .7, 4.0 * math.sin(a)))
+    path_tube(s, pts, [.7] * 17, "red", sides=6)
+    s.box((3.6, .1, -.9), (4.6, 1.3, .9), "gold")
+    s.ball((5.6, 1.4, 0), 1.5, "gold", level=2)
+    s.box((5.6, .4, -.15), (7.15, 1.2, .15), "charcoal")
+    s.ball((7.0, 1.0, 0), .35, "charcoal", level=1)
+    return s
+
+
+@model()
+def cat_tail():
+    # ネコのしっぽ: 根もと (下) から上へ立って先が前へ丸まる、茶トラのしっぽ (先は白)
+    s = Shape()
+    pts, radii = [], []
+    for k in range(9):
+        u = k / 8
+        a = u * 2.3
+        pts.append((-1.5 + 4.0 * math.sin(a) * u, 9.0 * math.sin(a * .7) + .8, 0))
+        radii.append(1.1 - .35 * u)
+    path_tube(s, pts, radii, lambda i: "cream" if i >= 6 else ("orange_dark" if i % 2 else "orange"), sides=8)
+    return s
+
+
+# ロケット
+@model()
+def rocket_nose():
+    # ロケットの先: 赤いとがった円すいと、白い帯、下の銀の輪 (立てた形)
+    s = Shape()
+    s.lathe([(2.6, 0), (2.6, .6)], "gray_light", sides=12)
+    s.lathe([(2.55, .6), (2.3, 2.2), (1.7, 4.0), (.9, 5.8), (0, 7.0)], lambda b, i: "white" if b == 1 else "red", sides=12)
+    return s
+
+
+@model()
+def rocket_tank():
+    # 燃料タンク: 白い筒に青い帯と丸い窓 (前)、上下に銀のふち (立てた形)
+    s = Shape()
+    s.lathe([(2.7, 0), (2.7, .6)], "gray_light", sides=12)
+    s.lathe([(2.6, .6), (2.6, 3.0), (2.6, 4.0), (2.6, 8.0), (2.6, 9.0), (2.6, 10.4)],
+            lambda b, i: "blue" if b in (1, 3) else "white", sides=12)
+    s.lathe([(2.7, 10.4), (2.7, 11.0)], "gray_light", sides=12)
+    s.tube((2.4, 6.0, 0), (2.85, 6.0, 0), 1.2, 1.2, "gray", sides=10)
+    s.tube((2.6, 6.0, 0), (2.95, 6.0, 0), .85, .85, "sky", sides=10)
+    return s
+
+
+@model()
+def rocket_nozzle():
+    # 噴射口: 上の細い首から下へ広がる黒っぽい釣鐘と、まわりの 3 枚の赤い羽根 (立てた形)
+    s = Shape()
+    s.lathe([(1.2, 0), (2.2, .6), (2.6, 1.0)], "orange", sides=12)
+    s.lathe([(2.4, 1.0), (1.8, 2.4), (1.3, 3.6), (1.5, 4.4)], "charcoal", sides=12)
+    s.lathe([(2.0, 4.4), (2.0, 5.2)], "gray_light", sides=12)
+    for k in range(3):
+        a = k * 2.0943951 + .5236
+        c, n = math.cos(a), math.sin(a)
+        fin = [(1.8, 5.0), (1.8, 1.6), (4.2, -.3), (4.4, 1.2), (2.6, 5.0)]
+        ring = [(u * c, y, u * n) for u, y in fin]
+        side = (-n * .25, 0, c * .25)
+        a0 = [(p[0] - side[0], p[1], p[2] - side[2]) for p in ring]
+        a1 = [(p[0] + side[0], p[1], p[2] + side[2]) for p in ring]
+        s.loft([a0, a1], "red")
+        s.cap(list(reversed(a0)), "red")
+        s.cap(a1, "red")
+    return s
+
+
+# ロボット (ブリキのおもちゃ)
+@model()
+def robot_head():
+    # ブリキの頭: 角ばった銀の頭に黄色い丸い目、口の格子、横の耳のボルト、上のアンテナ (赤い玉)
+    s = Shape()
+    s.box((-3.0, 0, -3.2), (3.0, 5.6, 3.2), "tin_teal")
+    s.box((-3.1, -.2, -3.3), (3.1, .6, 3.3), "steel")
+    for z in (-1.4, 1.4):
+        s.tube((2.9, 3.6, z), (3.3, 3.6, z), 1.0, 1.0, "charcoal", sides=10)
+        s.tube((3.0, 3.6, z), (3.45, 3.6, z), .65, .65, "yellow", sides=10)
+    s.box((3.0, 1.0, -1.8), (3.25, 2.0, 1.8), "charcoal")
+    for z in (-1.2, -.4, .4, 1.2):
+        s.box((3.1, 1.1, z - .12), (3.35, 1.9, z + .12), "gray_light")
+    for z in (-3.2, 3.2):
+        s.tube((0, 3.0, z), (0, 3.0, z * 1.18), 1.1, .9, "steel", sides=8)
+    s.tube((0, 5.6, 0), (0, 8.0, 0), .2, .2, "gray", sides=6)
+    s.ball((0, 8.4, 0), .7, "red", level=2)
+    return s
+
+
+@model()
+def robot_arm():
+    # ブリキの腕: 肩の玉から前へ伸びる筒の腕、ひじの輪、先に 2 本指のはさみの手 (前 +x)
+    s = Shape()
+    s.ball((0, 2.0, 0), 1.9, "steel", level=2)
+    s.tube((0, 2.0, 0), (5.0, 2.0, 0), 1.2, 1.1, "tin_teal", sides=8)
+    s.tube((4.8, 2.0, 0), (5.6, 2.0, 0), 1.45, 1.45, "steel", sides=8)
+    s.tube((5.4, 2.0, 0), (9.4, 2.0, 0), 1.05, .95, "tin_teal", sides=8)
+    s.tube((9.2, 2.0, 0), (10.2, 2.0, 0), 1.35, 1.35, "red", sides=8)
+    for y in (1.0, -1.0):
+        s.tube((10.0, 2.0 + y * .5, 0), (12.0, 2.0 + y * 1.0, 0), .5, .45, "steel", sides=6)
+        s.tube((12.0, 2.0 + y * 1.0, 0), (13.2, 2.0 + y * .35, 0), .45, .3, "steel", sides=6)
+    return s
+
+
+@model()
+def robot_leg():
+    # ブリキの足: 上の腰の玉から下へ、ももの筒・ひざの輪・すね・前へ長い四角い靴 (立てた形)
+    s = Shape()
+    s.ball((0, 11.0, 0), 1.6, "steel", level=2)
+    s.tube((0, 11.0, 0), (0, 6.6, 0), 1.25, 1.15, "tin_teal", sides=8)
+    s.tube((0, 6.9, 0), (0, 6.0, 0), 1.5, 1.5, "steel", sides=8)
+    s.tube((0, 6.2, 0), (0, 2.0, 0), 1.1, 1.3, "tin_teal", sides=8)
+    s.box((-2.2, 0, -1.9), (3.8, 2.2, 1.9), "red")
+    s.box((-2.3, -.1, -2.0), (3.9, .5, 2.0), "charcoal")
+    return s
+
+
+# 雪だるま
+@model()
+def snow_bucket():
+    # バケツ: 下が広く上がせまい青いバケツ (雪だるまの帽子なので逆さ) と、銀の取っ手
+    s = Shape()
+    s.lathe([(3.4, 0), (3.5, .5), (3.0, 5.0), (2.9, 5.4), (0, 5.4)], lambda b, i: "gray_light" if b == 0 else "blue", sides=12)
+    # (取っ手: 逆さのバケツの横に垂れる弧。左右の付け根は縁の近く)
+    pts = [(1.2 * math.sin(math.pi * k / 8), 1.6 - 1.4 * math.sin(math.pi * k / 8), 3.4 * math.cos(math.pi * k / 8)) for k in range(9)]
+    path_tube(s, pts, [.22] * 9, "steel", sides=5)
+    return s
+
+
+@model()
+def snow_carrot():
+    # にんじん: 前 (+x) へとがったオレンジの円すいに、すじと、後ろの緑の葉
+    s = Shape()
+    s.tube((0, 1.3, 0), (8.5, 1.3, 0), 1.3, .12, "orange", sides=8)
+    for x in (2.0, 4.0, 6.0):
+        r = 1.3 * (1 - x / 8.5) + .08
+        s.tube((x, 1.3, 0), (x + .25, 1.3, 0), r + .02, r, "orange_dark", sides=8)
+    for a in (-.6, 0, .6):
+        s.tube((0, 1.3, 0), (-2.6, 1.3 + 1.6 * math.cos(a), 1.6 * math.sin(a)), .45, .2, "green_leaf", sides=5)
+    return s
+
+
+@model()
+def snow_scarf():
+    # マフラー: 床に寝かせた赤と白のしまの輪と、前から垂れる 2 本の端 (先に房)
+    s = Shape()
+    pts = []
+    for k in range(17):
+        a = 6.2831853 * k / 16
+        pts.append((3.6 * math.cos(a), 1.0, 3.6 * math.sin(a)))
+    path_tube(s, pts, [1.0] * 17, lambda i: "red" if i % 2 else "white", sides=6)
+    for z, ang in ((.9, .25), (-.9, -.15)):
+        x0 = 3.6
+        seg = [(x0, 1.0, z), (x0 + 3.0, .7, z + ang * 3), (x0 + 6.0, .55, z + ang * 5.5)]
+        for i in range(2):
+            s.tube(seg[i], seg[i + 1], .95, .9, "red" if i == 0 else "white", sides=4)
+        end = seg[-1]
+        for dz in (-.5, 0, .5):
+            s.tube(end, (end[0] + 1.2, .4, end[2] + dz), .25, .2, "red", sides=4)
+    return s
+
+
+# 海賊船
+@model()
+def pirate_sail():
+    # 帆: 木のマストと横の帆げた、ふくらんだ白い帆 (前へ張り出す)、てっぺんに黒い旗 (白いどくろの印)
+    s = Shape()
+    s.tube((0, 0, 0), (0, 16.0, 0), .55, .45, "wood_dark", sides=6)
+    s.tube((0, 13.0, -5.5), (0, 13.0, 5.5), .35, .35, "wood", sides=6)
+    s.tube((0, 3.5, -5.0), (0, 3.5, 5.0), .35, .35, "wood", sides=6)
+    rows = []
+    for j in range(5):
+        v = j / 4
+        y = 3.5 + 9.5 * v
+        half = 5.0 + .5 * v
+        bulge = 1.8 * math.sin(math.pi * v)
+        rows.append([(bulge * math.cos(math.pi * (i / 6 - .5)) + .5, y, -half + 2 * half * i / 6) for i in range(7)])
+    for j in range(4):
+        for i in range(6):
+            q = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
+            s.face(q, "cream")
+            s.face(list(reversed(q)), "cream")
+    prism(s, [(0, 0), (0, 2.2), (-.2, 2.2), (-.2, 0)], -.15, 3.6, "black", y=13.8)
+    s.box((-.3, 14.4, 1.4), (.05, 15.4, 2.4), "white")
+    return s
+
+
+@model()
+def pirate_anchor():
+    # いかり: 上の輪、縦の柄、横の棒 (ストック)、下の弧の腕と先の三角のつめ (立てた形。黒っぽい鉄)
+    s = Shape()
+    s.tube((0, 12.4, -1.1), (0, 12.4, 1.1), 1.2, 1.2, "charcoal", sides=8)
+    s.tube((0, 12.4, -1.2), (0, 12.4, 1.2), .6, .6, "gray_light", sides=8)
+    s.tube((0, 11.4, 0), (0, 1.6, 0), .7, .7, "charcoal", sides=6)
+    s.tube((0, 10.0, -3.4), (0, 10.0, 3.4), .45, .45, "wood", sides=6)
+    arc = []
+    for k in range(9):
+        a = math.pi * (k / 8)
+        arc.append((0, 4.4 - 3.6 * math.sin(a), -5.0 * math.cos(a)))
+    path_tube(s, arc, [.6] * 9, "charcoal", sides=6)
+    for z in (-1, 1):
+        tip = arc[0] if z < 0 else arc[-1]
+        # (腕の先の上に、外へ向けた三角のつめ)
+        extrude(s, [(-1.2, -1.0), (1.2, -1.0), (0, 1.8)], (0, tip[1], tip[2]), (0, 0, z), (0, 1, 0), (1, 0, 0), -.35, .35, "gray")
+    return s
+
+
+@model()
+def pirate_cannon():
+    # 大砲: 黒い鉄の砲身 (前 +x へ。口は太く、後ろに玉)、木の台と 2 つの車輪
+    s = Shape()
+    s.tube((-4.5, 4.2, 0), (6.5, 4.8, 0), 1.9, 1.4, "charcoal", sides=10)
+    s.tube((6.3, 4.8, 0), (7.4, 4.85, 0), 1.75, 1.75, "charcoal", sides=10)
+    s.tube((7.3, 4.85, 0), (7.45, 4.85, 0), 1.0, 1.0, "black", sides=10)
+    s.ball((-4.9, 4.2, 0), 1.0, "charcoal", level=1)
+    for x in (-1.5, 3.0):
+        s.tube((x, 4.4, -.1), (x + .5, 4.5, .1), 2.0, 2.0, "gold", sides=10)
+    s.box((-5.0, 1.0, -1.9), (3.0, 3.4, 1.9), "wood")
+    for z in (-2.4, 2.4):
+        wheel(s, 1.5, z, 2.0, 2.0, .45, tire="wood_dark", hub="gold", sides=10)
+        wheel(s, -3.8, z, 1.6, 1.6, .45, tire="wood_dark", hub="gold", sides=10)
+    return s
+
+
+# 新幹線
+@model()
+def train_head():
+    # 新幹線の先頭車両: 後ろは四角い白い車体、前 (+x) へ長くのびて低くとがる鼻。青い帯、黒い運転席の窓と横の窓、下に灰色の台車
+    s = Shape()
+    rings = []
+    profile = [(-9.0, 3.0, 3.0), (2.0, 3.0, 3.0), (5.0, 2.7, 2.6), (8.0, 1.9, 1.9), (10.5, 1.1, 1.1), (12.0, .5, .5)]
+    for x, hy, hz in profile:
+        cy = 1.4 + hy * .5 + (3.0 - hy) * .1
+        ring = []
+        for i in range(10):
+            a = 6.2831853 * i / 10
+            c, n = math.cos(a), math.sin(a)
+            # (下は平たく、上は丸い)
+            y = cy + hy * (n if n > 0 else n * .55)
+            ring.append((x, y, hz * c))
+        rings.append(ring)
+    s.loft(rings, lambda b, i: "white")
+    s.cap(list(reversed(rings[0])), "white")
+    s.cap(rings[-1], "white")
+    s.box((-9.05, 1.9, -3.05), (5.0, 2.5, 3.05), "blue")
+    s.box((3.4, 4.0, -1.5), (6.2, 4.4, 1.5), "charcoal")
+    for x in (-7.5, -5.0, -2.5, 0):
+        s.box((x, 3.0, -3.06), (x + 1.6, 3.9, 3.06), "navy")
+    s.box((-8.0, 0, -2.2), (-4.5, 1.5, 2.2), "gray")
+    s.box((-1.0, 0, -2.2), (2.5, 1.5, 2.2), "gray")
+    return s
+
+
+@model()
+def train_coupler():
+    # 連結器: 灰色の台の箱から前 (+x) へ伸びる腕と、先の四角い連結の頭 (黒い口)。横に赤い管
+    s = Shape()
+    s.box((-3.5, 0, -2.0), (0, 3.0, 2.0), "gray")
+    s.tube((0, 1.6, 0), (4.0, 1.6, 0), .8, .8, "steel", sides=6)
+    s.box((4.0, .3, -1.6), (6.4, 2.9, 1.6), "gray_light")
+    s.box((6.3, 1.0, -.9), (6.5, 2.2, .9), "black")
+    s.tube((-.5, .8, 1.6), (4.6, .6, 1.8), .3, .3, "red", sides=5)
+    return s
+
+
+@model()
+def train_rail():
+    # 線路: 茶色の枕木を並べた上に、銀の 2 本のレール (前後 x の向き)
+    s = Shape()
+    for k in range(6):
+        x = -7.5 + 3.0 * k
+        s.box((x - .7, 0, -4.2), (x + .7, .8, 4.2), "wood_dark")
+    for z in (-2.6, 2.6):
+        s.box((-9.0, .8, z - .25), (9.0, 1.4, z + .25), "gray")
+        s.box((-9.0, 1.4, z - .55), (9.0, 1.9, z + .55), "steel")
+    return s
+
+
+# 魔法使い
+@model()
+def wizard_hat():
+    # とんがり帽子: 広いつば、紫の高い円すいの先が後ろへ折れる、金の帯と黄色い星
+    s = Shape()
+    s.lathe([(6.0, 0), (6.0, .4)], "purple", sides=14)
+    s.lathe([(3.4, .4), (3.2, 1.6), (2.6, 3.6), (1.9, 5.6), (1.3, 7.2)], lambda b, i: "gold" if b == 0 else "purple", sides=12)
+    s.tube((0, 7.0, 0), (-1.6, 9.0, 0), 1.3, .7, "purple", sides=10)
+    s.tube((-1.6, 9.0, 0), (-3.6, 9.4, 0), .7, .15, "purple", sides=8)
+    # (星は前 (+x) の面に立てる)
+    star_plate(s, (2.75, 3.0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 0), 1.2, .5, .2, "yellow")
+    return s
+
+
+@model()
+def wizard_wand():
+    # 魔法の杖: こげ茶の細い棒 (前 +x へ)、握りに金の輪、先に黄色い星と光の玉
+    s = Shape()
+    s.tube((-6.0, 1.0, 0), (6.0, 1.0, 0), .55, .35, "wood_dark", sides=6)
+    for x in (-3.5, -2.0):
+        s.tube((x, 1.0, 0), (x + .4, 1.0, 0), .7, .7, "gold", sides=6)
+    star_plate(s, (7.6, 1.0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 0), 2.0, .85, .45, "yellow")
+    s.ball((7.6, 1.0, 0), .7, "white", level=1)
+    return s
+
+
+@model()
+def wizard_cape():
+    # マント: 床に寝かせた紫の大きな台形の布 (裏は赤)、上のふちに金の留め金。前 (+x) が首、後ろ (-x) へ広がる
+    s = Shape()
+    wave = lambda x, z: .5 * math.sin(z * .9) * (1 - (x + 8) / 12) + .4
+    plate(s, [(4.0, -3.0), (4.0, 3.0), (-8.0, 7.0), (-8.0, -7.0)], "purple", wave, .35)
+    plate(s, [(3.8, -2.8), (3.8, 2.8), (-7.8, 6.8), (-7.8, -6.8)], "red_dark", lambda x, z: wave(x, z) - .25, .25)
+    s.tube((4.0, 1.0, -3.4), (4.0, 1.0, 3.4), .6, .6, "purple", sides=6)
+    s.ball((4.3, 1.1, 0), .9, "gold", level=1)
+    return s
+
+
 @model()
 def handy_cleaner():
     # ハンディ掃除機: 本体・持ち手・前へ伸びる吸い込み口 (戦闘では前を吸い込む)

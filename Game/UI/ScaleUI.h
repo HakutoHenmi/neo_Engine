@@ -247,11 +247,24 @@ inline constexpr float RankFlashSeconds = 3, RankBannerTop = 134, RankNoticeY = 
 struct HudView {
 	// flash はランクの知らせの残り (1 で出た瞬間 → 0 で消える)。flashNote は知らせの下に添える次の目標
 	std::string stage, rank, next, gate, itemIcon, itemName, itemState, flashNote;
-	float cm = 0, shownCm = 0, time = 0, pulse = 0, flash = 0, age = 9, comboKick = 0;
+	// timeTotal は時間の全体 (円ゲージの割合に使う)
+	float cm = 0, shownCm = 0, time = 0, timeTotal = 0, pulse = 0, flash = 0, age = 9, comboKick = 0;
 	int combo = 0, items = 0, percent = 0;
 	bool bestBroken = false, item = false, itemLit = false, itemKey = false, hideTime = false;
 	std::vector<HudFlag> flags;
 };
+// 残り時間の円ゲージ: 輪の半径と太さ・赤くなる残りの秒・知らせで大きくなる割合と秒・震えの大きさと秒・
+// 汗の 1 滴が見える秒と垂らす間隔
+inline constexpr float TimeDialRadius = 54, TimeDialWidth = 14, TimeDialHurry = 10, TimeDialPop = .35f,
+                       TimeDialPopTime = .45f, TimeDialShake = 6, TimeDialShakeTime = 1.2f, TimeDialSweatLife = .8f,
+                       TimeDialSweatEvery = 2.5f;
+// 残り 1 分の知らせ: 知らせる残りの秒と「のこり1分！」の札を出す秒
+inline constexpr float TimeDialMinute = 60, TimeDialMinuteNote = 2.2f;
+// 中心から外の縁までの長さ (画面の端からの置き場所に使う)
+inline constexpr float TimeDialOuter = TimeDialRadius + TimeDialWidth * .5f + 4;
+// 残り時間の円ゲージ。弧は 12 時から時計回りに減り、残りの割合で緑→黄→橙→赤になる。
+// 残り 1 分と 10 秒で一瞬大きくなって震え、10 秒からは汗を飛ばして赤くなる (alerts が false なら知らせない)
+void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts = true);
 // 文字を札に載せて中央に置く
 void Notice(
     Canvas& ui, const std::string& text, float cx, float y, float size = 26, Engine::Vector4 ink = Black,

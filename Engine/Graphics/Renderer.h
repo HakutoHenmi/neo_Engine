@@ -527,6 +527,14 @@ public:
 	void SetSlimeFaceCamera(float blend) {
 		slimeFaceCamera_ = blend;
 	}
+	// 形になった体の目の所 (体の中の、目の高さの真ん中の点。体の原点からの形の座標で、向きは体の前が +z)。
+	// 有効なら、目は形の外の箱の真ん中ではなく、この点から前へ探して顔の面に付く (とげ・羽で箱が広がっても顔に付くように)
+	// mouth なら目を出さず、この点を口の中の暗いかたまりにする (怪物の形)
+	Vector4 slimeEyeAnchor_{};
+	void SetSlimeEyeAnchor(const Vector3& local, bool active, bool mouth = false) {
+		slimeEyeAnchor_ = {local.x, local.y, local.z, active ? (mouth ? 2.f : 1.f) : 0.f};
+	}
+
 	static constexpr uint32_t kTrailFluidStart = 32000, kTrailFluidCapacity = 16000;
 	// 水専用の流体 (たまる水)。プレイヤーのスライムと同じ PBF の計算と体積の描画を、水の性質 (水の相) で使う。
 	// 種類の値 kPoolWaterType で出すと、ほかの水しぶきと分けた専用の粒の範囲に入り、時間で消えない (いっぱいになると古い粒から出口へ戻る)
@@ -758,6 +766,11 @@ public:
 	// スプライトと文字の後に描く (シーンの切り替え、ロード画面)。
 	void SetOverlayQueue(bool on) {
 		overlayQueue_ = on;
+	}
+	// 一番上の待ち行列: 重ねる待ち行列 (説明カードなどの最前面の UI) の文字まで描いた後に描く。
+	// シーン切り替えの幕に使い、幕の上に UI が透けて見えないようにする。
+	void SetTopQueue(bool on) {
+		topQueue_ = on;
 	}
 	// 積んだ 2D の UI だけを、バックバッファーに直接描くフレーム。レンダラー専用の
 	// UI 用コマンドリストとアップロード用リングを使う。タイトル / セレクト画面は

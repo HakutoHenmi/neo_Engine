@@ -826,10 +826,12 @@ void ChronoSystem::BuildStageItem(entt::registry& r, const StageTools& tools) {
 	auto* render = Engine::Renderer::GetInstance();
 	const auto& stage = CurrentDevourStage();
 	V at = stage.itemAt;
+	vacuumStation_ = {};
 	if (stage.item == LifeMorphItem::None)
 		return;
 	// 台座: 金色の段の上にアイテムが載っていて、飲むと台座も消える
-	auto pedestal = [&] {
+	// beacon は遠くから見える高い棒 (設置型の掃除機は光の膜で示すので付けない)
+	auto pedestal = [&](bool beacon) {
 		if (cityProps_.empty())
 			return;
 		constexpr float high = 5;
@@ -838,7 +840,8 @@ void ChronoSystem::BuildStageItem(entt::registry& r, const StageTools& tools) {
 		b.Box(CityMetal, {-6, 0, -6}, {6, 1.6f, 6});
 		b.Box(CityMetal, {-4.5f, 1.6f, -4.5f}, {4.5f, 3.4f, 4.5f});
 		b.Box(CityMetal, {-3.2f, 3.4f, -3.2f}, {3.2f, high, 3.2f});
-		b.Box(CityMetal, {-1.1f, 20, -1.1f}, {1.1f, 900, 1.1f});
+		if (beacon)
+			b.Box(CityMetal, {-1.1f, 20, -1.1f}, {1.1f, 900, 1.1f});
 		auto& g = b.geometry[CityMetal];
 		const auto& skin = tools.surface(CityMetal);
 		auto e = r.create();
@@ -866,7 +869,7 @@ void ChronoSystem::BuildStageItem(entt::registry& r, const StageTools& tools) {
 		tire.required = 15;
 		tire.reward = 12;
 		tire.morphItem = LifeMorphItem::Tire;
-		pedestal();
+		pedestal(true);
 		return;
 	}
 	CityBuilder b;
@@ -910,6 +913,14 @@ void ChronoSystem::BuildStageItem(entt::registry& r, const StageTools& tools) {
 		cityVisuals_[uint32_t(e)] = visual;
 	}
 	cityProps_.push_back({e, at + V{0, 1.2f, 0}, 15, 24, stage.item, .5f * height});
-	pedestal();
+	pedestal(stage.item != LifeMorphItem::Vacuum);
+	// 掃除機は飲まずに、台座のまわりの輪で変形キーを押して使う設置型 (休み時間あり)。見た目は残し、飲める物からは外す
+	if (stage.item == LifeMorphItem::Vacuum) {
+		devourBuildingParts_.erase(cityProps_.size() - 1);
+		cityProps_.pop_back();
+		vacuumStation_.active = true;
+		vacuumStation_.at = at;
+		vacuumStationVisual_ = uint32_t(e);
+	}
 }
 } // namespace Game

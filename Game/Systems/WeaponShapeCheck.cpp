@@ -120,9 +120,10 @@ void ChronoSystem::WriteWeaponShapeSheet() {
 			const auto& bag = c.bags[size_t(combo[size_t(k)])];
 			w.ids[size_t(k)] = bag.id;
 			w.actions[size_t(k)] = bag.action;
+			w.big[size_t(k)] = bag.big;
 			w.items[size_t(k)] = bag.items.front();
 		}
-		w.lv = FuseLevelsOf(w.actions, 3);
+		w.lv = FuseLevelsOf(w.actions, 3, w.big);
 		w.name = std::string("[") + ShapeArchetypeName(ChooseArchetype(w.lv)) + "] " +
 		         FuseWeaponName(w.lv, NameOf(w.ids[0]));
 		const auto* g = WeaponShapeOf(BuildWeaponShape(w));

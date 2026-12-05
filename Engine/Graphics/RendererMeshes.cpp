@@ -430,7 +430,7 @@ void Renderer::DrawSprite(TextureHandle texH, const SpriteDesc& s) {
 		return;
 	if (uiThreadActive_ && !tUiThread_)
 		return;
-	(overlayQueue_ ? overlaySprites_ : spriteDrawCalls_).push_back({texH, s});
+	(topQueue_ ? topSprites_ : overlayQueue_ ? overlaySprites_ : spriteDrawCalls_).push_back({texH, s});
 }
 
 void Renderer::DrawSprite9Slice(TextureHandle texH, const Sprite9SliceDesc& s) {
@@ -468,15 +468,21 @@ void Renderer::DrawSprite9Slice(TextureHandle texH, const Sprite9SliceDesc& s) {
 }
 
 void Renderer::FlushOverlayQueue() {
-	if (overlaySprites_.empty() && overlayText_.empty())
-		return;
-	spriteDrawCalls_.swap(overlaySprites_);
-	overlaySprites_.clear();
-	textVerticesMap_.swap(overlayText_);
-	overlayText_.clear();
-	FlushSprites();
-	FlushText();
-	spriteDrawCalls_.clear();
+	// 重ねる待ち行列 → 一番上の待ち行列の順。それぞれ絵の後に文字
+	auto flush = [&](std::vector<SpriteDrawCall>& sprites,
+	                 std::unordered_map<std::string, std::vector<TextVertex>>& text) {
+		if (sprites.empty() && text.empty())
+			return;
+		spriteDrawCalls_.swap(sprites);
+		sprites.clear();
+		textVerticesMap_.swap(text);
+		text.clear();
+		FlushSprites();
+		FlushText();
+		spriteDrawCalls_.clear();
+	};
+	flush(overlaySprites_, overlayText_);
+	flush(topSprites_, topText_);
 }
 
 } // namespace Engine
