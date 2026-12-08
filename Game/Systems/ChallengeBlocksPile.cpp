@@ -185,7 +185,8 @@ std::vector<uint8_t> PileMoonPaint() {
 			const double ph = 6.2831853 * (i + .5) / w, th = 3.1415927 * (j + .5) / h;
 			const auto d = dirOf(ph, th);
 			const double x = d[0] * 8, y = d[1] * 8, z = d[2] * 8;
-			const float grain = PileFbm(x + y * .7, z - y * .3, 2, .01, 91) * .06f + PileNoise(x * 60, z * 60 + y * 40, 95) * .03f;
+			const float grain =
+			    PileFbm(x + y * .7, z - y * .3, 2, .01, 91) * .06f + PileNoise(x * 60, z * 60 + y * 40, 95) * .03f;
 			const float maria = PileSmooth(.12f, .38f, PileFbm(x * .45 + 3, z * .45 - y * .4, 3, .25, 93));
 			sea[size_t(j) * w + i] = maria;
 			shade[size_t(j) * w + i] = .74f + grain - maria * .26f;
@@ -204,7 +205,8 @@ std::vector<uint8_t> PileMoonPaint() {
 		const std::array<double, 3> east{-std::sin(cph), 0, std::cos(cph)},
 		    north{-std::cos(cth) * std::cos(cph), std::sin(cth), -std::cos(cth) * std::sin(cph)};
 		const double reach = r * (rays ? 7 : 2.3);
-		const int j0 = std::max(0, int((cth - reach) / 3.1415927 * h)), j1 = std::min(h - 1, int((cth + reach) / 3.1415927 * h) + 1);
+		const int j0 = std::max(0, int((cth - reach) / 3.1415927 * h)),
+		          j1 = std::min(h - 1, int((cth + reach) / 3.1415927 * h) + 1);
 		for (int j = j0; j <= j1; ++j) {
 			const double th = 3.1415927 * (j + .5) / h, ring = std::max(std::sin(th), 1e-3);
 			const double spanPh = std::min(3.1415927, reach / ring);
@@ -213,13 +215,16 @@ std::vector<uint8_t> PileMoonPaint() {
 				const int i = ((ic + k) % w + w) % w;
 				const double ph = 6.2831853 * (i + .5) / w;
 				const auto d = dirOf(ph, th);
-				const double dot = std::clamp(d[0] * c[0] + d[1] * c[1] + d[2] * c[2], -1.0, 1.0), dist = std::acos(dot);
+				const double dot = std::clamp(d[0] * c[0] + d[1] * c[1] + d[2] * c[2], -1.0, 1.0),
+				             dist = std::acos(dot);
 				if (dist > reach)
 					continue;
 				const float t = float(dist / r);
 				// (中心からの向き: 東を 1 とした角度と、光の来る向き (左上) への傾き)
-				const double ex = d[0] * east[0] + d[2] * east[2], ny = d[0] * north[0] + d[1] * north[1] + d[2] * north[2];
-				const float ang = float(std::atan2(ny, ex)), side = float((ex - ny) / std::max(1e-6, std::hypot(ex, ny)));
+				const double ex = d[0] * east[0] + d[2] * east[2],
+				             ny = d[0] * north[0] + d[1] * north[1] + d[2] * north[2];
+				const float ang = float(std::atan2(ny, ex)),
+				            side = float((ex - ny) / std::max(1e-6, std::hypot(ex, ny)));
 				float v = 0;
 				if (t < 1)
 					v -= depth * (1 - t * t * .6f) + side * .08f * t;
@@ -227,7 +232,8 @@ std::vector<uint8_t> PileMoonPaint() {
 				if (t > 1 && t < 2.3f)
 					v += .05f * (1 - (t - 1) / 1.3f);
 				if (rays && t > 1) {
-					const float ray = std::pow(std::max(0.f, std::cos(ang * 7 + rayTurn + std::sin(ang * 3) * 1.5f)), 18.f);
+					const float ray =
+					    std::pow(std::max(0.f, std::cos(ang * 7 + rayTurn + std::sin(ang * 3) * 1.5f)), 18.f);
 					v += .12f * ray * (1 - (t - 1) / 6);
 				}
 				shade[size_t(j) * w + i] += v * (1 - sea[size_t(j) * w + i] * .35f);
@@ -303,7 +309,8 @@ std::vector<uint8_t> PilePlanetPaint(int kind) {
 				c = PileMix(Vec{.78f, .40f, .22f}, Vec{.50f, .25f, .15f}, PileSmooth(.1f, .5f, n));
 				c = PileMix(c, Vec{.95f, .93f, .92f}, PileSmooth(.82f, .9f, std::abs(lat) + n * .05f));
 			} else if (kind == 1) {
-				static const Vec bands[] = {{.93f, .87f, .74f}, {.80f, .62f, .44f}, {.90f, .80f, .64f}, {.62f, .44f, .32f}};
+				static const Vec bands[] = {
+				    {.93f, .87f, .74f}, {.80f, .62f, .44f}, {.90f, .80f, .64f}, {.62f, .44f, .32f}};
 				const float b = (lat + 1) * 5.5f + n * .35f;
 				const int k = int(std::floor(b));
 				c = PileMix(bands[size_t(k & 3)], bands[size_t((k + 1) & 3)], PileSmooth(.7f, 1, b - float(k)));
@@ -393,7 +400,8 @@ std::vector<uint8_t> PileEarthSnow(const std::vector<uint8_t>& src) {
 			// 水: 明るい所 (湖・川・浅い海) は氷、暗い深い海は少し冷たい色
 			o = lum > .33f ? PileMix(c, Vec{.80f, .90f, .97f}, .75f) : PileMix(c, Vec{.10f, .22f, .40f}, .2f);
 		} else {
-			const float forest = std::clamp((c.y - std::max(c.x, c.z)) * 4, 0.f, 1.f) * std::clamp((.55f - lum) * 3, 0.f, 1.f);
+			const float forest =
+			    std::clamp((c.y - std::max(c.x, c.z)) * 4, 0.f, 1.f) * std::clamp((.55f - lum) * 3, 0.f, 1.f);
 			const Vec snow = Vec{.93f, .95f, .99f} * (.9f + .1f * lum);
 			o = PileMix(snow, PileMix(c, Vec{.16f, .30f, .22f}, .5f), forest * .45f);
 		}
@@ -564,15 +572,16 @@ void ChronoSystem::TickBlocksPile(float dt) {
 			if (ChallengePileRankIndex(count) >= 2) {
 				// (カメラは積み終わるまで山のまわりを回るので、積み終わったときの向きで置く)
 				const float yaw =
-				    BlocksPileYaw + BlocksPileOrbit * std::max(0.f, UI::Scale::PileEnd(count) - UI::Scale::PileCompareAt(count));
+				    BlocksPileYaw +
+				    BlocksPileOrbit * std::max(0.f, UI::Scale::PileEnd(count) - UI::Scale::PileCompareAt(count));
 				const V ahead{-std::sin(yaw), 0, std::cos(yaw)}, right{ahead.z, 0, -ahead.x};
 				// (S ランクの山は裾が何十 km もあるので、富士山を山の裾の外へ出し、山に負けないよう大きくする)
 				float half = 0;
 				for (const auto& sh : p.shells)
 					half = std::max(half, sh.shape.Width() * .5f);
 				// (山の真後ろだと山に隠れるので、裾の外の右へずらす)
-				const float grow = std::clamp(half / (PileFujiAhead / 3), 1.f, 3.f),
-				            radius = PileFujiRadius * grow, height = PileFujiHeight * grow, cell = PileFujiBlock * grow;
+				const float grow = std::clamp(half / (PileFujiAhead / 3), 1.f, 3.f), radius = PileFujiRadius * grow,
+				            height = PileFujiHeight * grow, cell = PileFujiBlock * grow;
 				const float away = std::max(PileFujiAhead, half + radius),
 				            side = std::max(PileFujiRight, (half + radius) * 1.4f);
 				const V fuji = center + (ahead * away + right * side) * p.meter;
@@ -590,8 +599,9 @@ void ChronoSystem::TickBlocksPile(float dt) {
 							continue;
 						const uint32_t hash = PileHash(uint32_t(i * 7919 + j * 104729 + 31));
 						const float jag = float(hash & 255) / 255.f, f = hm / height;
-						const Vec blue = PileMix(Vec{.30f, .40f, .66f}, Vec{.48f, .60f, .86f}, std::clamp(f * 1.4f, 0.f, 1.f)) *
-						                 (.94f + .1f * jag);
+						const Vec blue =
+						    PileMix(Vec{.30f, .40f, .66f}, Vec{.48f, .60f, .86f}, std::clamp(f * 1.4f, 0.f, 1.f)) *
+						    (.94f + .1f * jag);
 						const Vec c = f > .55f + .14f * jag ? Vec{.97f, .98f, 1.f} : blue;
 						BlocksPileDecor d;
 						const V at = fuji + V{float(i), 0, float(j)} * (cell * p.meter);
@@ -652,7 +662,8 @@ void ChronoSystem::TickBlocksPile(float dt) {
 	if (p.spire.blocks > 0 && finishAge_ >= p.spireAt) {
 		// (カメラが追う高さは、段ごとに跳ねないよう、端数も含めたなめらかな高さ)
 		const float tip = p.spire.BottomAt(UI::Scale::PileSpireLandedSmooth(count, finishAge_) / 4) * p.blockBase;
-		p.tip = p.tip > 0 ? std::exp(std::log(p.tip) + (std::log(tip) - std::log(p.tip)) * (1 - std::exp(-30 * dt))) : tip;
+		p.tip =
+		    p.tip > 0 ? std::exp(std::log(p.tip) + (std::log(tip) - std::log(p.tip)) * (1 - std::exp(-30 * dt))) : tip;
 		const float k = std::clamp((finishAge_ - p.spireAt) / 1.f, 0.f, 1.f);
 		p.follow = k * k * (3 - 2 * k);
 		top = std::max(top, tip);
@@ -739,7 +750,8 @@ void ChronoSystem::PreparePileWorld(bool wait) {
 	if (pile_.active && pile_.spire.blocks > 0 && ringMesh_ == 0) {
 		for (int k = 0; k < 4; ++k) {
 			const auto pixels = PilePlanetPaint(k);
-			planetTex_[size_t(k)] = render->UpdatePaintTexture("pile_planet" + std::to_string(k), 256, 128, pixels.data());
+			planetTex_[size_t(k)] =
+			    render->UpdatePaintTexture("pile_planet" + std::to_string(k), 256, 128, pixels.data());
 		}
 		ringMesh_ = PileRingMesh();
 		moonMesh_ = PileMoonMesh();
@@ -773,9 +785,9 @@ void ChronoSystem::DrawPileWorld(GameContext& ctx) {
 		const uint32_t tex = EarthTexture();
 		ctx.renderer->DrawMeshInstanced(
 		    earthMesh_, tex ? tex : white_, t,
-		    tex                                              ? Engine::Vector4{1, 1, 1, 1}
+		    tex                                           ? Engine::Vector4{1, 1, 1, 1}
 		    : CurrentBlocksLand() == BlocksLandKind::Snow ? lin(Vec{.93f, .95f, .99f})
-		                                                     : lin(Vec{.44f, .64f, .3f}));
+		                                                  : lin(Vec{.44f, .64f, .3f}));
 	}
 	// 地面の物と雲 (画面で 1.5 点より小さい物と、カメラの奥の限りより遠い物は描かない)
 	const float scale = ctx.viewportSize.y / (2 * std::tan(.45f));
@@ -841,8 +853,9 @@ void ChronoSystem::DrawPileWorld(GameContext& ctx) {
 			Engine::Transform t;
 			// (月にとどく数なら、塔の先が月にめり込むように置く)
 			const float topBlock = p.spire.Size(p.spire.Layers() - 1) * p.blockBase;
-			float moonY = p.spire.moon ? p.spire.Top(p.spire.blocks) * p.blockBase - topBlock * BlocksPileMoonSink + moonR
-			                           : ChallengePileMoonM * p.meter + moonR;
+			float moonY = p.spire.moon
+			                  ? p.spire.Top(p.spire.blocks) * p.blockBase - topBlock * BlocksPileMoonSink + moonR
+			                  : ChallengePileMoonM * p.meter + moonR;
 			// (ささった瞬間、月がぐっと押し上げられて、ゆれながら戻る)
 			const float hit = finishAge_ - (p.spireAt + p.spireTime);
 			if (p.spire.moon && hit > 0)
@@ -866,7 +879,10 @@ void ChronoSystem::DrawPileWorld(GameContext& ctx) {
 			bool ring;
 		};
 		static constexpr Planet planets[] = {
-		    {1.2e7f, .50f, .08f, 0, false}, {3.5e7f, .52f, .17f, 1, false}, {8e7f, .48f, .11f, 2, true}, {1.6e8f, .50f, .08f, 3, false}};
+		    {1.2e7f, .50f, .08f, 0, false},
+		    {3.5e7f, .52f, .17f, 1, false},
+		    {8e7f, .48f, .11f, 2, true},
+		    {1.6e8f, .50f, .08f, 3, false}};
 		const float tipM = p.tip / p.meter, away = Length(p.cameraLook - p.cameraAt) * BlocksPilePlanetAhead;
 		// (月にとどく前にカメラが離れたら、月だけを見せるので惑星は小さくして消す)
 		const float show = 1 - p.approach;
@@ -1028,7 +1044,8 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 				for (int n = 0; n < BlocksPileMeteorSparks; ++n) {
 					const float seedA = float(PileHash(uint32_t(n) * 31 + 7) & 1023) / 1023.f,
 					            seedB = float(PileHash(uint32_t(n) * 57 + 3) & 1023) / 1023.f;
-					const float phase = std::fmod(now * (1.4f + seedB) + seedA, 1.f), ang = seedA * 6.2831853f + now * .3f;
+					const float phase = std::fmod(now * (1.4f + seedB) + seedA, 1.f),
+					            ang = seedA * 6.2831853f + now * .3f;
 					const V out{std::cos(ang), 0, std::sin(ang)};
 					const V at = tipAt + out * (w * (1.4f + 3.5f * phase)) - V{0, phase * length * .8f, 0};
 					const float r = w * .28f * (1 - phase);
@@ -1059,15 +1076,17 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 				const float ang = 6.2831853f * (float(n) + .5f) / float(BlocksPileImpactDust),
 				            spread = w * (1.5f + 14 * std::pow(std::min(hit, 2.f) / 2, .55f)) *
 				                     (.85f + .3f * float(PileHash(uint32_t(n) + 5) & 255) / 255.f);
-				const V at = contact + V{std::cos(ang) * spread, spread * spread / (2 * moonR) - w * .2f, std::sin(ang) * spread};
+				const V at = contact +
+				             V{std::cos(ang) * spread, spread * spread / (2 * moonR) - w * .2f, std::sin(ang) * spread};
 				const float r = w * (.9f + hit * 1.2f);
 				glow(at, V{r, r * .6f, r}, Vec{1.1f, 1.f, .92f}, .38f * (1 - hit / 2.5f));
 			}
 			// (かけら: 外へ、月から離れる向き (下) へ飛ぶ。だんだん遅くなり、小さくなって消える)
 			for (int n = 0; n < BlocksPileImpactChunks; ++n) {
 				uint32_t s = PileHash(uint32_t(n) * 977 + 13);
-				const float ang = PileRand(s) * 6.2831853f, out = .6f + PileRand(s) * 1.4f, down = .2f + PileRand(s) * 1.1f,
-				            speed = w * (6 + PileRand(s) * 10), size = w * (.12f + PileRand(s) * .25f);
+				const float ang = PileRand(s) * 6.2831853f, out = .6f + PileRand(s) * 1.4f,
+				            down = .2f + PileRand(s) * 1.1f, speed = w * (6 + PileRand(s) * 10),
+				            size = w * (.12f + PileRand(s) * .25f);
 				const float travel = speed * (1 - std::exp(-hit * 1.8f)) / 1.8f;
 				const V dir = Unit(V{std::cos(ang) * out, -down, std::sin(ang) * out});
 				const V at = contact + dir * travel;
@@ -1118,7 +1137,8 @@ void ChronoSystem::BlocksPileCamera(float dt, V& wanted, V& view) {
 			// (月にとどく前: 塔の先と月の下の面の間が画面に収まるまで離れる。月の下の面が上から近づいてくる)
 			const float bottom = p.spire.Top(p.spire.blocks) * p.blockBase - topBlock * BlocksPileMoonSink,
 			            gap = std::max(0.f, bottom - p.tip),
-			            a = smooth(std::log(BlocksPileMoonApproach * moonView / std::max(gap, 1.f)) / std::log(4.f) + 1);
+			            a = smooth(
+			                std::log(BlocksPileMoonApproach * moonView / std::max(gap, 1.f)) / std::log(4.f) + 1);
 			// (横から見る。上から見下ろすと月が画面の上へ外れる)
 			d = std::exp(std::log(d) + (std::log(gap * 1.3f + moonView) - std::log(d)) * a);
 			look = look + (p.at + V{0, p.tip + gap * .55f, 0} - look) * a;
