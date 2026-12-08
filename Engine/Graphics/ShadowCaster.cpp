@@ -23,6 +23,7 @@ bool CastsOpaqueShadow(std::string_view shader) {
 	      "HordeEffect",
 	      "DomainFill",
 	      "DomainGlow",
+	      "PileMeteor",
 	      "LiquidTrail",
 	      "Hologram",
 	      "ForceField",

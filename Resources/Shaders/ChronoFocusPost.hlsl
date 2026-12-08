@@ -11,7 +11,7 @@ Texture2D<float4> rtReflections : register(t7);
 Texture2D<float4> rtIndirectLight : register(t8);
 SamplerState linearClamp : register(s0);
 cbuffer Post : register(b0) {
-    // grow: 大きい物を飲んだ直後の縁の光の強さ (0〜1)
+    // grow: 大きい物を飲んだ直後の縁の光の強さ (0〜1)。scanline: 走査線ではなく、積み木の山が月へ伸びる速さの演出の強さ (0〜1)
     float time,noise,strength,chroma,damage,scanline,slow,grow;
     float dofFocus,dofRange,dofStrength,dofNear;
     float dofFar,texelX,texelY,dofBossDepth;
@@ -149,6 +149,15 @@ float4 main(float4 position:SV_POSITION,float2 uv:TEXCOORD0):SV_TARGET {
     color=lerp(color,float3(.8,.08,.06),edge*damage*.22);
     // 大きくなった: 飲んだ直後だけ、画面の縁がうっすら金色に光ってすっと消える (主役は体としずくなので控えめに)
     [branch]if(grow>.001){float rim=smoothstep(.3,.8,length(delta*float2(1,1.2)))*grow;color+=float3(1,.72,.28)*rim*.08;}
+    // 月へ伸びる速さ: 縁を暗くし (少し赤い)、縁から外へ流れる速さの筋を重ねる
+    [branch]if(scanline>.001){
+        float2 wide=delta*float2(1.78,1);float r=length(wide),angle=atan2(wide.y,wide.x);
+        float dark=smoothstep(.3,1.05,r)*scanline;
+        color=lerp(color,color*float3(.35,.18,.2),dark);
+        float id=floor((angle+3.1416)*34);float h=frac(sin(id*12.9898)*43758.5453);
+        float streak=step(.62,h)*pow(frac(r*1.4-time*(2.2+h*2.5)+h*7),10)*smoothstep(.32,.9,r);
+        color+=float3(1,.85,.7)*streak*.55*scanline;
+    }
     // シーンのライティングは線形 (sRGB のアルベドを読む)。UNORM の表示先には明示的な変換が要る。
     color=max(0,color*exposure);
     color=saturate((color*(2.51*color+.03))/(color*(2.43*color+.59)+.14));

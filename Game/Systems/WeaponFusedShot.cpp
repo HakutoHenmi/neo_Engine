@@ -6,15 +6,20 @@
 namespace Game {
 
 namespace {
+// 場に出せる弾の数の上限 (確認用: --shot-limit=N で変えられる)
+int ShotLimit() {
+	static const int n = std::max(16, int(ArgFloat(L"--shot-limit=", float(FuseShotLimit))));
+	return n;
+}
 // 新しい弾 need 個の空きを作る: 終わった弾を除き、それでも足りなければ、寿命の進んだ飛んでいる弾から消す
 // (衛星と置き罠は残す: それぞれの数の上限で入れ替わる)
 void MakeShotRoom(std::vector<BattleShot>& shots, int need) {
-	if (FuseShotLimit - int(shots.size()) >= need)
+	if (ShotLimit() - int(shots.size()) >= need)
 		return;
 	shots.erase(
 	    std::remove_if(shots.begin(), shots.end(), [](const BattleShot& s) { return s.age >= 99 || s.age > s.life; }),
 	    shots.end());
-	while (FuseShotLimit - int(shots.size()) < need) {
+	while (ShotLimit() - int(shots.size()) < need) {
 		auto oldest = shots.end();
 		float most = -1;
 		for (auto it = shots.begin(); it != shots.end(); ++it) {
@@ -49,7 +54,9 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	const float speed = unit * FuseSpeed * (1 + FuseSpeedStep * float(L(FuseTrait::Speed))) /
 	                    (1 + FuseHeavySlow * float(L(FuseTrait::Heavy))) *
 	                    (L(FuseTrait::Float) > 0 ? FuseFloatSlow : 1.f) * (snow ? FuseSnowSpeed : 1.f);
-	const float radius = unit * FuseRadius * BattleItemScale(unit, w.items[0].radius) * std::sqrt(power) *
+	// (強化の大きさで、弾の半径がそのまま大きくなる)
+	const float grow = CraftSize(w.points[1], w.caps[1], w.special);
+	const float radius = unit * FuseRadius * BattleItemScale(unit, w.items[0].radius) * grow *
 	                     (1 + FuseHeavyGrow * float(L(FuseTrait::Heavy)));
 	const V dir = Forward(yaw, 0);
 	BattleShot s;
@@ -62,6 +69,7 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	s.radius = radius;
 	s.size = radius * 2.2f;
 	s.power = power;
+	s.touch = CraftSizeTouch(w.points[1], w.caps[1], w.special);
 	s.at = body.at + dir * (R * .9f);
 	{
 		// (撃ち出す所の地面は、体より少し上の面まで見る: 上り坂や段の前では、その面の上から撃ち出す (坂の中から出すと、すぐ当たって消える))
@@ -131,7 +139,11 @@ float ChronoSystem::FusedInterval() const {
 }
 
 float ChronoSystem::WeaponMoveScale() const {
-	return WeaponsActive() && battle_.weapon.filled > 0 ? FuseMoveScale(battle_.weapon.lv) : 1.f;
+	if (!WeaponsActive() || battle_.weapon.filled <= 0)
+		return 1.f;
+	const float move = FuseMoveScale(battle_.weapon.lv);
+	// 完全版: どのキットもガラクタ合体より速く動く
+	return battle_.weapon.special ? std::min(move * KitMoveSpeed, KitMoveMax) : move;
 }
 
 // 撃つ: 性質の組み合わせで決まる撃ち方 (FusePatternOf) で、1 回の数だけ撃つ (回数の制限はない。連射の間隔ごと)。体は武器の形になる
@@ -144,11 +156,13 @@ void ChronoSystem::UseBattleWeapon(GameContext& ctx) {
 	const float unit = b.unit, R = DevourBodyRadius(body.mass);
 	auto L = [&](FuseTrait t) { return w.lv[size_t(t)]; };
 	const FusePattern pattern = FusePatternOf(w.lv);
-	const int shots = FuseShotCount(w.lv, w.points[0], w.caps[0], w.special);
+	// (確認用: --shot-stress=N で 1 回の数を N 倍にして、弾の多いときの重さを測る)
+	static const int stress = std::max(1, int(ArgFloat(L"--shot-stress=", 1)));
+	const int shots = FuseShotCount(w.lv, w.points[0], w.caps[0], w.special) * stress;
 	const float interval = FusedInterval();
 	w.cool = interval;
 	const float aim = FusedAimYaw();
-	auto room = [&] { return FuseShotLimit - int(b.shots.size()); };
+	auto room = [&] { return ShotLimit() - int(b.shots.size()); };
 	// 完全版 消防車: 押している間、屋根のノズルから前へ放水する。完全版 ドラゴン: 口から炎を吹く
 	// (弾は出さない。粒と当たりは SprayWater)
 	if (KitSprays(w.special)) {
@@ -245,7 +259,7 @@ void ChronoSystem::UseBattleWeapon(GameContext& ctx) {
 		for (int k = 0; k < n; ++k) {
 			BattleShot s = MakeFusedShot(aim);
 			s.style = 4;
-			s.radius = std::min(s.radius, unit * .75f);
+			s.radius = std::min(s.radius, unit * .75f * CraftSize(w.points[1], w.caps[1], w.special));
 			s.rolling = false;
 			s.bounces = 0;
 			s.lv[size_t(FuseTrait::Explode)] = std::max(1, s.lv[size_t(FuseTrait::Explode)]);
@@ -282,7 +296,7 @@ void ChronoSystem::UseBattleWeapon(GameContext& ctx) {
 			    {ShotGround(s.at) + unit * .55f, ShotGround(s.at) + s.radius * KitAerialLift, body.at.y - R * .2f});
 			const float speed = std::max(unit, Length(V{s.velocity.x, 0, s.velocity.z})) * KitTrainSpeed;
 			s.velocity = front * speed;
-			s.life = 1.8f;
+			s.life = KitTrainLife;
 			if (room() > 0)
 				b.shots.push_back(s);
 		}
@@ -583,7 +597,7 @@ void ChronoSystem::TickBattleWeapons(GameContext& ctx, float dt) {
 
 			--b.weapon.burstLeft;
 			MakeShotRoom(b.shots, 1);
-			if (int(b.shots.size()) < FuseShotLimit)
+			if (int(b.shots.size()) < ShotLimit())
 				b.shots.push_back(MakeFusedShot(FusedAimYaw()));
 		}
 	}
@@ -684,7 +698,7 @@ void ChronoSystem::BurstFusedShot(GameContext& ctx, BattleShot& s, bool landed) 
 		const float face = std::atan2(flat.x, flat.z) + (L(FuseTrait::Snowball) > 0 && landed ? 3.14159f : 0.f);
 
 		for (int k = 0; k < pieces; ++k) {
-			if (int(b.shots.size() + b.newShots.size()) >= FuseShotLimit)
+			if (int(b.shots.size() + b.newShots.size()) >= ShotLimit())
 				break;
 			BattleShot c = s;
 			c.split = true;
@@ -1035,7 +1049,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		b.fx.push_back({s.at, s.radius * .4f, 0, .22f, {.55f, .8f, 1, .8f}});
 	// 当たり: 回る弾は当たりが広く、何体にも当たる
 	if (s.hits > 0 && s.hitCool <= 0 && (pattern != FusePattern::Mine || triggered)) {
-		const float reach = pattern == FusePattern::Mine ? unit * FuseMineReach * 1.3f * std::sqrt(s.power)
+		const float reach = pattern == FusePattern::Mine ? unit * FuseMineReach * 1.3f * std::sqrt(float(s.touch))
 		                                                 : s.radius * (1 + FuseSpinGrow * float(L(FuseTrait::Spin)));
 		BattleImpact i;
 		i.action = BattleAction::Throw;
@@ -1049,7 +1063,8 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 		i.push = s.push;
 		// (雪だるまは、触れた積み木を全部まとめて巻き込む)
 		const bool snowball = L(FuseTrait::Snowball) > 0;
-		i.limit = L(FuseTrait::Spin) > 0 || pattern == FusePattern::Mine || snowball ? 0 : 1;
+		// (ほかの弾は、強化の大きさの分だけまとめて巻き込む)
+		i.limit = L(FuseTrait::Spin) > 0 || pattern == FusePattern::Mine || snowball ? 0 : std::max(1, s.touch);
 		if (pattern == FusePattern::Mine)
 			i.radial = true;
 		std::vector<BattleTarget> touched;
@@ -1163,13 +1178,14 @@ void ChronoSystem::SprayWater(GameContext& ctx) {
 	SprayNozzle(p, v);
 	const bool fire = b.sprayKind == 2;
 	const float g = fire ? -unit * KitFireRise : unit * KitSprayGravity,
-	            power = CraftPower(b.weapon.points[1], b.weapon.caps[1], b.weapon.special);
+	            power = CraftPower(b.weapon.points[1], b.weapon.caps[1], b.weapon.special),
+	            grow = CraftSize(b.weapon.points[1], b.weapon.caps[1], b.weapon.special);
 	BattleImpact base;
 	base.action = BattleAction::Throw;
 	base.effect = ImpactEffect::Hit;
 	base.shape = ImpactShape::Segment;
 	base.flat = false;
-	base.width = unit * KitSprayWidth * std::sqrt(power);
+	base.width = unit * KitSprayWidth * grow;
 	base.damage = BattleThrowDamage * ChallengePowerNow() * power * (fire ? KitFireDamage : KitSprayDamage);
 	base.push = KitSprayPush;
 	base.dir = Unit(V{v.x, 0, v.z});
@@ -1184,7 +1200,8 @@ void ChronoSystem::SprayWater(GameContext& ctx) {
 		cone.flat = true;
 		cone.at = body.at;
 		cone.reach = DevourBodyRadius(body.mass) + unit * KitFireReach;
-		cone.cone = KitFireCone;
+		// (強化の大きさで炎の扇が広がる)
+		cone.cone = std::max(.2f, KitFireCone - .15f * (grow - 1));
 		EmitBattleImpact(ctx, cone);
 		BattleImpact burn = cone;
 		burn.effect = ImpactEffect::Burn;
@@ -1219,7 +1236,7 @@ void ChronoSystem::SprayWater(GameContext& ctx) {
 	BattleImpact splash = base;
 	splash.shape = ImpactShape::Sphere;
 	splash.at = p;
-	splash.reach = unit * KitSpraySplash * std::sqrt(power);
+	splash.reach = unit * KitSpraySplash * std::sqrt(grow);
 	splash.radial = true;
 	EmitBattleImpact(ctx, splash);
 }

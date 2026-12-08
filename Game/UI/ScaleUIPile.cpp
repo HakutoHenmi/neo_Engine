@@ -35,8 +35,47 @@ int PileShellLanded(float shellAt, int k, int blocks, float age) {
 	return (std::min)(blocks, int(float(blocks) * std::pow(f, 1 / .9f) + 1e-3f));
 }
 
+const Chrono::PileSpire& PileSpireOf(int count) {
+	static int lastCount = -1;
+	static Chrono::PileSpire spire;
+	if (lastCount != count) {
+		spire = Chrono::ChallengePilePlan(count).spire;
+		lastCount = count;
+	}
+	return spire;
+}
+
+float PileSpireAt(int count) {
+	const auto& shells = PileShells(count);
+	if (shells.empty())
+		return PileCompareAt(count) + 1.2f;
+	const int last = int(shells.size()) - 1;
+	return PileShellAt(count, last) + PileShellTime(last) + .2f;
+}
+
+float PileSpireTime(int count) {
+	const auto& sp = PileSpireOf(count);
+	const float f = Clamp01(
+	    float(sp.blocks) / float((std::max)(1, Chrono::ChallengePileMoonCount - Chrono::ChallengePileSpireFrom)));
+	return PileSpireShort + (PileSpireLong - PileSpireShort) * f + (sp.moon ? PileSpireTail : 0);
+}
+
+float PileSpireLandedSmooth(int count, float age) {
+	const auto& sp = PileSpireOf(count);
+	const float time = PileSpireTime(count), f = Clamp01((age - PileSpireAt(count)) / time);
+	return float(sp.blocks) * PileSpireCurve(f, sp.moon ? PileSpireTail / time : 0);
+}
+
+int PileSpireLanded(int count, float age) {
+	const auto& sp = PileSpireOf(count);
+	const float time = PileSpireTime(count), f = Clamp01((age - PileSpireAt(count)) / time);
+	return (std::min)(sp.blocks, int(float(sp.blocks) * PileSpireCurve(f, sp.moon ? PileSpireTail / time : 0) + 1e-3f));
+}
+
 float PileEnd(int count) {
 	const auto& shells = PileShells(count);
+	if (PileSpireOf(count).blocks > 0)
+		return PileSpireAt(count) + PileSpireTime(count) + (PileSpireOf(count).moon ? 1.8f : .5f);
 	if (shells.empty())
 		return PileCompareAt(count) + 1.3f;
 	const int last = int(shells.size()) - 1;
@@ -53,6 +92,9 @@ float PileEchoMeters(int count, float age) {
 		    Chrono::ChallengePileShellTop(shells[size_t(k)], PileShellLanded(at, k, shells[size_t(k)].blocks, age)));
 		at += PileShellTime(k) * .7f;
 	}
+	const auto& sp = PileSpireOf(count);
+	if (sp.blocks > 0 && age >= PileSpireAt(count))
+		top = (std::max)(top, sp.Top(PileSpireLanded(count, age)));
 	return top * Chrono::ChallengePileBlockCm / 100;
 }
 
@@ -74,6 +116,8 @@ void PileLanded(int count, float age, int& landed, int& rows) {
 		landed += PileShellLanded(at, k, shells[size_t(k)].blocks, age);
 		at += PileShellTime(k) * .7f;
 	}
+	if (PileSpireOf(count).blocks > 0 && age >= PileSpireAt(count))
+		landed += PileSpireLanded(count, age);
 }
 
 const PileReference* PilePick(float m) {
@@ -88,7 +132,8 @@ const PileReference* PilePick(float m) {
 	                                      {nullptr, "pile.refTokyoTower", 333},  {nullptr, "pile.refSkytree", 634},
 	                                      {nullptr, "pile.refFuji", 3776},       {nullptr, "pile.refEverest", 8849},
 	                                      {nullptr, "pile.refAirplane", 10000},  {nullptr, "pile.refMeteor", 100000},
-	                                      {nullptr, "pile.refIss", 400000},      {nullptr, "pile.refEarth", 1000000}};
+	                                      {nullptr, "pile.refIss", 400000},      {nullptr, "pile.refEarth", 1000000},
+	                                      {nullptr, "pile.refGeo", 35786000}};
 	const PileReference* pick = nullptr;
 	for (const auto& item : items)
 		if (m > item.Meters())
@@ -212,12 +257,14 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 	const float reachAt = PileShells(count).empty() ? compareAt + .8f : end - .2f;
 	if (count > 0 && age > reachAt) {
 		const float m = fullCm / 100;
-		const char* key = m < 300       ? "pile.reachHill"
-		                  : m < 1000    ? "pile.reachSky"
-		                  : m < 10000   ? "pile.reachCloud"
-		                  : m < 100000  ? "pile.reachEdge"
-		                  : m < 1000000 ? "pile.reachSpace"
-		                                : "pile.reachEarth";
+		const char* key = PileSpireOf(count).moon ? "pile.reachMoon"
+		                  : m < 300                 ? "pile.reachHill"
+		                  : m < 1000                ? "pile.reachSky"
+		                  : m < 10000               ? "pile.reachCloud"
+		                  : m < 100000              ? "pile.reachEdge"
+		                  : m < 1000000             ? "pile.reachSpace"
+		                  : m < 20000000            ? "pile.reachEarth"
+		                                            : "pile.reachPlanet";
 		PileBand(ui, Str(key), 862, 104, 38, EaseOut((age - reachAt) / .2f), 1);
 		if (crossed(reachAt))
 			PlayGulp(true);

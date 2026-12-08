@@ -79,7 +79,7 @@ void ChronoSystem::BuildChallenge() {
 	b.blockPattern = b.forcedPattern >= 0 ? b.forcedPattern : ChallengeBlocksStagePattern;
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--challenge-pattern="))
 		b.blockPattern = std::clamp(_wtoi(arg + 20), 0, ChallengeBlockPatterns - 1);
-	// ステージの種類: --blocks-land=id (city・candy) か、タイトルの隠しコマンドの札で選んだ物。ふだんは積み木の街とお菓子の城からランダム
+	// ステージの種類: --blocks-land=id (city・candy・snow) か、タイトルの隠しコマンドの札で選んだ物。ふだんは積み木の街・お菓子の城・スノードームの村からランダム
 	// (「チャレンジだけやり直す」(tries > 0) では選び直さず、同じステージのまま)
 	if (b.tries == 0) {
 		std::string forced;

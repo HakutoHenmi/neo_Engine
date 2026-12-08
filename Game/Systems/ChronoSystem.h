@@ -568,6 +568,12 @@ private:
 	BlocksPileState pile_;
 	// 山の下に置く地球 (半球の形。真ん中から外へ距離の対数で輪を分けて、近くほど細かい。模様もその割合で描いた絵) と月
 	uint32_t earthMesh_ = 0, earthTex_ = 0, moonTex_ = 0;
+	// (スノードームの村の地球: 同じ絵の陸に雪を積もらせた物。そのステージを始めたときに作る) と、今のステージの地球の絵
+	uint32_t earthSnowTex_ = 0;
+	// 月へ伸びる塔の途中に見える惑星の絵 (火星・木星・土星・金星) と、土星の輪の形
+	std::array<uint32_t, 4> planetTex_{};
+	uint32_t ringMesh_ = 0, moonMesh_ = 0;
+	uint32_t EarthTexture() const;
 	// 景色を描く (地球・地面の物・雲・月)
 	void DrawPileWorld(GameContext&);
 	StageScenery stageScenery_;

@@ -303,13 +303,14 @@ void ChronoSystem::DrawWeaponStickers(GameContext& ctx) {
 	char stats[96];
 	const char* own = KitShotName(w.special);
 	if (KitSprays(w.special))
-		snprintf(stats, sizeof(stats), "%s (押し続ける)  x%.1f", own, CraftPower(w.points[1], w.caps[1], w.special));
+		snprintf(
+		    stats, sizeof(stats), "%s (押し続ける)  大きさx%.1f", own, CraftSize(w.points[1], w.caps[1], w.special));
 	else
 		snprintf(
-		    stats, sizeof(stats), "%s%s%s  %d発  x%.1f  %.1f回/秒", own ? own : FusePatternName(pattern),
+		    stats, sizeof(stats), "%s%s%s  %d発  大きさx%.1f  %.1f回/秒", own ? own : FusePatternName(pattern),
 		    !own && FusePatternTap(pattern) ? " (連打)" : "", w.punch > 0 ? "+パンチ" : "",
 		    KitSpecialShots(w.special, FuseShotCount(w.lv, w.points[0], w.caps[0], w.special)),
-		    CraftPower(w.points[1], w.caps[1], w.special),
+		    CraftSize(w.points[1], w.caps[1], w.special),
 		    1 / (w.special == KitRocket   ? interval * KitRocketGap
 		         : w.special == KitPirate ? interval * KitPirateGap
 		                                  : interval));

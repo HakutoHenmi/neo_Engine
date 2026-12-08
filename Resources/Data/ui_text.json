@@ -176,6 +176,8 @@
     "reachEdge": "空の果てまでとどいた！",
     "reachSpace": "宇宙までとどいた！",
     "reachEarth": "地球がまるく見えた！",
+    "reachPlanet": "惑星が見えてきた！",
+    "reachMoon": "月にとどいちゃった！",
     "skip": "とばす",
     "retryChallenge": "チャレンジだけ",
     "refTsumiki": "積み木",
@@ -201,7 +203,8 @@
     "refAirplane": "飛行機が飛ぶ高さ",
     "refMeteor": "流れ星が光る高さ",
     "refIss": "宇宙ステーション",
-    "refEarth": "人工衛星"
+    "refEarth": "人工衛星",
+    "refGeo": "静止衛星"
   },
   "tutorial": {
     "_comment": "チュートリアルの文 (DevourTutorial.cpp・WeaponCraft.cpp・ChallengeBlocks.cpp)。*で囲んだ所は赤く強調する。{size} {name} {time} は置き換わる",
@@ -259,7 +262,7 @@
     "craftDecide": "決定",
     "boostHead": "強化",
     "boost1": "選ばなかった物は、*大きさ（cm）の点*になった",
-    "boost1Sub": "弾数・威力・連射に振ると、Lv が上がって強くなる",
+    "boost1Sub": "弾数・大きさ・連射に振ると、Lv が上がって強くなる",
     "boost2": "点を振って、*挑戦*しよう",
     "boost2Sub": "材料選びに戻ると、振った点は全部戻る",
     "boostAdd": "点を振る",
@@ -270,7 +273,7 @@
     "guideTitle2": "全部 割り振ろう",
     "guideLeft": "あと",
     "guideCm": "のこり: *0 cm* になるまで使う",
-    "guideBoost": "＋ で 弾数・威力・連射 を*強くする*",
+    "guideBoost": "＋ で 弾数・大きさ・連射 を*強くする*",
     "guidePreview": "強くすると*弾が変わる* (ここで試し撃ち)",
     "guideGo1": "準備OK！",
     "guideGo2": "*これで挑戦* しよう",
