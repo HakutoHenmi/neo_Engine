@@ -258,13 +258,13 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 	if (count > 0 && age > reachAt) {
 		const float m = fullCm / 100;
 		const char* key = PileSpireOf(count).moon ? "pile.reachMoon"
-		                  : m < 300                 ? "pile.reachHill"
-		                  : m < 1000                ? "pile.reachSky"
-		                  : m < 10000               ? "pile.reachCloud"
-		                  : m < 100000              ? "pile.reachEdge"
-		                  : m < 1000000             ? "pile.reachSpace"
-		                  : m < 20000000            ? "pile.reachEarth"
-		                                            : "pile.reachPlanet";
+		                  : m < 300               ? "pile.reachHill"
+		                  : m < 1000              ? "pile.reachSky"
+		                  : m < 10000             ? "pile.reachCloud"
+		                  : m < 100000            ? "pile.reachEdge"
+		                  : m < 1000000           ? "pile.reachSpace"
+		                  : m < 20000000          ? "pile.reachEarth"
+		                                          : "pile.reachPlanet";
 		PileBand(ui, Str(key), 862, 104, 38, EaseOut((age - reachAt) / .2f), 1);
 		if (crossed(reachAt))
 			PlayGulp(true);

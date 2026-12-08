@@ -298,7 +298,8 @@ const BlocksLand& SnowLand() {
 		    {62, -84, 70, -72, 0, D, BlocksRise::PlusZ, 12}, // 台へ上る南の階段
 		};
 		// クリスマスツリー (3 段)・氷の塔・雪だるま (体と頭。上がれない飾り)
-		L.towers = {{0, 40, 11, T}, {0, 40, 7, 17}, {0, 40, 3.5f, 23}, {90, 10, 6, 16}, {35, -40, 5, 6}, {35, -40, 3, 10}};
+		L.towers = {{0, 40, 11, T},  {0, 40, 7, 17},  {0, 40, 3.5f, 23},
+		            {90, 10, 6, 16}, {35, -40, 5, 6}, {35, -40, 3, 10}};
 		// そり山・トンネルの通る雪の丘 (スタートから北へまっすぐ抜ける)・北東の小さな丘
 		L.domes = {{-85, 50, 22, 10, 0, 0}, {0, -40, 16, 7, 3, 5}, {85, 85, 12, 5, 0, 0}};
 		L.bowls = {{-55, -50, 18, 3}};
@@ -666,8 +667,9 @@ void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 			for (int i = 0; i < 3; ++i)
 				for (int j = 0; j < 5; ++j) {
 					const bool cabin = j >= 1 && j <= 3;
-					column(x + float(i), z + float(j), cabin ? 3 : 2, plain(BlockType::Normal),
-					       [&](int l) { return l == 2 ? 5 : body; });
+					column(x + float(i), z + float(j), cabin ? 3 : 2, plain(BlockType::Normal), [&](int l) {
+						return l == 2 ? 5 : body;
+					});
 				}
 		}
 	// 13. お花畑 (南の真ん中・手前の丘のまわり): 十字の花 (花びら 1 段・真ん中 2 段の黄色)。4 unit おきに互い違い
@@ -678,8 +680,9 @@ void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 				continue;
 			const int petal = std::array<int, 3>{0, 4, 2}[size_t(rnd() * 2.99f)];
 			const bool gold = rnd() < .04f;
-			column(fx, z, 2, [&](int l) { return gold && l == 1 ? BlockType::Gold : BlockType::Normal; },
-			       [&](int l) { return l == 0 ? 3 : 1; });
+			column(
+			    fx, z, 2, [&](int l) { return gold && l == 1 ? BlockType::Gold : BlockType::Normal; },
+			    [&](int l) { return l == 0 ? 3 : 1; });
 			for (const auto& d : {std::array<float, 2>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
 				column(fx + d[0], z + d[1], 1, plain(BlockType::Normal), paint(petal));
 		}
@@ -696,7 +699,9 @@ void BlocksLandPlayground(std::vector<BlockSpot>& out) {
 						const int h = car == 0 ? (i == 0 ? 4 : i >= 3 ? 2 : 3) : (j == 1 ? 3 : 2);
 						column(
 						    x + float(i), z0 + float(j), h,
-						    [&](int l) { return car == 0 && i == 0 && j == 1 && l == 3 ? BlockType::Gold : BlockType::Normal; },
+						    [&](int l) {
+							    return car == 0 && i == 0 && j == 1 && l == 3 ? BlockType::Gold : BlockType::Normal;
+						    },
 						    [&](int l) { return car == 0 && l == h - 1 ? 5 : c; });
 					}
 				++car;
@@ -993,7 +998,9 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 				P.Column(
 				    x0 + float(i), z0 + float(j), h,
 				    [&](int l) { return gold && edge == 2 && l == h - 1 ? BlockType::Gold : BlockType::Normal; },
-				    [&](int l) { return l == h - 1 ? Snow : edge == 2 && l == 0 ? Wood : Pine; });
+				    [&](int l) { return l == h - 1            ? Snow
+					                    : edge == 2 && l == 0 ? Wood
+					                                          : Pine; });
 			}
 	};
 	// かまくら (7 x 7 の丸い壁 3 段。南に入口。中に金の積み木 1 つと、白い雪の台)
@@ -1010,7 +1017,9 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 						continue; // 入口
 					P.Column(x0 + float(i), z0 + float(j), r > 2.9f ? 3 : 4, plain(BlockType::Normal), paint(Snow));
 				} else if (i == 3 && j == 3)
-					P.Column(x0 + 3, z0 + 3, 2, [](int l) { return l == 1 ? BlockType::Gold : BlockType::Normal; }, paint(Snow));
+					P.Column(
+					    x0 + 3, z0 + 3, 2, [](int l) { return l == 1 ? BlockType::Gold : BlockType::Normal; },
+					    paint(Snow));
 			}
 	};
 	// 雪の積もった家 (5 x 4。茶の壁 3 段・白い屋根。屋根の真ん中の列は 5 段、まわりは 4 段)。煙突はときどき金
@@ -1036,16 +1045,18 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 		if (std::abs(std::remainder(a, Pi2)) < .45f)
 			continue;
 		const bool ball = k % 2 == 0;
-		onTop(std::cos(a) * 9.4f, 40 + std::sin(a) * 9.4f, ball ? 2 : 1, plain(BlockType::Normal),
-		      paint(ball ? (k % 4 == 0 ? Red : Gold) : Snow));
+		onTop(
+		    std::cos(a) * 9.4f, 40 + std::sin(a) * 9.4f, ball ? 2 : 1, plain(BlockType::Normal),
+		    paint(ball ? (k % 4 == 0 ? Red : Gold) : Snow));
 	}
 	for (int k = 0; k < 18; ++k) {
 		const float a = Pi2 * float(k) / 18;
 		onTop(std::cos(a) * 5.4f, 40 + std::sin(a) * 5.4f, 2, plain(BlockType::Normal), paint(k % 2 ? Red : Gold));
 	}
 	for (const auto& d : {std::array<float, 2>{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}})
-		onTop(d[0], 40 + d[1], d[0] == 0 && d[1] == 0 ? 3 : 1,
-		      [&](int l) { return d[0] == 0 && d[1] == 0 && l == 2 ? BlockType::Gold : BlockType::Normal; }, paint(Gold));
+		onTop(
+		    d[0], 40 + d[1], d[0] == 0 && d[1] == 0 ? 3 : 1,
+		    [&](int l) { return d[0] == 0 && d[1] == 0 && l == 2 ? BlockType::Gold : BlockType::Normal; }, paint(Gold));
 	// 2. ツリーのまわりのプレゼントの山 (半径 16 と 21 の輪。大きさと高さがばらばら)
 	for (int ringN = 0; ringN < 2; ++ringN) {
 		const float r = ringN == 0 ? 16.f : 21.5f;
@@ -1053,7 +1064,8 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 		for (int k = 0; k < count; ++k) {
 			const float a = Pi2 * (float(k) + (ringN ? .5f : 0)) / float(count);
 			const int n = rnd() < .5f ? 3 : 2, h = 1 + int(rnd() * 3);
-			const float x0 = std::round(std::cos(a) * r) - float(n / 2), z0 = std::round(40 + std::sin(a) * r) - float(n / 2);
+			const float x0 = std::round(std::cos(a) * r) - float(n / 2),
+			            z0 = std::round(40 + std::sin(a) * r) - float(n / 2);
 			if (fits(x0, z0, n, n))
 				present(x0, z0, n, h, false);
 		}
@@ -1120,15 +1132,17 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 	for (int i = -2; i <= 2; ++i)
 		for (int j = -2; j <= 2; ++j) {
 			const int m = std::max(std::abs(i), std::abs(j)), h = m == 2 ? 2 : m == 1 ? 3 : 4;
-			onTop(-55 + float(i), -50 + float(j), h,
-			      [&](int l) { return m == 0 && l == h - 1 ? BlockType::Gold : BlockType::Hard; }, paint(Ice));
+			onTop(
+			    -55 + float(i), -50 + float(j), h,
+			    [&](int l) { return m == 0 && l == h - 1 ? BlockType::Gold : BlockType::Hard; }, paint(Ice));
 		}
 	for (int k = 0; k < 64; ++k) {
 		const float a = Pi2 * float(k) / 64;
 		if (std::abs(std::remainder(a - 1.5707963f, Pi2)) < .2f || std::abs(std::remainder(a, Pi2)) < .2f)
 			continue;
-		P.Column(std::round(-55 + std::cos(a) * 19.5f), std::round(-50 + std::sin(a) * 19.5f), 2,
-		         plain(BlockType::Normal), [](int l) { return l == 1 ? Snow : Wood; });
+		P.Column(
+		    std::round(-55 + std::cos(a) * 19.5f), std::round(-50 + std::sin(a) * 19.5f), 2, plain(BlockType::Normal),
+		    [](int l) { return l == 1 ? Snow : Wood; });
 	}
 	// 9. 雪合戦の砦 (スタートの両わき): 南向きの壁 (3 段。一つおきに 4 段の凸) と、うしろに雪玉の山 (ピラミッド)
 	for (const float sx : {-1.f, 1.f}) {
@@ -1142,8 +1156,9 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 				const int m = 5 - 2 * l;
 				for (int i = 0; i < m; ++i)
 					for (int j = 0; j < m; ++j) {
-						BlockSpot sp{cx + float(i) - float(m - 1) * .5f, cz + float(j) - float(m - 1) * .5f, l,
-						             m == 1 && k % 2 == 0 ? BlockType::Gold : BlockType::Normal};
+						BlockSpot sp{
+						    cx + float(i) - float(m - 1) * .5f, cz + float(j) - float(m - 1) * .5f, l,
+						    m == 1 && k % 2 == 0 ? BlockType::Gold : BlockType::Normal};
 						sp.color = l == 1 ? Ice : Snow;
 						if (l == 0 && (!P.Flat(sp.x, sp.z) || !P.Free(sp.x, sp.z)))
 							continue;
@@ -1162,9 +1177,10 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 					continue;
 				const int h = 1 + int(rnd() * 4);
 				const bool gold = rnd() < .05f;
-				P.Column(x + std::round(rnd()), z, h,
-				         [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; },
-				         [&](int l) { return l == h - 1 ? Snow : Ice; });
+				P.Column(
+				    x + std::round(rnd()), z, h,
+				    [&](int l) { return gold && l == h - 1 ? BlockType::Gold : BlockType::Normal; },
+				    [&](int l) { return l == h - 1 ? Snow : Ice; });
 			}
 	// 11. サンタのそりの列 (北の外れ): 赤いそり (3 x 5。前は 3 段、うしろは 2 段で金の袋) と、前に茶色のトナカイ 2 頭 (1 x 3 の 3 段)
 	for (float x = -50; x <= -14; x += 9) {
@@ -1173,12 +1189,15 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 			continue;
 		for (int i = 0; i < 3; ++i)
 			for (int j = 0; j < 5; ++j)
-				P.Column(x + float(i), z0 + float(j), j == 4 ? 3 : 2,
-				         [&](int l) { return i == 1 && j == 1 && l == 1 ? BlockType::Gold : BlockType::Normal; },
-				         [&](int l) { return j == 4 && l == 2 ? Gold : Red; });
+				P.Column(
+				    x + float(i), z0 + float(j), j == 4 ? 3 : 2,
+				    [&](int l) { return i == 1 && j == 1 && l == 1 ? BlockType::Gold : BlockType::Normal; },
+				    [&](int l) { return j == 4 && l == 2 ? Gold : Red; });
 		for (const float dx : {0.f, 2.f})
 			for (int j = 6; j < 9; ++j)
-				P.Column(x + dx, z0 + float(j), 3, plain(BlockType::Normal), [&](int l) { return j == 8 && l == 2 ? Red : Wood; });
+				P.Column(x + dx, z0 + float(j), 3, plain(BlockType::Normal), [&](int l) {
+					return j == 8 && l == 2 ? Red : Wood;
+				});
 	}
 	// 12. 屋上と丘の上の飾り
 	// 村役場の屋上: プレゼントの山 (4 x 4 にならべる)
@@ -1189,9 +1208,10 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 	for (int i = 0; i < 7; ++i)
 		for (int j = 0; j < 7; ++j) {
 			const bool hand = (i == 3 && j >= 1) || (j == 3 && i >= 3);
-			onTop(45 + float(i), 63 + float(j), i == 3 && j == 3 ? 3 : 2,
-			      [&](int l) { return l == 2 ? BlockType::Gold : BlockType::Normal; },
-			      [&](int l) { return l == 1 && hand ? Red : Snow; });
+			onTop(
+			    45 + float(i), 63 + float(j), i == 3 && j == 3 ? 3 : 2,
+			    [&](int l) { return l == 2 ? BlockType::Gold : BlockType::Normal; },
+			    [&](int l) { return l == 1 && hand ? Red : Snow; });
 		}
 	// スキー小屋の台: 丸太の山 (茶の 2 段の列) と、立てかけたスキー (1 x 5 の赤と青の 1 段)
 	for (float x = 58; x <= 82; x += 3)
@@ -1203,7 +1223,9 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 	// 氷の塔の上: 氷の冠 (半径 4 の輪 2 段) と金の真ん中
 	for (int k = 0; k < 16; ++k) {
 		const float a = Pi2 * float(k) / 16;
-		onTop(90 + std::cos(a) * 4, 10 + std::sin(a) * 4, k % 2 ? 2 : 3, plain(BlockType::Normal), paint(k % 2 ? Ice : Snow));
+		onTop(
+		    90 + std::cos(a) * 4, 10 + std::sin(a) * 4, k % 2 ? 2 : 3, plain(BlockType::Normal),
+		    paint(k % 2 ? Ice : Snow));
 	}
 	onTop(90, 10, 3, [](int l) { return l == 2 ? BlockType::Gold : BlockType::Hard; }, paint(Ice));
 	// 丘のてっぺん: そり山に雪だるま (3 x 3)・トンネルの丘と北東の丘に雪玉のピラミッド
@@ -1213,8 +1235,9 @@ void BlocksSnowLayout(std::vector<BlockSpot>& out) {
 			const int m = h[2] > 0 ? int(h[2]) - 2 * l : (l < 2 ? 3 : 1);
 			for (int i = 0; i < m; ++i)
 				for (int j = 0; j < m; ++j) {
-					BlockSpot sp{h[0] + float(i) - float(m - 1) * .5f, h[1] + float(j) - float(m - 1) * .5f, l,
-					             l == levels - 1 ? BlockType::Gold : BlockType::Normal};
+					BlockSpot sp{
+					    h[0] + float(i) - float(m - 1) * .5f, h[1] + float(j) - float(m - 1) * .5f, l,
+					    l == levels - 1 ? BlockType::Gold : BlockType::Normal};
 					sp.y = 100;
 					sp.color = h[2] > 0 ? (l % 2 ? Ice : Snow) : l == 3 ? Wood : Snow;
 					out.push_back(sp);

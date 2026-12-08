@@ -421,10 +421,11 @@ bool ChronoSystem::NearestBattleTarget(
 	// 横の升目を、from のある升から外へ 1 周ずつ調べる (積み木の街には 2 万個ほどあり、弾ごとに全部を見ると重い)。
 	// k 周目まで調べたあとに残る相手は、横に k 升ぶん (k * 升の大きさ) より遠いので、それより近い相手が見つかっていれば終わる
 	const float cell = targetGridCell_;
-	const int cx = int(std::floor((from.x - targetGridX_) / cell)), cz = int(std::floor((from.z - targetGridZ_) / cell));
+	const int cx = int(std::floor((from.x - targetGridX_) / cell)),
+	          cz = int(std::floor((from.z - targetGridZ_) / cell));
 	// (from が升目の外でも、升目の一番遠い角まで回れば全部を見たことになる)
-	const int kMax = std::max(
-	    {std::abs(cx), std::abs(cz), std::abs(targetGridW_ - 1 - cx), std::abs(targetGridH_ - 1 - cz)});
+	const int kMax =
+	    std::max({std::abs(cx), std::abs(cz), std::abs(targetGridW_ - 1 - cx), std::abs(targetGridH_ - 1 - cz)});
 	auto visit = [&](int x, int z) {
 		if (x < 0 || z < 0 || x >= targetGridW_ || z >= targetGridH_)
 			return;

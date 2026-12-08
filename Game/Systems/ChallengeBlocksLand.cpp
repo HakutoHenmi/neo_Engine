@@ -107,8 +107,18 @@ const LandColors& Colors() {
 	    {.66f, .84f, .96f},
 	    {.78f, .91f, .99f},
 	    {.95f, .97f, 1.f},
-	    {{.20f, .50f, .32f}, {.22f, .54f, .34f}, {.24f, .58f, .36f}, {.62f, .84f, .97f}, {.97f, .98f, 1.f}, {.97f, .98f, 1.f}},
-	    {{.16f, .42f, .27f}, {.18f, .46f, .29f}, {.20f, .50f, .31f}, {.96f, .98f, 1.f}, {.92f, .95f, 1.f}, {.92f, .95f, 1.f}},
+	    {{.20f, .50f, .32f},
+	     {.22f, .54f, .34f},
+	     {.24f, .58f, .36f},
+	     {.62f, .84f, .97f},
+	     {.97f, .98f, 1.f},
+	     {.97f, .98f, 1.f}},
+	    {{.16f, .42f, .27f},
+	     {.18f, .46f, .29f},
+	     {.20f, .50f, .31f},
+	     {.96f, .98f, 1.f},
+	     {.92f, .95f, 1.f},
+	     {.92f, .95f, 1.f}},
 	    {{.56f, .37f, .25f}, {.66f, .47f, .32f}, {.58f, .52f, .48f}, {.56f, .37f, .25f}, {.66f, .47f, .32f}},
 	    {{.99f, .86f, .52f}, {.95f, .97f, 1.f}, {.99f, .86f, .52f}, {.99f, .86f, .52f}, {.95f, .97f, 1.f}},
 	    true,
@@ -909,9 +919,9 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		const uint32_t tex = EarthTexture();
 		ctx.renderer->DrawMeshInstanced(
 		    earthMesh_, tex ? tex : white_, t,
-		    tex                                              ? Engine::Vector4{1, 1, 1, 1}
+		    tex                                           ? Engine::Vector4{1, 1, 1, 1}
 		    : CurrentBlocksLand() == BlocksLandKind::Snow ? Engine::Vector4{.85f, .89f, .97f, 1}
-		                                                     : Engine::Vector4{.16f, .37f, .07f, 1});
+		                                                  : Engine::Vector4{.16f, .37f, .07f, 1});
 	}
 	// (スノードームの村: ローポリの木と家は上を向いた面に雪、遠くの板は全体を少し雪の色にする。EnvironmentSurfacePS.hlsl)
 	const bool snow = CurrentBlocksLand() == BlocksLandKind::Snow;
@@ -937,8 +947,9 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		t.scale = EV(d.half);
 		// (スノードームの村では、積み木の家にも雪がかかったように白っぽくする)
 		const float frost = snow ? .4f : 0.f;
-		const Engine::Vector4 c{d.color.x + (.95f - d.color.x) * frost, d.color.y + (.97f - d.color.y) * frost,
-		                        d.color.z + (1 - d.color.z) * frost, 1};
+		const Engine::Vector4 c{
+		    d.color.x + (.95f - d.color.x) * frost, d.color.y + (.97f - d.color.y) * frost,
+		    d.color.z + (1 - d.color.z) * frost, 1};
 		ctx.renderer->DrawMeshInstanced(
 		    cube_, white_, t, Engine::Vector4{std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f), 1});
 	}

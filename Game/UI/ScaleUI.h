@@ -371,7 +371,8 @@ inline float PileSpireCurveTime(float q, float tail) {
 	return s + tail * (1 - std::sqrt((std::max)(0.f, 1 - (q - head) / (1 - head))));
 }
 inline float PileSpireLand(float at, float time, int i, int blocks, bool moon) {
-	return at + time * PileSpireCurveTime((float(i) + 1) / float((std::max)(blocks, 1)), moon ? PileSpireTail / time : 0);
+	return at +
+	       time * PileSpireCurveTime((float(i) + 1) / float((std::max)(blocks, 1)), moon ? PileSpireTail / time : 0);
 }
 float PileEnd(int count);
 // 積もった山の高さ (m): 本当の山と、着いた殻の積み木のてっぺん
