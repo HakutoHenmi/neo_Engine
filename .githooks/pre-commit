@@ -1,0 +1,5 @@
+#!/bin/sh
+# clang-format check for staged C/C++ files (same rule as CI "Check formatting").
+# Enable once with: .\scripts\build\install_git_hooks.ps1
+root="$(git rev-parse --show-toplevel)" || exit 1
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root/scripts/build/check_staged_format.ps1"

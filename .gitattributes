@@ -65,3 +65,6 @@
 # Neural texture sets and BCn textures are binary
 *.ntc binary
 *.dds binary
+
+# Git hooks run under sh and need LF line endings
+.githooks/* text eol=lf

@@ -41,6 +41,27 @@ PATH 上のツールの順に探します。別の場所にある場合は各ス
 削除済みファイル、Git の除外対象、`Engine/ThirdParty/` は自動選択しません。
 `-All` で全体を整形する場合は `-Check` を外します。
 
+### コミット前の自動チェック (pre-commit)
+
+CI の「Check formatting」と同じ clang-format の検査を、コミット時にローカルで実行できます。
+clone ごとに一度だけ有効化します。
+
+```powershell
+# 有効化 (core.hooksPath を .githooks に設定)
+.\scripts\build\install_git_hooks.ps1
+
+# 無効化
+.\scripts\build\install_git_hooks.ps1 -Uninstall
+
+# フックと同じ検査を手動で実行
+.\scripts\build\check_staged_format.ps1
+```
+
+ステージした `Engine/`・`Game/`・`tests/` の C/C++ ファイルだけを、作業ツリーではなく
+**ステージされた内容**で検査します。ずれがあるとコミットを止め、整形コマンドを表示します。
+C/C++ をステージしていないコミットでは何もしません。
+一時的に飛ばす場合は `git commit --no-verify` を使えますが、CI の整形チェックでは失敗します。
+
 ルールはルートの `.clang-format` にあります。基本はタブ幅 4、120 文字での折り返し、
 空でない関数を複数行で書く形式です。include の並び順は維持します。
 日本語コメントと文字列は元の行を維持し、構造体の配列はインデントをそろえて表示します。
