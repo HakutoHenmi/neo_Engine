@@ -415,15 +415,48 @@ bool ChronoSystem::NearestBattleTarget(
     V from, float maxDistance, BattleTarget& out, const std::vector<uint32_t>* exclude) const {
 	float best = maxDistance;
 	bool found = false;
-	for (const auto& t : CollectBattleTargets()) {
-		if (exclude && std::find(exclude->begin(), exclude->end(), t.id) != exclude->end())
-			continue;
-		const float d = Length(t.at - from);
-		if (d < best) {
+	const auto& targets = CollectBattleTargets();
+	if (targets.empty() || targetGridW_ <= 0)
+		return false;
+	// 横の升目を、from のある升から外へ 1 周ずつ調べる (積み木の街には 2 万個ほどあり、弾ごとに全部を見ると重い)。
+	// k 周目まで調べたあとに残る相手は、横に k 升ぶん (k * 升の大きさ) より遠いので、それより近い相手が見つかっていれば終わる
+	const float cell = targetGridCell_;
+	const int cx = int(std::floor((from.x - targetGridX_) / cell)), cz = int(std::floor((from.z - targetGridZ_) / cell));
+	// (from が升目の外でも、升目の一番遠い角まで回れば全部を見たことになる)
+	const int kMax = std::max(
+	    {std::abs(cx), std::abs(cz), std::abs(targetGridW_ - 1 - cx), std::abs(targetGridH_ - 1 - cz)});
+	auto visit = [&](int x, int z) {
+		if (x < 0 || z < 0 || x >= targetGridW_ || z >= targetGridH_)
+			return;
+		const size_t c = size_t(z * targetGridW_ + x);
+		for (int k = targetCellStart_[c]; k < targetCellStart_[c + 1]; ++k) {
+			const auto& t = targets[size_t(targetCellItems_[size_t(k)])];
+			const float d = Length(t.at - from);
+			if (d >= best)
+				continue;
+			if (exclude && std::find(exclude->begin(), exclude->end(), t.id) != exclude->end())
+				continue;
 			best = d;
 			out = t;
 			found = true;
 		}
+	};
+	for (int ring = 0; ring <= kMax; ++ring) {
+		if (ring == 0)
+			visit(cx, cz);
+		else {
+			for (int x = cx - ring; x <= cx + ring; ++x) {
+				visit(x, cz - ring);
+				visit(x, cz + ring);
+			}
+			for (int z = cz - ring + 1; z <= cz + ring - 1; ++z) {
+				visit(cx - ring, z);
+				visit(cx + ring, z);
+			}
+		}
+		// (次の周の相手は、横に ring 升ぶんより遠い)
+		if (best <= float(ring) * cell)
+			break;
 	}
 	return found;
 }

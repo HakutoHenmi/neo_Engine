@@ -90,7 +90,37 @@ const LandColors& Colors() {
 	    {{.60f, .39f, .24f}},
 	    true,
 	    6};
-	return CurrentBlocksLand() == BlocksLandKind::Candy ? candy : city;
+	// スノードームの村: 雪の床 (少し青い白の市松もよう)・木の柵と橋・赤と白のらせんの坂 (ツリーのガーランド)・氷のそりの滑り台とリフトの道・
+	// 雪の丘・氷の湖・雪の吹きだまり。ツリーは緑の濃淡のしま、氷の塔は氷と白、雪だるまは白。村役場・時計台・スキー小屋は木の壁に暖かい窓
+	static const LandColors snow{
+	    {.95f, .97f, 1.f},
+	    {.88f, .92f, .98f},
+	    {.52f, .36f, .24f},
+	    {.66f, .47f, .32f},
+	    {.56f, .39f, .26f},
+	    {.88f, .24f, .26f},
+	    {.98f, .98f, 1.f},
+	    {.74f, .88f, .98f},
+	    {.94f, .97f, 1.f},
+	    {.97f, .98f, 1.f},
+	    {.90f, .94f, .99f},
+	    {.66f, .84f, .96f},
+	    {.78f, .91f, .99f},
+	    {.95f, .97f, 1.f},
+	    {{.20f, .50f, .32f}, {.22f, .54f, .34f}, {.24f, .58f, .36f}, {.62f, .84f, .97f}, {.97f, .98f, 1.f}, {.97f, .98f, 1.f}},
+	    {{.16f, .42f, .27f}, {.18f, .46f, .29f}, {.20f, .50f, .31f}, {.96f, .98f, 1.f}, {.92f, .95f, 1.f}, {.92f, .95f, 1.f}},
+	    {{.56f, .37f, .25f}, {.66f, .47f, .32f}, {.58f, .52f, .48f}, {.56f, .37f, .25f}, {.66f, .47f, .32f}},
+	    {{.99f, .86f, .52f}, {.95f, .97f, 1.f}, {.99f, .86f, .52f}, {.99f, .86f, .52f}, {.95f, .97f, 1.f}},
+	    true,
+	    8};
+	switch (CurrentBlocksLand()) {
+	case BlocksLandKind::Candy:
+		return candy;
+	case BlocksLandKind::Snow:
+		return snow;
+	default:
+		return city;
+	}
 }
 constexpr Vec kUp{0, 1, 0}, kDown{0, -1, 0};
 
@@ -876,10 +906,17 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		Engine::Transform t;
 		t.translate = EV(V{sc.center.x, sc.groundY, sc.center.z});
 		t.scale = {radius, radius, radius};
+		const uint32_t tex = EarthTexture();
 		ctx.renderer->DrawMeshInstanced(
-		    earthMesh_, earthTex_ ? earthTex_ : white_, t,
-		    earthTex_ ? Engine::Vector4{1, 1, 1, 1} : Engine::Vector4{.16f, .37f, .07f, 1});
+		    earthMesh_, tex ? tex : white_, t,
+		    tex                                              ? Engine::Vector4{1, 1, 1, 1}
+		    : CurrentBlocksLand() == BlocksLandKind::Snow ? Engine::Vector4{.85f, .89f, .97f, 1}
+		                                                     : Engine::Vector4{.16f, .37f, .07f, 1});
 	}
+	// (スノードームの村: ローポリの木と家は上を向いた面に雪、遠くの板は全体を少し雪の色にする。EnvironmentSurfacePS.hlsl)
+	const bool snow = CurrentBlocksLand() == BlocksLandKind::Snow;
+	const Engine::Vector4 modelTint = snow ? Engine::Vector4{10, 1, .15f, 1} : Engine::Vector4{1, 1, 1, 1},
+	                      boardTint = snow ? Engine::Vector4{10, .45f, .45f, 1} : Engine::Vector4{1, 1, 1, 1};
 	// 近くの物 (画面で 2 点より小さく見える物は描かない)
 	const float scale = ctx.viewportSize.y / (2 * std::tan(.6f));
 	for (const auto& d : sc.models) {
@@ -890,7 +927,7 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		t.translate = EV(d.at);
 		t.scale = EV(d.half);
 		t.rotate = {0, d.yaw, 0};
-		ctx.renderer->DrawMeshInstanced(d.mesh, lowPalette_, t, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
+		ctx.renderer->DrawMeshInstanced(d.mesh, lowPalette_, t, modelTint, "LowpolySurface", lowMaps_);
 	}
 	for (const auto& d : sc.cubes) {
 		if (d.size * 2 * scale < Length(d.at - camera) * 2)
@@ -898,7 +935,10 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		Engine::Transform t;
 		t.translate = EV(d.at);
 		t.scale = EV(d.half);
-		const auto c = d.color;
+		// (スノードームの村では、積み木の家にも雪がかかったように白っぽくする)
+		const float frost = snow ? .4f : 0.f;
+		const Engine::Vector4 c{d.color.x + (.95f - d.color.x) * frost, d.color.y + (.97f - d.color.y) * frost,
+		                        d.color.z + (1 - d.color.z) * frost, 1};
 		ctx.renderer->DrawMeshInstanced(
 		    cube_, white_, t, Engine::Vector4{std::pow(c.x, 2.2f), std::pow(c.y, 2.2f), std::pow(c.z, 2.2f), 1});
 	}
@@ -914,7 +954,7 @@ void ChronoSystem::DrawStageScenery(GameContext& ctx, bool ground) {
 		t.rotate = {0, std::atan2(to.x, to.z), 0};
 		// (近くのモデルと同じ描き方で、同じかすみがかかる)
 		ctx.renderer->DrawMeshInstanced(
-		    boardMeshes_[size_t(bd.cell)], boardTex_, t, {1, 1, 1, 1}, "LowpolySurface", lowMaps_);
+		    boardMeshes_[size_t(bd.cell)], boardTex_, t, boardTint, "LowpolySurface", lowMaps_);
 	}
 }
 

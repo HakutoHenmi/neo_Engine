@@ -324,6 +324,8 @@ struct BattleShot {
 	Chrono::FuseLevels lv{};
 	int bounces = 0, chain = 0;
 	float pulse = 0, power = 1;
+	// 1 回の当たりで巻き込める積み木の数 (強化の大きさで増える。回る・罠・雪だるまは数の制限なし)
+	int touch = 1;
 	// 撃ち方 (FusePattern)。衛星: 体のまわりの角度と半径。挟み撃ち: 曲がる速さ (ラジアン/秒)。
 	// 槍はまっすぐ (重力なし)、降り注ぎは真下へ落ちる、罠は止まって相手を待つ
 	Chrono::FusePattern pattern = Chrono::FusePattern::Single;
@@ -647,6 +649,10 @@ struct BlocksPileState {
 	float cover = 0;
 	// 山の積み木 1 個の、1 m のときの大きさ (場の長さ)・山の裾の半分の広さ (積み木の数)。積み木は積もるにつれて大きくなる (block)
 	float blockBase = 1, slotHalf = 0;
+	// 月へ伸びる塔 (Chrono::PileSpire): 積み始める時刻・かかる秒・てっぺん (場の長さ。なめらかに追う)・カメラが塔の先を追う割合 (0〜1)・
+	// 月にとどく前に、カメラが離れて月を待つ割合 (0〜1。途中の惑星はこのとき消す)・速さの演出の強さ (0〜1。塔の先の隕石の炎と画面の縁の暗さ)
+	Chrono::PileSpire spire;
+	float spireAt = 0, spireTime = 1, tip = 0, follow = 0, approach = 0, rush = 0;
 };
 
 // 積み木の街のまわりの景色 (遊んでいる間。ChallengeBlocksLand.cpp): 地面の高さ・近くのモデル (木と家)・積み木の家の箱・遠くの板。

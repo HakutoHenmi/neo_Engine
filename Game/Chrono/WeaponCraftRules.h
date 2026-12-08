@@ -100,7 +100,9 @@ inline constexpr float FuseSnowSlow = 1.6f, FuseSnowSpeed = .8f, FuseSnowLife = 
 inline constexpr float FuseMomentumCombo = 60, FuseMomentumStep = .5f, FuseMomentumFloor = .06f;
 // 性質で変わる連射の間隔の倍率 (雪だるまで遅くなる。勢いはコンボで変わるので、撃つときに掛ける)
 float FuseIntervalScale(const FuseLevels& lv);
-inline constexpr int FuseShotLimit = 220;
+// (2026-12-07: 220 → 600。近い相手探し (NearestBattleTarget) を升目で引くようにして、追いかける弾 800 発でも
+//  弾の更新は約 0.8 ms。--shot-perf --shot-limit=N --shot-stress=N で測れる)
+inline constexpr int FuseShotLimit = 600;
 
 // ---- 撃ち方 (性質の組み合わせで決まる) ----
 // Single 1 発を前へ・Fan 扇に広げる・Burst 同じ向きへ続けて撃つ・Ring 体のまわり全部へ・Orbit 体のまわりを回り続ける・
@@ -151,7 +153,8 @@ std::vector<FusePhrase> FuseWeaponDescription(const FuseLevels& levels);
 // 材料の点: 物の大きさ (半径。unit に対する割合) で 1〜3 点
 inline constexpr float CraftValueMid = .45f, CraftValueBig = .9f;
 int CraftValue(float radius, float unit);
-// 強化の種類: 弾数 (1 回で撃つ数)・威力 (弾の大きさ・当たり・塗る量)・連射 (撃つ間隔)
+// 強化の種類: 弾数 (1 回で撃つ数)・大きさ (弾の大きさ・巻き込む積み木の数・当たり)・連射 (撃つ間隔)
+// (enum の名前は Power のまま。画面に出す名前は CraftBoostName)
 enum class CraftBoost : uint8_t { Shots, Power, Rate, Count };
 inline constexpr int CraftBoostCount = int(CraftBoost::Count);
 const char* CraftBoostName(int boost);
@@ -171,9 +174,9 @@ int CraftLevelOf(int points, int cap);
 // (弾数・威力・連射は掛け算で効くので、どれも控えめにする。1 秒あたりの強さは Lv5 で約 18 倍・Lv10 で約 67 倍)
 inline constexpr int CraftShotsMax = 1 + CraftLevels;
 inline constexpr float CraftPowerMax = 2.2f, CraftIntervalBase = .55f, CraftIntervalMin = .2f;
-// 完全版 (組み立てキット。BattleWeapon::special が 0 でない) は始めから強いので、強化はこの割合しか効かない
-// (Lv10 でふつうの Lv3 くらい。1 秒あたりの強さは Lv10 で約 7 倍)
-inline constexpr float KitBoostShare = .3f;
+// 完全版 (組み立てキット。BattleWeapon::special が 0 でない) に効く強化の割合
+// (以前は .3 で、Lv10 でもふつうの Lv3 くらいにしか伸びず、ガラクタ合体より弱くなっていた。今はふつうと同じだけ伸びる)
+inline constexpr float KitBoostShare = 1.f;
 
 // 強化の効く割合 (0〜1)。special は BattleWeapon::special (完全版なら KitBoostShare 倍)
 inline float CraftShare(int points, int cap, int special = 0) {
@@ -198,8 +201,20 @@ inline int FuseShotCount(const FuseLevels& lv, int shotPoints, int cap, int spec
 // 連なり撃ちの 1 発ごとの間の倍率 (雪だるまは 1 つずつ見えるように離す)
 inline constexpr float FuseSnowBurstGap = 4;
 
+// 強化の「大きさ」(2 つ目の強化): 当たりの強さ (CraftPower) と一緒に、弾がはっきり大きくなり、1 回で巻き込む積み木が増える。
+// (前は「威力」で当たりの強さだけ上げていたが、普通の積み木は強化なしでも 1 発で壊れるので、違いが見えなかった)
 inline float CraftPower(int points, int cap, int special = 0) {
 	return 1 + (CraftPowerMax - 1) * CraftShare(points, cap, special);
+}
+// 弾の大きさ (半径の倍率): Lv0 の 1 倍から最大 CraftSizeMax 倍まで、まっすぐ伸びる
+inline constexpr float CraftSizeMax = 2.5f;
+inline float CraftSize(int points, int cap, int special = 0) {
+	return 1 + (CraftSizeMax - 1) * CraftShare(points, cap, special);
+}
+// 1 回の当たりで巻き込める積み木の数 (ふつうの弾は 1 つ。最大で 1 + CraftSizeHits)
+inline constexpr int CraftSizeHits = 4;
+inline int CraftSizeTouch(int points, int cap, int special = 0) {
+	return 1 + int(float(CraftSizeHits) * CraftShare(points, cap, special) + 1e-4f);
 }
 // 連射: 1 秒に撃つ回数を割合でまっすぐ伸ばす (重い物は始めが遅いが、最大では同じ)
 float CraftInterval(int points, int heavy, int cap, int special = 0);
@@ -262,20 +277,25 @@ inline bool KitSprays(int s) {
 }
 // 飛行機: いつも浮いている (地面からの高さ KitPlaneHoverMin〜KitPlaneCeiling unit)。上下の速さ (unit/秒)・移動の速さの倍率。
 // 拡散弾: 弾の数 (強化の分は足す)・広がり (ラジアン)・弾が地面に届く前の距離 (unit。下へ向けて撃つ)
-inline constexpr float KitPlaneHoverMin = 1.2f, KitPlaneCeiling = 11, KitPlaneClimb = 7, KitPlaneSpeed = 1.6f;
+// (飛行機の移動の速さは KitMoveSpeed にさらに掛ける)
+inline constexpr float KitPlaneHoverMin = 1.2f, KitPlaneCeiling = 11, KitPlaneClimb = 7, KitPlaneSpeed = 1.4f;
 inline constexpr int KitPlaneFanShots = 5;
-inline constexpr float KitPlaneFanSpread = 1.0f, KitPlaneFanReach = 13;
+inline constexpr float KitPlaneFanSpread = 1.0f, KitPlaneFanReach = 20;
+// 完全版の体の動く速さの倍率 (どのキットも、ガラクタ合体より速く動く)・性質の速さと掛けたときの上限
+inline constexpr float KitMoveSpeed = 1.3f, KitMoveMax = 2.2f;
 // 消防車: 放水の間隔 (秒)・水の速さ (unit/秒)・上向きの角度 (ラジアン)・水の重力 (unit/秒²)・当たりの太さ (unit)・
 // 落ちた所のしぶきの半径 (unit)・1 回の当たりの強さ (投げる弾の何倍)・押す強さ
-inline constexpr float KitSprayGap = .08f, KitSpraySpeed = 24, KitSprayLift = .32f, KitSprayGravity = 22,
-                       KitSprayWidth = 1.3f, KitSpraySplash = 3.2f, KitSprayDamage = 1.2f, KitSprayPush = 2.5f;
+// (水の届く距離はおよそ 速さ² × sin(2 × 上向き) / 重力。30 で約 24 unit)
+inline constexpr float KitSprayGap = .08f, KitSpraySpeed = 30, KitSprayLift = .32f, KitSprayGravity = 22,
+                       KitSprayWidth = 1.8f, KitSpraySplash = 4.5f, KitSprayDamage = 1.4f, KitSprayPush = 2.5f;
 // ドラゴン: 口から吹く炎 (速さ unit/秒・粒の届く秒・浮き上がる強さ unit/秒²・当たりの強さ・当たりの届く距離 (unit)・広がり (cos))
-inline constexpr float KitFireSpeed = 20, KitFireTime = .6f, KitFireRise = 4, KitFireDamage = 1.6f, KitFireReach = 9,
-                       KitFireCone = .8f;
+// (見える炎 (速さ × 秒 = 約 17 unit) と当たりの届く距離をそろえる)
+inline constexpr float KitFireSpeed = 20, KitFireTime = .85f, KitFireRise = 4, KitFireDamage = 1.8f, KitFireReach = 14,
+                       KitFireCone = .75f;
 // ロケット: 間隔の倍率・速さの倍率・大きさ・威力・爆発の倍率・狙う距離 (unit)
-inline constexpr float KitRocketGap = 2.6f, KitRocketSpeed = 1.2f, KitRocketLaunch = .9f, KitRocketSide = 1.6f,
-                       KitRocketLift = 1.6f, KitRocketSize = 1.6f, KitRocketDamage = 3.5f, KitRocketBlast = 3,
-                       KitRocketReach = 16;
+inline constexpr float KitRocketGap = 1.8f, KitRocketSpeed = 1.3f, KitRocketLaunch = .9f, KitRocketSide = 1.6f,
+                       KitRocketLift = 1.6f, KitRocketSize = 1.6f, KitRocketDamage = 3.5f, KitRocketBlast = 4,
+                       KitRocketReach = 24;
 // 変形チャレンジのカメラ: 武器の形を包む球の何倍を映すか・連射の速さで引く量 (この回/秒から、1 回/秒ごとに半径を何割
 // 大きくするか・最大で何割)
 inline constexpr float CraftCameraFit = 1.15f, CraftCameraRateFrom = 2, CraftCameraRateStep = .06f,
@@ -286,27 +306,27 @@ inline constexpr float KitRocketShotLength = 2.2f;
 inline constexpr float KitPunchReach = 3.5f, KitPunchCone = .45f, KitPunchDamage = 2.2f;
 // 海賊船: 玉の数・横の間隔 (unit)・届く距離 (unit)・飛ぶ秒・間隔の倍率
 inline constexpr int KitPirateBalls = 5;
-inline constexpr float KitPirateSpacing = 1.6f, KitPirateReach = 12, KitPirateTime = .85f, KitPirateGap = 1.5f;
-// 新幹線: 車両の数・車両の間隔 (unit)・跳び移る数・速さの倍率
+inline constexpr float KitPirateSpacing = 1.6f, KitPirateReach = 19, KitPirateTime = .95f, KitPirateGap = 1.15f;
+// 新幹線: 車両の数・車両の間隔 (unit)・跳び移る数・速さの倍率・走る秒
 inline constexpr int KitTrainCars = 4, KitTrainChain = 3;
-inline constexpr float KitTrainSpacing = 1.7f, KitTrainSpeed = 1.25f;
+inline constexpr float KitTrainSpacing = 1.7f, KitTrainSpeed = 1.25f, KitTrainLife = 2.8f;
 // 魔法使い: 光の弾の数・広がり (ラジアン)・追いかける強さに足すレベル
 inline constexpr int KitWizardOrbs = 3, KitWizardHoming = 2;
 inline constexpr float KitWizardSpread = .9f;
-// 特別な撃ち方の 1 回の弾の数 (普通の撃ち方なら shots のまま)
+// 特別な撃ち方の 1 回の弾の数 (普通の撃ち方なら shots のまま)。強化の弾数 2 発ごとに 1 つ増える
 inline int KitSpecialShots(int s, int shots) {
-	const int extra = shots > 1 ? (shots - 1) / 3 : 0;
+	const int extra = shots > 1 ? (shots - 1) / 2 : 0;
 	switch (s) {
 	case KitPlane:
-		return std::min(KitPlaneFanShots + extra, 9);
+		return std::min(KitPlaneFanShots + extra, 11);
 	case KitRocket:
 		return 1;
 	case KitPirate:
-		return std::min(KitPirateBalls + extra, 9);
+		return std::min(KitPirateBalls + extra, 11);
 	case KitTrain:
-		return std::min(KitTrainCars + extra, 8);
+		return std::min(KitTrainCars + extra, 9);
 	case KitWizard:
-		return std::min(KitWizardOrbs + extra, 7);
+		return std::min(KitWizardOrbs + extra, 9);
 	default:
 		return shots;
 	}

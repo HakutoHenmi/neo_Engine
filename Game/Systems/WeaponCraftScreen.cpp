@@ -1051,7 +1051,7 @@ void ChronoSystem::DrawWeaponCraftBoosts(UI::Canvas& ui, const BattleWeapon& wea
 	int spent = 0;
 	for (int v : c.alloc)
 		spent += v;
-	// 強化 (弾数・威力・連射): − レベル (次のレベルまでの貯め) 今の値 ＋。決定するまでは押せない
+	// 強化 (弾数・大きさ・連射): − レベル (次のレベルまでの貯め) 今の値 ＋。決定するまでは押せない
 	for (int k = 0; k < CraftBoostCount; ++k) {
 		const auto row = CraftBoostRow(k);
 		const int points = weapon.points[size_t(k)], cap = weapon.caps[size_t(k)];
@@ -1107,7 +1107,9 @@ void ChronoSystem::DrawWeaponCraftBoosts(UI::Canvas& ui, const BattleWeapon& wea
 
 			unit = "発";
 		} else if (k == 1) {
-			snprintf(value, sizeof(value), "x%.2f", CraftPower(points, cap, weapon.special));
+			// (弾の大きさの倍率と、1 回で巻き込める積み木の数)
+			snprintf(value, sizeof(value), "x%.1f", CraftSize(points, cap, weapon.special));
+			unit = CraftSizeTouch(points, cap, weapon.special) > 1 ? "まとめて" : "";
 		} else {
 			const float iv = CraftInterval(points, weapon.lv[size_t(FuseTrait::Heavy)], cap, weapon.special) *
 			                 FusePatternInterval(FusePatternOf(weapon.lv)) * FuseIntervalScale(weapon.lv);
@@ -1128,7 +1130,7 @@ void ChronoSystem::DrawWeaponCraft(GameContext& ctx) {
 	ui.Big("変形武器をつくろう", 40, 10, 64, Black, JpBig, JpBigBase);
 	ui.Text(
 	    c.step == 0 ? "① 混ぜる物を 3 つ選んで「決定」。性質が全部まざる。残りの物は全部 cm になる (大きい物ほど多い)"
-	                : "② 集めた cm を 弾数・威力・連射 に割り振ろう。レベルが上がると強くなる (戻って選び直せる)",
+	                : "② 集めた cm を 弾数・大きさ・連射 に割り振ろう。レベルが上がると強くなる (戻って選び直せる)",
 	    44, 90, 19, Black, Jp);
 	DrawWeaponCraftInventory(ui);
 	const BattleWeapon weapon = CraftedWeapon();

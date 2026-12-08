@@ -8,7 +8,7 @@
 #include <array>
 #include <cstdint>
 namespace Game::Chrono {
-// (land は積み木クラッシャーのステージの種類: 0 積み木の街・1 お菓子の城。BlocksLandRules.h の BlocksLandKind)
+// (land は積み木クラッシャーのステージの種類: 0 積み木の街・1 お菓子の城・2 スノードームの村。BlocksLandRules.h の BlocksLandKind)
 struct QuickChallengeState {
 	bool active = false;
 	int kind = 0, land = 0;

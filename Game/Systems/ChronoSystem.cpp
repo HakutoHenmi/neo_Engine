@@ -320,6 +320,8 @@ void ChronoSystem::Presentation(entt::registry& r, Player& p, GameContext& ctx) 
 		params.dofRange = 32;
 		params.dofStrength = 0;
 	}
+	// 積み木の山が月へ伸びる間: 速さの演出 (ChronoFocus では scanline の枠を速さに使う。画面の縁を暗くし、速さの筋を流す)
+	params.scanline = finished_ && pile_.active ? pile_.rush : 0;
 	ctx.renderer->SetPostProcessParams(params);
 	ctx.renderer->SetPostEffect("ChronoFocus");
 }

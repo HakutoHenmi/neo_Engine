@@ -339,7 +339,7 @@ int CraftValue(float radius, float unit) {
 }
 
 const char* CraftBoostName(int boost) {
-	static constexpr const char* names[] = {"弾数", "威力", "連射"};
+	static constexpr const char* names[] = {"弾数", "大きさ", "連射"};
 	return names[std::clamp(boost, 0, CraftBoostCount - 1)];
 }
 

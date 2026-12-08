@@ -345,6 +345,34 @@ inline float PileShellLand(float shellAt, int k, int i, int blocks) {
 	return shellAt + PileShellTime(k) * std::pow((float(i) + 1) / float((std::max)(blocks, 1)), .9f);
 }
 int PileShellLanded(float shellAt, int k, int blocks, float age);
+// 月へ伸びる塔 (Chrono::PileSpire): 殻を全部積み終えてから、だんだん速く積む (月にとどく数なら PileSpireLong 秒。少ないほど短い)。
+// 月にとどく数なら、最後の PileSpireTailBlocks の割合の積み木は PileSpireTail 秒かけて、ゆっくりになりながら積む (月が近づいてくる)
+inline constexpr float PileSpireShort = 2.5f, PileSpireLong = 7.f, PileSpireTail = 2.2f, PileSpireTailBlocks = .15f;
+const Chrono::PileSpire& PileSpireOf(int count);
+float PileSpireAt(int count);
+// (月にとどく数なら PileSpireTail を含む)
+float PileSpireTime(int count);
+int PileSpireLanded(int count, float age);
+// 着いた積み木の数 (端数も含めた、なめらかな数)
+float PileSpireLandedSmooth(int count, float age);
+// 積む時間の割合 f (0〜1) で着いた積み木の割合。tail は最後のゆっくりの時間の割合 (0 なら無し)
+inline float PileSpireCurve(float f, float tail) {
+	const float s = 1 - tail, head = tail > 0 ? 1 - PileSpireTailBlocks : 1;
+	if (f <= s)
+		return head * std::pow(f / s, 1.6f);
+	const float u = (f - s) / tail;
+	return head + (1 - head) * (1 - (1 - u) * (1 - u));
+}
+// PileSpireCurve の逆: 積み木の割合 q が着く時間の割合
+inline float PileSpireCurveTime(float q, float tail) {
+	const float s = 1 - tail, head = tail > 0 ? 1 - PileSpireTailBlocks : 1;
+	if (q <= head)
+		return s * std::pow(q / head, 1 / 1.6f);
+	return s + tail * (1 - std::sqrt((std::max)(0.f, 1 - (q - head) / (1 - head))));
+}
+inline float PileSpireLand(float at, float time, int i, int blocks, bool moon) {
+	return at + time * PileSpireCurveTime((float(i) + 1) / float((std::max)(blocks, 1)), moon ? PileSpireTail / time : 0);
+}
 float PileEnd(int count);
 // 積もった山の高さ (m): 本当の山と、着いた殻の積み木のてっぺん
 float PileEchoMeters(int count, float age);

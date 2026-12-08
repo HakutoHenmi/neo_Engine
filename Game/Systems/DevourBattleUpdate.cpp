@@ -1,11 +1,70 @@
 // DevourBattleUpdate.cpp
 // チャレンジの毎フレームの更新 (始まりの演出・操作・時間切れ)。
 #include "DevourBattleShared.h"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 
 namespace Game {
 
+namespace {
+// 確認用 (--shot-perf): 1 秒ごとに、弾の数 (最大)・チャレンジの更新全体と弾の更新の CPU の時間 (平均と最大 ms) を
+// tests/out/shot-perf.txt に書く (弾の上限を上げたときの重さを測る)
+struct ShotPerf {
+	bool on = false;
+	std::ofstream out;
+	int second = -1, frames = 0, shotsMax = 0;
+	double updateSum = 0, updateMax = 0, shotSum = 0, shotMax = 0;
+	std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
+	void Add(double updateMs, double shotMs, int shots) {
+		const int now = int(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
+		if (now != second) {
+			if (frames > 0) {
+				if (!out.is_open()) {
+					std::filesystem::create_directories("tests/out");
+					out.open("tests/out/shot-perf.txt");
+				}
+				out << second << "s shots=" << shotsMax << " update_avg=" << updateSum / frames
+				    << " update_max=" << updateMax << " shot_avg=" << shotSum / frames << " shot_max=" << shotMax
+				    << '\n';
+				out.flush();
+			}
+			second = now;
+			frames = shotsMax = 0;
+			updateSum = updateMax = shotSum = shotMax = 0;
+		}
+		++frames;
+		shotsMax = std::max(shotsMax, shots);
+		updateSum += updateMs;
+		updateMax = std::max(updateMax, updateMs);
+		shotSum += shotMs;
+		shotMax = std::max(shotMax, shotMs);
+	}
+};
+ShotPerf& TheShotPerf() {
+	static ShotPerf p{HasArg(L"--shot-perf")};
+	return p;
+}
+double MsSince(std::chrono::steady_clock::time_point t) {
+	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
+}
+} // namespace
+
 // 戦闘の毎フレームの更新
 void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext& ctx) {
+	auto& perf = TheShotPerf();
+	const auto perfStart = std::chrono::steady_clock::now();
+	double perfShot = 0;
+	struct PerfEnd {
+		ShotPerf& perf;
+		std::chrono::steady_clock::time_point start;
+		double& shot;
+		const std::vector<BattleShot>& shots;
+		~PerfEnd() {
+			if (perf.on)
+				perf.Add(MsSince(start), shot, int(shots.size()));
+		}
+	} perfEnd{perf, perfStart, perfShot, battle_.shots};
 	auto& b = battle_;
 	auto& body = life_.bodies[0];
 	auto& ink = r.get<InkPlayer>(player_);
@@ -384,6 +443,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		LifeTickMotion(body, life_.recipe, moved, true, false, dt, body.forward);
 	}
 	// 投げた物・水: 飛んで、物に当たったら消える
+	const auto shotStart = std::chrono::steady_clock::now();
 	for (auto& s : b.shots) {
 		// (変形武器の弾は性質ごとに進める)
 		if (s.fused) {
@@ -606,6 +666,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	// (変形武器の弾が分かれてできた弾を足す。進めている間に足すと並びが壊れるので、あとで足す)
 	b.shots.insert(b.shots.end(), b.newShots.begin(), b.newShots.end());
 	b.newShots.clear();
+	perfShot = MsSince(shotStart);
 	for (auto& pop : b.pops)
 		pop.age += dt;
 	b.pops.erase(

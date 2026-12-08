@@ -107,8 +107,8 @@ inline int ChallengePileFull(int base) {
 int ChallengePileBase(int count);
 std::vector<PileSlot> ChallengePileLayout(int count);
 int ChallengePileRows(const std::vector<PileSlot>& slots);
-// 山のランク: こわした数が ChallengePileRankCount を越えるごとに C → B → A → S (積み木の街には 9000 個ほどある)
-inline constexpr int ChallengePileRankCount[] = {408, 1300, 2992};
+// 山のランク: こわした数が ChallengePileRankCount を越えるごとに C → B → A → S (ステージには 2 万個ほどある)
+inline constexpr int ChallengePileRankCount[] = {360, 1150, 2650};
 int ChallengePileRankIndex(int count);
 const char* ChallengePileRank(int count);
 // 宇宙まで積もる: こわした積み木を、始めの山 (core。1 個 1 m) と、その山をひと回りずつ包む殻 (shells) に分けて積む。
@@ -117,7 +117,8 @@ const char* ChallengePileRank(int count);
 // 坂の傾きが同じなので、どの高さでも前の殻の外側) で、一番下の段は前の殻より積み木 1 個ぶん広い。中は見えないので外側の 1 個分だけ。
 // 積み木はどれもこわした積み木 (数は合う)。最後に殻 1 つぶんに足りない積み木は、次の殻の下の段から積む (積みかけの殻)
 // grow は、全部積んだ高さが、こわした数で決まる高さ (ChallengePileTargetMeters) になるように選ぶ
-// (ランクが上がる数 (約 410・1300・3000 個) で、空 (1km)・雲の上 (10km)・宇宙 (100km)。積み木の街を全部こわすと 2000km を越えて、地球が丸く見える)
+// (ランクが上がる数 (360・1150・2650 個) で、空 (300m)・雲の上 (5km)・宇宙 (100km)。7000 個で 2300km を越えて、地球が丸く見える。
+//  その先は殻ではなく、山のてっぺんから月へ伸びる塔 (PileSpire))
 struct PileShell {
 	float size = 1;
 	int side = 1, rows = 1, blocks = 0, full = 0;
@@ -141,17 +142,46 @@ inline int ChallengePileShellRowBlocks(int side) {
 }
 // 少ないうち (ChallengePileGiantFrom 個まで) は殻を作らず、1 個 1 m の山だけ
 inline constexpr float ChallengePileGiantFrom = 120;
-inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 408, 1300, 2992, 9336},
+inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 360, 1150, 2650, 7000},
                        ChallengePileTargetM[] = {16, 300, 5000, 100000, 2300000};
 // 殻 1 つで積み木が大きくなる倍率の上限 (急に大きくならないように)
 inline constexpr float ChallengePileGrowMax = 2.2f;
-inline constexpr float ChallengePileTargetMax = 4000000;
+inline constexpr float ChallengePileTargetMax = 2300000;
 // こわした数で決まる山の高さ (m): 目安の点を、数の対数と高さの対数でなめらかにつなぐ (最後の点より多いときは、最後の区間と同じ伸び方)
 float ChallengePileTargetMeters(int count);
-// 結果の山の分け方: 始めの山の数 (core) と殻
+// 月へ伸びる塔: 地球がまるく見える高さ (ChallengePileSpireFrom 個) を越えた分の積み木は、山のてっぺんから 2 x 2 の柱にして真上へ積む。
+// 段ごとに積み木が grow 倍に大きくなり (どんどん伸びる)、ChallengePileMoonCount 個で月 (ChallengePileMoonM m 先) にとどく。それより多くても月で止まる
+inline constexpr int ChallengePileSpireFrom = 7000, ChallengePileMoonCount = 10000;
+inline constexpr float ChallengePileMoonM = 3.8e8f, ChallengePileMoonRadiusM = 1.737e6f;
+struct PileSpire {
+	int blocks = 0;
+	// 塔の下の高さ・一番下の段の積み木の大きさ (どちらも始めの山の積み木 1 個が 1)・段ごとの大きくなる倍率
+	float base = 0, size = 1, grow = 1;
+	bool moon = false;
+	int Layers() const {
+		return (blocks + 3) / 4;
+	}
+	// 段 layer の下の高さと積み木の大きさ
+	float Bottom(int layer) const {
+		return BottomAt(float(layer));
+	}
+	// (段の途中も含めた、なめらかな高さ。カメラが段ごとに跳ねないように)
+	float BottomAt(float layer) const {
+		return base + (grow > 1.0001f ? size * (std::pow(grow, layer) - 1) / (grow - 1) : size * layer);
+	}
+	float Size(int layer) const {
+		return size * std::pow(grow, float(layer));
+	}
+	// 積み木が landed 個着いたときのてっぺん
+	float Top(int landed) const {
+		return Bottom((std::min(landed, blocks) + 3) / 4);
+	}
+};
+// 結果の山の分け方: 始めの山の数 (core) と殻と、月へ伸びる塔
 struct PilePlan {
 	int core = 0;
 	std::vector<PileShell> shells;
+	PileSpire spire;
 };
 const PilePlan& ChallengePilePlan(int count);
 inline std::vector<PileShell> ChallengePileShells(int count) {

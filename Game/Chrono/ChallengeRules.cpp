@@ -160,7 +160,9 @@ const PilePlan& ChallengePilePlan(int count) {
 	// 届く一番小さい倍率 (ChallengePileGrowMax まで)。積み木が足りなくなったら、残りで次の殻の下の段から積む (積みかけの殻)
 	float width = 2 * half + 1, height = float(ChallengePileRows(core)), size = 1;
 	int used = plan.core;
-	while (used < count && plan.shells.size() < 200) {
+	// (殻に使うのは、地球がまるく見えるまで。その先は月へ伸びる塔)
+	const int shellCount = std::min(count, ChallengePileSpireFrom);
+	while (used < shellCount && plan.shells.size() < 200) {
 		float lo = 1.01f, hi = ChallengePileGrowMax;
 		for (int i = 0; i < 40; ++i) {
 			const float mid = (lo + hi) * .5f;
@@ -168,7 +170,10 @@ const PilePlan& ChallengePilePlan(int count) {
 			(t.Height() < ChallengePileTargetMeters(used + t.blocks) * 100 / ChallengePileBlockCm ? lo : hi) = mid;
 		}
 		PileShell s = shell(width, height, size * hi);
-		if (s.blocks > count - used) {
+		if (s.blocks > shellCount - used) {
+			// (塔を立てるときは、積みかけの殻は作らず、残りを全部塔にする。塔が積みかけの殻の上に浮かないように)
+			if (count > ChallengePileSpireFrom)
+				break;
 			s.blocks = std::min(s.full, count - used);
 			plan.shells.push_back(s);
 			break;
@@ -178,6 +183,26 @@ const PilePlan& ChallengePilePlan(int count) {
 		width = s.Width();
 		height = s.Height();
 		plan.shells.push_back(s);
+	}
+	// 月へ伸びる塔: 残りの積み木 (月にとどく数まで) を 2 x 2 の段にする。一番下の段の 2 個ぶんの幅は、てっぺんの積み木 1 個の幅。
+	// 段ごとの倍率は、塔のてっぺんが、こわした数で決まる高さ (地球がまるく見える高さから月まで、数に合わせて対数で伸びる) になるように選ぶ
+	if (count > ChallengePileSpireFrom && used < std::min(count, ChallengePileMoonCount)) {
+		auto& sp = plan.spire;
+		sp.blocks = std::min(count, ChallengePileMoonCount) - used;
+		sp.base = height;
+		sp.size = size * .5f;
+		sp.moon = count >= ChallengePileMoonCount;
+		const float from = height * ChallengePileBlockCm / 100,
+		            f = std::clamp(float(sp.blocks) / float(ChallengePileMoonCount - used), 0.f, 1.f),
+		            goal = std::exp(std::log(from) + f * (std::log(ChallengePileMoonM) - std::log(from))) * 100 /
+		                   ChallengePileBlockCm;
+		float lo = 1, hi = 2;
+		for (int i = 0; i < 50; ++i) {
+			const float mid = (lo + hi) * .5f;
+			sp.grow = mid;
+			(sp.Bottom(sp.Layers()) < goal ? lo : hi) = mid;
+		}
+		sp.grow = hi;
 	}
 	return plan;
 }

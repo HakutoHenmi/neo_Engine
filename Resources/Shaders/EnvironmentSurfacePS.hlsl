@@ -72,6 +72,10 @@ float4 main(float4 svpos:SV_POSITION,float3 worldPos:TEXCOORD0,float3 normal:TEX
     clip(texel.a-.1f);
 #endif
     float3 albedo=texel.rgb*color.rgb;
+#ifdef LOWPOLY_SURFACE
+    // 雪の積もった景色 (スノードームの村): 色の r が 8 以上なら、g は上を向いた面に積もる雪の量、b はどの面にもかかる雪の量
+    if(color.r>=8){float snowy=saturate(max(color.b,color.g*smoothstep(.2,.7,normalize(normal).y)));albedo=lerp(texel.rgb,float3(.86f,.9f,.97f),snowy);}
+#endif
 #ifdef VEGETATION_CUTOUT
     // アルベドはすでに線形。暗い画面向けの古い補正はかけない。
     albedo*=float3(.95f,1.f,.9f);

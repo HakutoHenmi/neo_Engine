@@ -37,6 +37,24 @@ inline constexpr float BlocksPileNear = 2.3f, BlocksPileAway = 1.f, BlocksPileYa
 inline constexpr float BlocksPileGroundDrop = 4.05f;
 // 殻を積む間のカメラ: 本当の山のときより (1 + BlocksPileShellAway) 倍離れる
 inline constexpr float BlocksPileShellAway = 1.1f;
+// 月へ伸びる塔を積む間のカメラ: 塔の先を、先の高さの BlocksPileTipAway 倍だけ離れて追う。途中の惑星は、そのときのカメラの距離の
+// PlanetAhead 倍だけ奥に置く (塔や月より奥。見える大きさは角度で決める)。
+// 月は半径 MoonRadiusM (本物 (1737km) の約 20 倍) で描く。塔 (てっぺんは積み木 2 個で約 4000km) より月がずっと大きく、
+// とどいたとき、月の下の面が画面の端からはみ出す弧になる大きさ。塔の先は、てっぺんの積み木の MoonSink 個分だけ月にめり込む。
+// カメラは月の半径の MoonView 倍だけ塔から離れる。月にとどく少し前 (塔の先と月の間がその距離の MoonApproach 倍の 4 倍から
+// MoonApproach 倍まで) に、塔の先と月の間が収まるまで離れ、とどいたら塔の先が月にささる所を真横から見る (月が画面の上半分を埋める)
+inline constexpr float BlocksPileTipAway = .06f, BlocksPilePlanetAhead = 60.f, BlocksPileMoonRadiusM = 3.5e7f,
+                       BlocksPileMoonSink = 1.2f, BlocksPileMoonApproach = 1.f, BlocksPileMoonView = 1.f;
+// 月へ伸びる塔の先の隕石の炎: 尾の長さ (塔の幅の倍)・炎の球の数・火の粉の数
+inline constexpr float BlocksPileMeteorTail = 9.f;
+inline constexpr int BlocksPileMeteorPuffs = 18, BlocksPileMeteorSparks = 16;
+// 月にささったときの手ごたえ: 月が跳ねる高さ (てっぺんの積み木の倍)・カメラの揺れ (カメラの距離の割合)・飛び散るかけら・月の面を広がる土けむり
+inline constexpr float BlocksPileImpactBounce = 1.2f, BlocksPileImpactShake = .035f;
+inline constexpr int BlocksPileImpactChunks = 80, BlocksPileImpactDust = 28;
+// A ランクと S ランクの結果に見える富士山 (積み木でできた段々の山): 山からの距離 (奥と右。m)・裾の半径・高さ・積み木の大きさ (m)。
+// 上から見ても山とわかるよう、本物 (3776m) より高く急にしてある。向きは、積み終わったときのカメラから見て山の奥の右
+inline constexpr float PileFujiAhead = 30000, PileFujiRight = 12000, PileFujiRadius = 10000, PileFujiHeight = 5500,
+                       PileFujiBlock = 400;
 // 積み木の街のまわりの景色 (場の真ん中からの距離。unit の何倍): 近くのモデルを置く輪 (Near〜Mid)・遠くの板を立てる輪 (Mid〜Far)。
 // 近くの林と家のかたまりの数と、遠くの板の数
 inline constexpr float StageSceneryNear = 135, StageSceneryMid = 300, StageSceneryFar = 1300;
@@ -135,9 +153,9 @@ LandRibbon Curve(Vec from, Vec dir0, Vec to, Vec dir1, float arch, float half, i
 const BlocksLand& CityLand();
 
 // ---- ステージの種類 ----
-// 積み木クラッシャーのステージ: 積み木の街とお菓子の城 (ふだんはランダム。タイトルの隠しコマンドの札・--blocks-land=id で決められる)。
+// 積み木クラッシャーのステージ: 積み木の街・お菓子の城・スノードームの村 (ふだんはランダム。タイトルの隠しコマンドの札・--blocks-land=id で決められる)。
 // どちらも同じ部品 (四角い塔・丸い塔・丘・すり鉢・こぶ・帯) で作るので、体の止め方・弾の当たり方・見た目の作り方は同じ。色と並べ方だけが違う
-enum class BlocksLandKind : uint8_t { City, Candy, Count };
+enum class BlocksLandKind : uint8_t { City, Candy, Snow, Count };
 inline constexpr int BlocksLandKindCount = int(BlocksLandKind::Count);
 BlocksLandKind& CurrentBlocksLand();
 const char* BlocksLandName(BlocksLandKind kind);
@@ -154,9 +172,24 @@ const char* BlocksLandId(BlocksLandKind kind);
 //  奥行きが短いと 2 段先まで見えて上れない。短い所は段の無い坂にする)
 inline constexpr float CandyWallH = 10, CandyGateH = 15, CandyCornerH = 16;
 const BlocksLand& CandyLand();
+// スノードームの村の形 (1 回だけ作る)。雪の積もった村:
+//  - 村の真ん中の少し奥に 3 段のクリスマスツリー (丸い塔を重ねる。下の段はらせんの坂で上り、坂の終わりから橋で東の時計台へ渡る)
+//  - 北西に村役場 (平らな屋上。南の階段で上る)・南東にスキー小屋の台 (南の階段と、スタートの東から上る高架のリフトの道)
+//  - 東に氷の塔 (らせんの坂)・南西に凍った湖 (すり鉢)・南に雪だるまの塔 (上がれない飾り)
+//  - 西にそり山 (丸い丘。てっぺんから東へそりの滑り台 (手すり付きの帯) で地面まで下りる)・南の真ん中にトンネルの通る雪の丘・北東に小さな丘
+//  - あちこちに雪の吹きだまり (こぶ)
+inline constexpr float SnowTreeH = 10, SnowHallH = 8, SnowLodgeH = 6, SnowClockH = 12;
+const BlocksLand& SnowLand();
 // 今のステージの形
 inline const BlocksLand& Land() {
-	return CurrentBlocksLand() == BlocksLandKind::Candy ? CandyLand() : CityLand();
+	switch (CurrentBlocksLand()) {
+	case BlocksLandKind::Candy:
+		return CandyLand();
+	case BlocksLandKind::Snow:
+		return SnowLand();
+	default:
+		return CityLand();
+	}
 }
 
 // ---- 積み木の遊び場 (広い平らな床を、たくさんの積み木の遊び心のある並べ方で埋める) ----
@@ -165,6 +198,8 @@ inline const BlocksLand& Land() {
 //  - 生け垣の迷路 (南東。緑の 2 段の壁、真ん中に金)・虹のジッグラト (南西。段ごとに色が変わる)・積み木の林 (南西の奥。高さがばらばらの柱)
 //  - にこにこ顔 (北。黄色の顔に青い目と赤い口)・「SLIME」の文字の壁 (北西)・宝の倉庫 (北西の角。硬い壁の中に金)
 //  - うずまき (東。虹色の 2 段)・虹の道 (北の奥)・市松もようのじゅうたん (北東・北西・西・スタートの両わき)
+//  - 空いていた所: 積み木の住宅街 (真ん中の帯)・積み木の森 (北)・おもちゃの駐車場 (東)・お花畑 (南の真ん中)・積み木の汽車 (西)。
+//    最後に、6 x 6 の区切りに積み木が 1 つも無い所へ小さなおもちゃ箱を置く (ほぼどの床からも、一番近い積み木まで 10 unit 以内)
 inline constexpr float BlocksStartClear = 13;
 // 積み木を置く道具: 0.5 unit ごとの升で積み木のある所を覚え (重ねて置かない)、平らな床かを調べて柱を置く。決まった乱数も持つ
 struct BlocksPlacer {
@@ -223,6 +258,15 @@ void BlocksLandPlayground(std::vector<BlockSpot>& out);
 //  - 南西: 板チョコの畑 (2 段)。東: カラースプレーの原っぱ (高さ 1〜3 のばらばらの柱)。北の外: 虹のグミの道 (しましま)
 //  - 丘の上: クリームのピラミッド。スタートの両わき: ジェリービーンズの市松もよう。南の広場のまん中: グミの林
 void BlocksCandyLayout(std::vector<BlockSpot>& out);
+
+// ---- スノードームの村の積み木の配置 ----
+// 色は冬の 6 色 (0 赤・1 金色がかった黄・2 氷の青・3 もみの緑・4 木の茶・5 雪の白。硬い積み木は氷)。
+// 敷きつめず、かたまりを 10 unit くらいおきに置いて、どこにいても次に壊す物が見えるようにする
+//  - ツリー: 段の縁にオーナメント (赤と黄の輪)・てっぺんに金の星。ツリーのまわりにプレゼントの山
+//  - 雪だるま (5 x 5。体は白、帽子は茶)・もみの木 (3 x 3。てっぺんは雪)・かまくら (中に金)・雪の積もった家 (茶の壁と白い屋根)
+//  - 凍った湖の底に氷の像 (硬い積み木と金)・湖のまわりの柵・スタートの両わきに雪合戦の砦と雪玉の山
+//  - 屋上・塔の上・丘の上にも飾り (村役場の屋上の雪の庭・氷の塔の冠・スキー小屋の丸太とスキー・そり山の雪だるま)
+void BlocksSnowLayout(std::vector<BlockSpot>& out);
 
 // ---- 積み木の配置 ----
 // (BlockSpot の y は、その高さより下から始まる面に置く。ふつうは地面と塔の上 (1)。丘の上やトンネルの屋根の上は高くする)
