@@ -142,6 +142,16 @@ PowerShell で、リポジトリのフォルダーから実行します。
 - [Docs/TDEngine_Technical_Manual.md](Docs/TDEngine_Technical_Manual.md):エンジンの内部構造
 - [Docs/GameData.md](Docs/GameData.md):JSON データの一覧と編集方法
 
+## クラス設計 (UML クラス図)
+
+確認課題 01_05「UML クラス図」の提出物です。シーン管理と、ゲームシーンが持つシステム群のクラス設計を
+UML クラス図にしました (継承・コンポジション・集約・依存を記号で表しています)。
+
+- 画像: [Docs/UML/SceneSystem.png](Docs/UML/SceneSystem.png)
+- 元の Mermaid 記法: [Docs/UML/SceneSystem.mmd](Docs/UML/SceneSystem.mmd)
+
+![neo_Engine シーン / システムのクラス図](Docs/UML/SceneSystem.png)
+
 ## クレジット
 
 音楽は Kevin MacLeod (incompetech.com, CC BY 4.0)、素材は Kenney・Quaternius・Poly Haven (CC0) などを使っています。
