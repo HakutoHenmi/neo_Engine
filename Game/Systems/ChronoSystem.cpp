@@ -57,7 +57,16 @@ void ChronoSystem::Reset(entt::registry& r) {
 	// 戦闘の状態を消す
 	battle_ = {};
 	CraftScreenOpen() = false;
+	ExitAskOpen() = false;
 	battlePendingRank_ = -1;
+	exitFade_ = -1;
+	exitAsk_ = -1;
+	exitCut_ = -1;
+	gateEatenFrom_ = 0;
+	exitArrowQuiet_ = 0;
+	exitAskForced_ = -1;
+	exitDeclined_ = false;
+	exitFadeIn_ = 0;
 	battleArenaEntity_ = entt::null;
 	blocksStage_.clear();
 	blocksStageUnit_ = 0;
@@ -373,8 +382,17 @@ void ChronoSystem::Update(entt::registry& r, GameContext& ctx) {
 	if (battlePendingRank_ >= 0 && !finished_) {
 		const int rank = battlePendingRank_;
 		battlePendingRank_ = -1;
+		exitFade_ = -1;
+		exitAsk_ = -1;
+		exitCut_ = -1;
+		gateEatenFrom_ = 0;
+		exitArrowQuiet_ = 0;
+		exitAskForced_ = -1;
+		exitDeclined_ = false;
+		exitFadeIn_ = 0;
 		StartDevourBattle(r, rank);
 	}
+	TickExitFade(ctx.dt);
 	if (BattleActive() && !finished_) {
 		UpdateDevourBattle(r, r.get<Player>(player_), ctx);
 		return;

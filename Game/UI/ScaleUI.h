@@ -241,16 +241,19 @@ struct HudFlag {
 	float cm;
 	std::string label;
 	bool red = false;
+	// 揺れ (0〜1): ベッドの下で小さいまま収納ケースにぶつかったとき、段差の旗を跳ねさせて「ここまで育つ」と見せる
+	float kick = 0;
 };
 // ランクが上がった知らせを出す秒数と、その間ほかの知らせ (Notice) を下げる高さ (知らせの札の下)
 inline constexpr float RankFlashSeconds = 3, RankBannerTop = 134, RankNoticeY = 290;
 struct HudView {
 	// flash はランクの知らせの残り (1 で出た瞬間 → 0 で消える)。flashNote は知らせの下に添える次の目標
 	std::string stage, rank, next, gate, itemIcon, itemName, itemState, flashNote;
-	// timeTotal は時間の全体 (円ゲージの割合に使う)
-	float cm = 0, shownCm = 0, time = 0, timeTotal = 0, pulse = 0, flash = 0, age = 9, comboKick = 0;
+	// timeTotal は時間の全体 (円ゲージの割合に使う)。timeZone は輪の終わりの別の色にする秒 (TimeDial の zone)
+	float cm = 0, shownCm = 0, time = 0, timeTotal = 0, timeZone = 0, pulse = 0, flash = 0, age = 9, comboKick = 0;
 	int combo = 0, items = 0, percent = 0;
-	bool bestBroken = false, item = false, itemLit = false, itemKey = false, hideTime = false;
+	// pouring: 武器づくりへの門で時間が流れ込んでいる間 (時計の知らせ・赤・震えを出さない)
+	bool bestBroken = false, item = false, itemLit = false, itemKey = false, hideTime = false, pouring = false;
 	std::vector<HudFlag> flags;
 };
 // 残り時間の円ゲージ: 輪の半径と太さ・赤くなる残りの秒・知らせで大きくなる割合と秒・震えの大きさと秒・
@@ -267,7 +270,8 @@ inline constexpr float TimeDialCornerX = 1280 - HudMargin - 4 - TimeDialOuter,
                        TimeDialCornerY = HudMargin + 4 + TimeDialOuter;
 // 残り時間の円ゲージ。弧は 12 時から時計回りに減り、残りの割合で緑→黄→橙→赤になる。
 // 残り 1 分と 10 秒で一瞬大きくなって震え、10 秒からは汗を飛ばして赤くなる (alerts が false なら知らせない)
-void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts = true);
+// zone: 終わりの何秒を別の色にするか (成長の間は、残り 30 秒で武器づくりへ自動で進むので、その 30 秒を赤くする)
+void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts = true, float zone = 0);
 // 文字を札に載せて中央に置く
 void Notice(
     Canvas& ui, const std::string& text, float cx, float y, float size = 26, Engine::Vector4 ink = Black,

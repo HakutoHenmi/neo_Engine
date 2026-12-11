@@ -133,21 +133,46 @@ struct GimmickRide {
 	Chrono::Vec aim{};
 };
 
-// ---- 最初のチュートリアル (DevourTutorial.cpp): ベッドの下で課題を 1 つずつ出す。step が 0 以上の間は制限時間を止める ----
-// step 0 動かし方と視点・1 巻尺の見方 (ゲームを止める)・2 段差の大きさまで育つ・3 段差の上り方
-// (moveDone・lookDone は、動かした・視点を回したの課題ができた時刻。メモの線を引く動きに使う)
-// (pageAge はページを出してからの秒、total は説明を開いてからの秒)
+// 武器づくりへの門 (Chrono::RoomExitGates): くぐる向き (through) と口の横の向き (across)、
+// 口をふさぐ白い積み木 (開くと崩れて飛ぶ: from は置いた所、velocity は飛ぶ速さ)、口をふさぐ敷地の番号
+struct ExitGate {
+	Chrono::Vec at{}, across{}, through{};
+	std::vector<entt::entity> plugs;
+	std::vector<Chrono::Vec> from, velocity;
+	size_t plugLot = SIZE_MAX;
+};
+// ---- 最初のチュートリアル (DevourTutorial.cpp): ベッドの下では文字を出さず、置き方と手応えで進ませる。
+// step が 0 以上の間は制限時間を止める ----
+// step 0 左の通路の奥で曲がって 1 つ目を飲む・2 段差の大きさ (8cm) まで育つ・3 収納ケースを越えて出る (1 は使わない)
+// (pageAge はページを出してからの秒、total は説明を開いてからの秒。時間のヒントの札で使う)
 struct DevourTutorial {
 	int step = -1, page = 0;
-	float age = 0, moved = 0, looked = 0, clear = -1, yaw = 0, pitch = 0;
-	float moveDone = -1, lookDone = -1, pageAge = 0, total = 0;
+	float age = 0, clear = -1;
+	float pageAge = 0, total = 0;
+	// 迷っているかを測る秒: 何も飲んでいない・収納ケースの前にいる
+	float sinceEat = 0, atCase = 0;
+	// 曲がり角の壁の前で止まっている秒・通路の物をすべて飲んで大きさをそろえたか
+	// cornerFix は全部飲んだときに足し引きした量 (確認用。置き方が合っていれば 0 に近い)
+	float atGate = 0, cornerFix = 0;
+	bool corridorDone = false;
+	// 巻尺の旗を揺らす強さ (収納ケースにぶつかったとき 1、すぐ 0 へ戻る)
+	float flagKick = 0;
+	int eaten = 0;
 	Chrono::Vec last{};
+	// 案内の印: 赤い三角 (目標の真上か、画面の外なら画面の端)・キラッと光る印・移動のキーの絵 (最後の手段)。
+	// alpha は出ている濃さ (なめらかに出して消す)。dir が 0 でなければ、下向きではなくその向き (部屋の中の向き) を指す
+	// 三角 (曲がり角の目印)
+	struct Mark {
+		bool want = false;
+		float alpha = 0, age = 0;
+		Chrono::Vec at{}, dir{};
+	} arrow, sparkle, key;
 	// placeOnStart: 最初のフレームで体を収納ケースの上へ移す (部屋をチュートリアルなしで始めたとき)
 	bool started = false, previousAdvance = true, placeOnStart = false;
 };
 
 // ---- 一度だけ出す説明 (時間のヒント・武器づくり・強化・積み木クラッシャー)。見たものは保存する ----
-enum TutorialHint : int { HintTime = 1, HintCraft = 2, HintBoost = 4, HintBlocks = 8 };
+enum TutorialHint : int { HintTime = 1, HintCraft = 2, HintBoost = 4, HintBlocks = 8, HintGate = 16 };
 
 // 武器づくりと積み木クラッシャーの説明: 出している説明 (TutorialHint、0 なら無し)・ページ・ページを出してからの秒・開いてからの秒
 struct CoachState {
@@ -478,10 +503,24 @@ struct CraftState {
 	std::array<float, Chrono::CraftBoostCount> levelFlash{99, 99, 99};
 	// cm を残したまま「挑戦」を押した (もう一度押すと始まる)
 	bool warned = false;
-	// 強化の説明のあとの目の誘導: 0 なし・1 のこりの cm と強化の行と見本の窓を照らす・2 使い切ったので「これで挑戦」だけを照らす。
-	// 今の誘導になってからの秒
-	int guide = 0;
-	float guideAge = 0;
+	// 文字を使わない誘導: 性質ごとに、レベルが上がってからの秒と、そのとき入れた枠 (札の性質の印が枠から飛んでくる)・
+	// 前のフレームのレベル
+	std::array<float, Chrono::FuseTraitCount> traitPop{};
+	std::array<int, Chrono::FuseTraitCount> traitFrom{}, traitSeen{};
+	// 材料を入れ替えずにいる秒 (長いと「おまかせ」が揺れる)・入れた数が前のフレームと変わったか見る数・
+	// 材料がそろってから / cm を使い切ってからの秒 (「決定」「これで挑戦」が跳ねて呼ぶ)
+	float idle = 0, readyAge = 0, spentAge = 0;
+	int idlePicks = 0;
+	// ＋で入れた cm が巻尺の先から強化の行へ飛ぶ玉 (行と、飛び始めてからの秒)
+	struct Flight {
+		int row = 0;
+		float age = 0;
+	};
+	std::vector<Flight> flights;
+	// cm を残したまま「これで挑戦」を押したときの確認の窓: 出てからの秒 (負なら出ていない) と、選んでいるボタン
+	// (0 割り振る・1 挑戦する)
+	float ask = -1;
+	int askPick = 0;
 	// 材料選びで光らせている性質 (FuseTrait。-1 なら全部の物を普段どおり出す)
 	int traitFilter = -1;
 	// 割り振りで、札の説明を濃く残している性質 (X・Tab で順に切り替える。-1 なら無し。マウスを乗せた性質が先)

@@ -1,19 +1,23 @@
 // DevourTutorial.cpp
 // 吸収モードのチュートリアル (ChronoSystem の一部)。文は Resources/Data/ui_text.json の tutorial、見た目は UI/CoachUI.h。
-// 部屋のステージの最初 (ベッドの下) で課題を 1 つずつ出し、クリアしたら次を出す。ここまでは制限時間を進めず、時計も出さない。
-//   1. 動かし方と視点: 上の中央のメモに操作を書き、できた課題には線を引いて消す
-//   2. 巻尺の見方: ゲーム全体を止め、巻尺の所へ明るい窓を縮めて説明する (クリック / A で次へ)
-//   3. 段差の大きさまで育つ: 目標の大きさと今の大きさを出す
-//   4. 段差の上り方: 収納ケースへ進み続けると跳び越えられる
+// 部屋のステージの最初 (ベッドの下) は文字を出さず、置き方 (RoomStageSets.cpp) と手応えで進ませる。
+// ここまでは制限時間を進めず、時計も出さない。迷ったときだけ印を出す (赤い三角・キラッと光る印・キーの絵)。
+//   0. 振り向く: 出口に背を向けて始め、後ろで物の音を鳴らす。6 秒振り向かなければ画面の端に三角を出す。
+//      振り向いた目の前の 1 つ目のビー玉を 8 秒飲まなければ、その真上に三角を出す。一度出した三角は飲むまで消さない
+//   2. 育つ: 物の道の先に、まだ飲めない積み木 (ぶつかると弾かれるだけで縮まない)。印は出さない。
+//      10 秒何も飲まない・小さいまま収納ケースの前に 5 秒いると、近くの飲める物をキラッと光らせる。
+//      小さいまま収納ケースへ押すと、巻尺の段差の旗が揺れる (あの旗まで育てば出られる)
+//   3. 出る: 8cm になったらすぐ、収納ケースの上に三角を出す (越えるまで消さない)。
+//      ケースの前で 8 秒越えられなければ、移動のキーの絵を出す
 // ベッドの下を出たら、操作を止めて
 //   目標の発表: このあとのチャレンジと、壊しやすいおすすめの能力の物 (クリック / A で次へ)
 //   ステージの紹介: 子ども部屋・奥の和室・スタートの収納ケースをカメラで見せる (クリック / A でとばせる)
 // その後、収納ケースの上から「スタート！」で時間が動き出す。しばらく自由に吸収させてから (目標の大きさに届いたか、30 秒たったら)
-//   時間のヒント: ゲームを止めて「吸収と積み木を壊す時間は同じ時計」「長押しで武器づくりへ進める」を伝える (一度だけ)
+//   時間のヒント (フェーズの札の説明): スタートの少し後にゲームを止め、上の真ん中の今のフェーズの札だけを明るくして伝える (一度だけ)
 // 坂の町はベッドの下の課題が無いので、最初から目標の発表・ステージの紹介・カウントダウン・時間のヒントを出す。
 // 一度だけ出す説明 (時間のヒント・武器づくり・強化・積み木クラッシャー) は、見たら保存して次からは出さない
 // (--tutorial-hints で、見たものも毎回出す)。操作のキーはキーボードとパッドで出し分ける。規則 (ベッドの下の範囲) は RoomRules.h。
-#include "ChronoSystemInternal.h"
+#include "SlimeDevourShared.h"
 #include "../Chrono/RoomRules.h"
 #include "../Chrono/SlopeTownRules.h"
 #include "../Data/Collection.h"
@@ -22,23 +26,27 @@
 
 namespace Game {
 namespace {
-// 1 つ目の課題: 動かす距離と、視点を回す量 (ラジアン)
-constexpr float kTutorialMove = 25, kTutorialLook = 1.5f;
-// 課題をクリアしてから次を出すまでの時間・最後の「スタート」を出す時間
-constexpr float kTutorialClear = 1.1f, kTutorialStart = 1.8f;
+// ベッドの下で迷ったときの印を出すまでの秒: 何も飲まない・小さいまま壁や収納ケースの前にいる・8cm でケースの前にいて越えない
+// (曲がり角の目印は、壁が開いたらすぐ出す)
+constexpr float kHintEat = 10, kHintCaseSmall = 5, kHintCaseReady = 8;
+// 曲がった先の 1 つ目の方を向いたとみなす角度の cos
+constexpr float kFacingCos = .82f;
+// 段の切り替えの間 (ベッドの下は印も文字も無いので短い)・最後の「スタート」を出す時間
+constexpr float kTutorialClear = .3f, kTutorialStart = 1.8f;
 // 説明のページを進められるまでの秒 (次へ進む操作が出る時間と同じ)
 constexpr float kTutorialPageMin = UI::Coach::NextDelay;
-// 巻尺の見方のページの数・時間のヒントのページの数
-constexpr int kTutorialPages = 2, kTimeHintPages = 2;
+// 時間のヒント (フェーズの札の説明) のページの数
+constexpr int kTimeHintPages = 1;
 // チュートリアルの後の段の番号: 目標の発表・ステージの紹介・カウントダウン (3・2・1)・スタートの知らせ・自由に吸収・時間のヒント
 constexpr int kStepBriefing = 4, kStepTour = 5, kStepCountdown = 6, kStepStart = 7, kStepFree = 8, kStepTimeHint = 9;
-// 時間のヒントを出す時: 目標の大きさに届いて、ランクの知らせが消えたら。届かなくても、自由に吸収して kTimeHintAfter 秒か、
-// 自動で移るまで kTimeHintLate 秒になったら
-constexpr float kTimeHintAfter = 30, kTimeHintLate = 35;
+// フェーズの札の説明を出す時: スタートして自由に吸収し始めてから kTimeHintAfter 秒
+constexpr float kTimeHintAfter = 3;
 // カウントダウンの数字の数 (1 つ 1 秒)
 constexpr int kCountdownFrom = 3;
 // 目標の発表: 押さなくても進む時間 (tests の --slime-life-room-intro はこの秒で撮る時刻を決めている)
 constexpr float kBriefingAuto = 8;
+// 門が開いたときのカメラのカットの長さ
+constexpr float kGateCutLength = 2.4f;
 // ステージの紹介のカット (始まりの時刻)・全体の長さ・カットの切り替えの暗転・とばせるまでの時間
 constexpr float kTourCuts[] = {0, 2.9f, 5.6f}, kTourEnd = 8.4f, kTourFade = .35f, kTourSkipMin = .5f;
 constexpr const char* kTourNames[] = {"子ども部屋", "奥の和室", "ここからスタート"};
@@ -46,8 +54,6 @@ constexpr const char* kTownTourNames[] = {"線路の谷と商店街", "神社の
 // 坂の町の紹介のカメラ (メートル): 地面からの高さの最小と、スタートの体へ寄るカットの前の距離・高さ (始め → 終わり)
 constexpr float kTownShotClear = 2, kTownStartFront[] = {11, 7}, kTownStartRise[] = {3.4f, 2.2f},
                 kTownStartSide[] = {2.5f, 0};
-// 武器づくりへ移る長押しのキー (成長の HUD の札と同じ)
-const UI::Scale::InputKey kKeyChallenge{"keyboard_enter", "xbox_button_y"};
 // 文 (ui_text.json の tutorial)
 const std::string& Tx(const char* key) {
 	return Data::Text("ui_text.json", std::string("tutorial.") + key);
@@ -204,9 +210,12 @@ void ChronoSystem::StartDevourTutorial() {
 	}
 	devourTutorial_.step = 0;
 	devourTutorial_.started = false;
-	// 確認用 (--tutorial-step=N): その段から始める (1 巻尺の見方・9 時間のヒントなど。--tutorial-page= でページも)
+	// 確認用 (--tutorial-step=N): その段から始める (2 育つ・3 出る・9 時間のヒントなど。--tutorial-page= でページも)
 	if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--tutorial-step=")) {
 		devourTutorial_.step = std::clamp(_wtoi(at + 16), 0, kStepTimeHint);
+		// (1 は使わない段なので、育つ段から始める)
+		if (devourTutorial_.step == 1)
+			devourTutorial_.step = 2;
 		devourTutorial_.page = DebugTutorialPage();
 	}
 }
@@ -234,6 +243,20 @@ void ChronoSystem::PlaceOnStartCase(entt::registry& r) {
 // 課題を進める (止めていない間、毎フレーム)。cinematics が false なら目標の発表と紹介を飛ばす
 void ChronoSystem::TickDevourTutorial(entt::registry& r, float dt, bool cinematics) {
 	auto& t = devourTutorial_;
+	// 曲がり角の壁: チュートリアルの最初の段でなければ開ける。開いたら少しずつ薄くして消す
+	if (!roomGateOpen_ && (t.step != 0 || finished_))
+		OpenRoomGate(r);
+	if (roomGateOpen_ && roomGateFade_ > 0) {
+		roomGateFade_ = std::max(0.f, roomGateFade_ - dt * 1.5f);
+		if (r.valid(roomGate_)) {
+			if (roomGateFade_ > 0)
+				r.get<ColorComponent>(roomGate_).color.w = -.5f * roomGateFade_;
+			else {
+				r.destroy(roomGate_);
+				roomGate_ = entt::null;
+			}
+		}
+	}
 	if (t.step < 0 || finished_)
 		return;
 	const auto& body = life_.bodies[0];
@@ -243,9 +266,21 @@ void ChronoSystem::TickDevourTutorial(entt::registry& r, float dt, bool cinemati
 			t.placeOnStart = false;
 			PlaceOnStartCase(r);
 		}
+		// ベッドの下は、左の通路の奥 (突き当たり) を向いて始める。目の前に物の道がまっすぐ続く
+		if (t.step == 0) {
+			V ahead = Chrono::RoomTutorialCorner - body.at;
+			ahead.y = 0;
+			if (Length(ahead) > .01f) {
+				ahead = Unit(ahead);
+				life_.bodies[0].forward = life_.bodies[0].liquidForward = ahead;
+				yaw_ = std::atan2(ahead.x, ahead.z);
+				pitch_ = .2f;
+				cameraReady_ = false;
+				cameraLift_ = 0;
+			}
+		}
 		t.last = body.at;
-		t.yaw = yaw_;
-		t.pitch = pitch_;
+		t.eaten = life_.absorbed;
 	}
 	t.age += dt;
 	// 坂の町をスクリプトで確認するとき (演出なし) は、発表と紹介を飛ばしてすぐ遊べるようにする
@@ -285,41 +320,14 @@ void ChronoSystem::TickDevourTutorial(entt::registry& r, float dt, bool cinemati
 			return;
 		t.clear = -1;
 		t.age = 0;
-		++t.step;
-		if (t.step == 1) {
-			t.page = 0;
-			t.pageAge = t.total = 0;
-			t.previousAdvance = TutorialAdvanceHeld();
-		}
+		t.atCase = 0;
+		// (1 は使わない: 0 振り向く → 2 育つ → 3 出る)
+		t.step = t.step == 0 ? 2 : t.step + 1;
 		return;
 	}
+	if (t.step >= 0 && t.step <= 3)
+		TickUnderBedTutorial(r, dt);
 	switch (t.step) {
-	case 0: {
-		V d = body.at - t.last;
-		d.y = 0;
-		t.moved += std::min(3.f, Length(d));
-		t.looked += std::abs(std::remainder(yaw_ - t.yaw, 6.2831853f)) + std::abs(pitch_ - t.pitch);
-		// (課題ごとに、できた時刻を覚える: メモの線を引く)
-		if (t.moveDone < 0 && t.moved >= kTutorialMove) {
-			t.moveDone = t.age;
-			PlayDevourSound(devourSounds_.note, .35f, 1.25f);
-		}
-		if (t.lookDone < 0 && t.looked >= kTutorialLook) {
-			t.lookDone = t.age;
-			PlayDevourSound(devourSounds_.note, .35f, 1.35f);
-		}
-		if (t.moveDone >= 0 && t.lookDone >= 0) {
-			t.clear = 0;
-			PlayDevourSound(devourSounds_.rankUp, .45f, 1.3f);
-		}
-		break;
-	}
-	case 2:
-		if (DevourSizeCm(CurrentDevourStage(), body.mass) + 1e-3f >= DevourTutorialGoal()) {
-			t.clear = 0;
-			PlayDevourSound(devourSounds_.rankUp, .55f, 1.15f);
-		}
-		break;
 	// 目標の発表を読んだら、体を収納ケースの上へ移してステージの紹介へ (カメラは紹介の構図なので、移すところは見えない)
 	case kStepBriefing:
 		if ((pressed && t.age >= kTutorialPageMin) || t.age >= kBriefingAuto) {
@@ -364,12 +372,9 @@ void ChronoSystem::TickDevourTutorial(entt::registry& r, float dt, bool cinemati
 		}
 		t.clear = -1;
 		break;
-	// 自由に吸収: 目標の大きさに届いたら (ランクの知らせが消えてから)、または時間がたったら時間のヒントを出す
+	// 自由に吸収: 少したったら、上の真ん中のフェーズの札の説明を出す
 	case kStepFree: {
-		const auto& stage = CurrentDevourStage();
-		const bool reached = !stage.goals.empty() && DevourSizeCm(stage, body.mass) >= stage.goals.front();
-		if ((reached && devourClock_.flash <= 0) || t.age >= kTimeHintAfter ||
-		    devourClock_.left <= ChallengeAutoAt + kTimeHintLate) {
+		if (t.age >= kTimeHintAfter) {
 			t.step = kStepTimeHint;
 			tutorialShownRun_ |= HintTime;
 			t.page = 0;
@@ -381,8 +386,142 @@ void ChronoSystem::TickDevourTutorial(entt::registry& r, float dt, bool cinemati
 	}
 	}
 	t.last = body.at;
-	t.yaw = yaw_;
-	t.pitch = pitch_;
+}
+// ベッドの下 (段 0・2・3): 文字を出さずに進ませる。迷っているかを測って印を出し、収納ケースの手応えを返す
+// 曲がり角の壁を開ける: 当たり判定の敷地を部屋の外へ移し、見た目は TickDevourTutorial で薄くして消す
+void ChronoSystem::OpenRoomGate(entt::registry&) {
+	roomGateOpen_ = true;
+	if (roomGateLot_ < stageLots_.size())
+		stageLots_[roomGateLot_].foot = {-9000, -9000, -8999, -8999};
+}
+void ChronoSystem::TickUnderBedTutorial(entt::registry& r, float dt) {
+	auto& t = devourTutorial_;
+	auto& body = life_.bodies[0];
+	const auto& stage = CurrentDevourStage();
+	const float mass = body.mass, cm = DevourSizeCm(stage, mass), goal = DevourTutorialGoal(),
+	            radius = DevourBodyRadius(mass);
+	const bool tooSmall = cm + 1e-3f < goal;
+	// 飲んだか
+	t.sinceEat += dt;
+	if (life_.absorbed > t.eaten) {
+		t.eaten = life_.absorbed;
+		t.sinceEat = 0;
+	}
+	// ベッドの下の飲める物のうち、point に一番近い物 (無ければ false)。within より遠い物は選ばない
+	auto nearest = [&](V point, float within, V& found) {
+		float best = within;
+		bool any = false;
+		for (const auto& prop : life_.props) {
+			if (!prop.active || prop.sealed || prop.orb || prop.visual == 0xffffffffu ||
+			    !Chrono::RoomUnderBed(prop.at + V{0, 1, 0}) || !DevourCanCover(mass, prop.radius))
+				continue;
+			const float d = LifeDistance(V{prop.at.x, 0, prop.at.z}, V{point.x, 0, point.z});
+			if (d < best) {
+				best = d;
+				found = prop.at + V{0, prop.radius * .8f + 1, 0};
+				any = true;
+			}
+		}
+		return any;
+	};
+	auto flatDistance = [](V a, V b) { return LifeDistance(V{a.x, 0, a.z}, V{b.x, 0, b.z}); };
+	t.arrow.want = t.sparkle.want = t.key.want = false;
+	// 収納ケースの前 (ベッドの下の側)。押して止まっているか (段差ジャンプの押し続けが数えられている)
+	const bool atCase =
+	    Chrono::RoomUnderBed(body.at) && body.at.x > Chrono::RoomExitX0 - radius * 2 && body.at.z > -192 - radius * 3;
+	const bool pushing = atCase && devourStepPush_ > 0;
+	t.atCase = atCase ? t.atCase + dt : 0;
+	if (t.step == 0 && !roomGateOpen_) {
+		// 曲がり角の壁が閉じている間: 通路の物 (仕切りの左) が残っているか
+		int left = 0;
+		V food{};
+		float best = 1e9f;
+		for (const auto& prop : life_.props) {
+			// (吸い込まれている途中の物 sealed も、飲み終わるまでは残りに数える)
+			if (!prop.active || prop.orb || prop.visual == 0xffffffffu || prop.at.x > Chrono::RoomTutorialPartitionX0 ||
+			    !Chrono::RoomUnderBed(prop.at + V{0, 1, 0}))
+				continue;
+			++left;
+			const float d = flatDistance(prop.at, body.at);
+			if (d < best) {
+				best = d;
+				food = prop.at + V{0, prop.radius * .8f + 1, 0};
+			}
+		}
+		// 全部飲んだ: 消化の溜めを足し引きして、ちょうど RoomTutorialCornerCm になるようにそろえる (置き方でほぼ届いている端数だけ)
+		if (left == 0 && !t.corridorDone) {
+			t.corridorDone = true;
+			const float want = DevourGoalMass(stage, Chrono::RoomTutorialCornerCm);
+			t.cornerFix = want - (body.mass + devourDigest_);
+			devourDigest_ += t.cornerFix;
+			if (devourDigest_ < 0) {
+				body.mass += devourDigest_;
+				devourDigest_ = 0;
+			}
+		}
+		// そろったら壁を開ける (開く音)
+		if (t.corridorDone && devourDigest_ <= 0 && cm >= Chrono::RoomTutorialCornerCm - 5e-4f) {
+			OpenRoomGate(r);
+			PlayDevourSound(devourSounds_.rankUp, .55f, 1.3f);
+		}
+		// 壁の前で止まっている・しばらく何も飲まない → 残っている通路の物を光らせる
+		const auto& g = Chrono::RoomTutorialGate;
+		const bool atGate = body.at.z < g.z1 + radius * 2 && body.at.x > g.x0 - radius * 3;
+		t.atGate = atGate ? t.atGate + dt : 0;
+		if (left > 0 && (t.sinceEat >= kHintEat || t.atGate >= kHintCaseSmall) &&
+		    flatDistance(food, body.at) > radius * 1.5f) {
+			t.sparkle.at = food;
+			t.sparkle.want = true;
+		}
+	} else if (t.step == 0) {
+		// 曲がった先の 1 つ目のビー玉を飲んだら (無くなったら) 次へ。仕切りの右へ出たときも曲がれたことにする
+		V first{};
+		const bool there = nearest(Chrono::RoomTutorialTurnBite, 8, first);
+		if (!there || body.at.x > Chrono::RoomTutorialPartitionX0 + 20) {
+			t.clear = 0;
+			return;
+		}
+		// 曲がり角の目印: 通路の奥へ来たら (迷っていればしばらくして) 突き当たりに右向きの三角を出し、飲むまで消さない。
+		// 突き当たりへ出て 1 つ目の方を向いたら、三角は 1 つ目の真上の下向きに変える
+		V to = first - body.at;
+		to.y = 0;
+		const bool facing = Length(to) > .01f && Dot(Unit(to), V{std::sin(yaw_), 0, std::cos(yaw_)}) > kFacingCos;
+		const bool turned = body.at.z < Chrono::RoomTutorialPartitionZ0 && facing;
+		// (右向きの三角は仕切りの端の少し手前に置き、先で曲がる所を指す)
+		t.arrow.at = turned ? first : V{Chrono::RoomTutorialPartitionX0 + 4, 5, Chrono::RoomTutorialCorner.z};
+		t.arrow.dir = turned ? V{} : V{1, 0, 0};
+		t.arrow.want = true;
+	} else if (t.step == 2) {
+		// 小さいまま収納ケースへ押すと、巻尺の段差の旗が揺れる (ぶつかった音と体の弾み)
+		if (tooSmall && pushing && t.flagKick < .2f) {
+			t.flagKick = 1;
+			body.aspectVelocity -= 4;
+			PlayDevourSound(devourSounds_.bounce, .45f, 1.1f);
+		}
+		// 迷っている: しばらく何も飲まない・小さいまま収納ケースの前にいる → 近くの飲める物を光らせる
+		V food{};
+		if ((t.sinceEat >= kHintEat || t.atCase >= kHintCaseSmall) && nearest(body.at, 80, food) &&
+		    flatDistance(food, body.at) > radius * 1.5f) {
+			t.sparkle.at = food;
+			t.sparkle.want = true;
+		}
+		if (!tooSmall) {
+			t.clear = 0;
+			PlayDevourSound(devourSounds_.rankUp, .55f, 1.15f);
+		}
+	} else if (t.step == 3) {
+		// 8cm になったら、すぐ収納ケースの上に三角を出し、越えるまで消さない。前で越えられなければキーの絵
+		const V top = V{(Chrono::RoomExitX0 - 60) * .5f, Chrono::RoomCaseHeight + 3, -186};
+		t.arrow.at = t.key.at = top;
+		t.arrow.dir = V{};
+		t.arrow.want = true;
+		t.key.want = t.atCase >= kHintCaseReady;
+	}
+	t.flagKick = std::max(0.f, t.flagKick - dt * 2.5f);
+	for (auto* mark : {&t.arrow, &t.sparkle, &t.key}) {
+		mark->alpha = std::clamp(mark->alpha + (mark->want ? 4.f : -5.f) * dt, 0.f, 1.f);
+		mark->age = mark->alpha > 0 ? mark->age + dt : 0;
+	}
 }
 // ステージの紹介のカメラ: いつものカメラ (InkCamera) を計算した後に、紹介の構図で上書きする
 void ChronoSystem::DevourTourCamera(GameContext& ctx) {
@@ -439,31 +578,49 @@ void ChronoSystem::DevourTourCamera(GameContext& ctx) {
 	ctx.camera->SetRotation(Write(pose.rotation));
 	ctx.camera->SetProjection(pose.fov, ctx.viewportSize.x / std::max(1.f, ctx.viewportSize.y), LifeCameraNear, 2000);
 }
-// 巻尺の見方と時間のヒントの間はゲーム全体を止める。止めているフレームは true
+// 門が開いたときのカメラのカット: 一番近い門を、部屋のまん中の側 (くぐってくる向き) の正面の少し上から写し、ゆっくり寄る。
+// その間は時間も体も止め、門の開く動き (白い積み木が崩れて飛ぶ・光の柱・門の上のハンマーの丸) だけを進める
+bool ChronoSystem::TickExitGateCut(entt::registry& r, GameContext& ctx, float dt) {
+	if (exitCut_ < 0)
+		return false;
+	exitCut_ += dt;
+	if (exitCut_ >= kGateCutLength || exitGates_.empty()) {
+		exitCut_ = -1;
+		return false;
+	}
+	TickExitGates(r, dt);
+	const auto& g = exitGates_[std::min(exitCutGate_, exitGates_.size() - 1)];
+	const V center{0, 0, -100};
+	const V through = Dot(center - g.at, g.through) < 0 ? g.through * -1.f : g.through;
+	const float u = ShotEase(exitCut_ / kGateCutLength, 0, 1);
+	const auto pose = Chrono::AimShot(
+	    g.at + through * (105 - 25 * u) + V{0, 34 - 6 * u, 0}, g.at + V{0, Chrono::RoomExitGateHeight * .6f, 0}, .9f);
+	ctx.camera->StopShake();
+	ctx.camera->SetHandheld(0);
+	ctx.camera->SetPosition(Write(pose.at));
+	ctx.camera->SetRotation(Write(pose.rotation));
+	ctx.camera->SetProjection(pose.fov, ctx.viewportSize.x / std::max(1.f, ctx.viewportSize.y), LifeCameraNear, 2000);
+	return true;
+}
+// 時間のヒントの間はゲーム全体を止める。止めているフレームは true
 bool ChronoSystem::TickDevourTutorialPause(float dt) {
 	auto& t = devourTutorial_;
-	if (!((t.step == 1 && t.clear < 0) || t.step == kStepTimeHint))
+	if (t.step != kStepTimeHint)
 		return false;
 	t.age += dt;
 	t.pageAge += dt;
 	t.total += dt;
 	const bool held = TutorialAdvanceHeld(), pressed = held && !t.previousAdvance;
 	t.previousAdvance = held;
-	const int pages = t.step == 1 ? kTutorialPages : kTimeHintPages;
 	if (pressed && t.pageAge >= kTutorialPageMin) {
 		t.age = 0;
 		t.pageAge = 0;
-		if (++t.page >= pages) {
-			if (t.step == 1) {
-				t.step = 2;
-				t.page = 0;
-			} else {
-				// 時間のヒントは一度だけ。閉じた Enter の押し続けで武器づくりへ移らないようにする
-				t.step = -1;
-				MarkTutorialHint(HintTime);
-				challengeHoldBlocked_ = true;
-				PlayDevourSound(devourSounds_.rankUp, .35f, 1.3f);
-			}
+		if (++t.page >= kTimeHintPages) {
+			// 時間のヒントは一度だけ。閉じた Enter の押し続けで武器づくりへ移らないようにする
+			t.step = -1;
+			MarkTutorialHint(HintTime);
+			challengeHoldBlocked_ = true;
+			PlayDevourSound(devourSounds_.rankUp, .35f, 1.3f);
 			// 進めたクリックで変形や吸収が始まらないようにする
 			life_.previousFire = true;
 			life_.previousAbsorb = true;
@@ -474,85 +631,24 @@ bool ChronoSystem::TickDevourTutorialPause(float dt) {
 	}
 	return true;
 }
-// 上の中央の課題のメモと、止めて読ませる説明
+// ベッドの下の印と、ベッドを出た後の発表・紹介・カウントダウン・スタート・時間のヒント
 void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 	const auto& t = devourTutorial_;
 	if (t.step < 0 || t.step == kStepFree || finished_)
 		return;
+	if (t.step <= 3) {
+		DrawUnderBedMarks(ctx);
+		return;
+	}
 	UI::Coach::OnTop top(ctx.renderer);
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	namespace S = UI::Scale;
 	namespace C = UI::Coach;
 	const bool pad = UI::UsingPad();
 	const auto& stage = CurrentDevourStage();
-	const float cm = DevourSizeCm(stage, life_.bodies[0].mass), goal = DevourTutorialGoal();
-	const Engine::Vector4 black = S::Black, cream = S::Cream, yellow = S::Yellow, red = S::Red, white = S::White;
-	const std::string goalText = DevourSizeText(goal);
+	const Engine::Vector4 black = S::Black, yellow = S::Yellow, red = S::Red, white = S::White;
 	const auto& info = ChallengeOf(challenge_);
-	// 印 (✓): 書体に頼らず線で描く
-	auto check = [&](float x, float y, float s, Engine::Vector4 c) {
-		ui.Line(x, y + s * .5f, x + s * .38f, y + s * .88f, s * .2f, c);
-		ui.Line(x + s * .38f, y + s * .88f, x + s, y + s * .1f, s * .2f, c);
-	};
-	// マスキングテープ (メモの上の端に斜めに貼る)
-	auto tape = [&](UI::Rect b) {
-		const Engine::Vector4 c = UI::WithAlpha(Engine::Vector4{.98f, .9f, .55f, 1}, .82f);
-		ui.Line(b.x - 14, b.y + 10, b.x + 34, b.y - 12, 18, c);
-		ui.Line(b.x + b.w - 34, b.y - 12, b.x + b.w + 14, b.y + 10, 18, c);
-	};
-	// やることのメモ: 見出し (やってみよう n/3) と本文、その下に操作の行。clear はできたときの弾み
-	auto memo = [&](const std::string& head, const std::string& text, float rows, float clear) {
-		const float w = std::max(470.f, C::RichWidth(ui, text, 28) + 56), h = 94 + rows * 50, x = 640 - w * .5f,
-		            y = S::HudMargin + 8 + (clear > 0 ? -6 * std::sin(std::min(1.f, clear * 4) * 3.1415927f) : 0.f);
-		S::Plate(ui, {x, y, w, h}, clear > 0 ? yellow : cream);
-		ui.Fill({x, y, w, 34}, black);
-		tape({x, y, w, h});
-		ui.TextMid(head, x + 16, y + 17, 22, yellow, S::Jp);
-		C::Rich(ui, text, x + 20, y + 44, 28);
-		if (clear > 0)
-			check(x + w - 40 - 18, y + 44, 40, red);
-		return UI::Rect{x, y, w, h};
-	};
-	// メモの 1 行: キーの絵と操作の名前。できたら、名前の上に赤ペンの線を左から引いて消す (少し斜め・2 回なぞる)
-	auto row = [&](UI::Rect box, float y, const S::InputKey& art, const std::string& what, float doneAt) {
-		const float x = S::KeyChip(ui, art, box.x + 24, y, 40, pad) + 12;
-		ui.TextMid(what, x, y + 20, 26, doneAt >= 0 ? UI::WithAlpha(black, .45f) : black, S::Jp);
-		if (doneAt < 0)
-			return;
-		const float w = ui.Width(what, 26, S::Jp) + 12, u = S::EaseOut((t.age - doneAt) / .28f);
-		ui.Line(x - 6, y + 22, x - 6 + w * u, y + 18, 4, red);
-		if (u > .6f)
-			ui.Line(x - 2, y + 25, x - 2 + w * (u - .6f) / .4f * .96f, y + 23, 3, red);
-		if (u >= 1)
-			check(x + w + 8, y + 6, 26, red);
-	};
-	if (t.step == 0) {
-		const auto box = memo(Tx("moveHead"), Tx("moveBody"), 2, t.clear >= 0 ? 1.f : 0.f);
-		row(box, box.y + 88, S::KeyMove, Tx("move"), t.moveDone);
-		row(box, box.y + 138, S::KeyLook, Tx("look"), t.lookDone);
-	} else if (t.step == 2) {
-		// 育つ間はずっと出ているので、上の中央に細い札 1 本だけにする (視界を広く残す)
-		const float w = 430, h = 50, x = 640 - w * .5f, y = S::HudMargin + 8, clear = t.clear >= 0 ? 1.f : 0.f;
-		const std::string head = Tx("growHead"),
-		                  text = C::Plain(C::Put(Tx(clear > 0 ? "grown" : "grow"), "size", goalText)),
-		                  now = DevourSizeText(std::min(cm, goal));
-		S::Plate(ui, {x, y, w, h}, clear > 0 ? yellow : cream, 3, 4);
-		ui.Fill({x, y, 48, h}, black);
-		ui.TextMid(head, x + 9, y + h * .5f, 20, yellow, S::Jp);
-		ui.TextMid(text, x + 62, y + h * .5f, 24, black, S::Jp);
-		if (clear > 0)
-			check(x + w - 40, y + h * .5f - 14, 28, red);
-		else
-			ui.TextMid(now, x + w - 14 - ui.Width(now, 22, S::Jp), y + h * .5f, 22, black, S::Jp);
-		const float start = stage.start, u = std::clamp((cm - start) / std::max(.01f, goal - start), 0.f, 1.f),
-		            bx = x + 62, bw = w - 76;
-		ui.Fill({bx, y + h - 11, bw, 6}, {0, 0, 0, .18f});
-		ui.Fill({bx, y + h - 11, bw * u, 6}, clear > 0 ? red : Engine::Vector4{.45f, .72f, .1f, 1});
-	} else if (t.step == 3) {
-		const auto box = memo(Tx("stepHead"), Tx("step"), 1, t.clear >= 0 ? 1.f : 0.f);
-		const float x = S::KeyChip(ui, S::KeyMove, box.x + 24, box.y + 88, 40, pad) + 12;
-		ui.Text(Tx("stepKey"), x, box.y + 95, 26, black, S::Jp);
-	} else if (t.step == kStepBriefing) {
+	if (t.step == kStepBriefing) {
 		// 目標の発表: このあとのチャレンジと遊び方、壊しやすいおすすめの能力の物を、中央の札で伝える
 		C::Card card;
 		card.head = "ステージ  " + stage.name;
@@ -630,69 +726,125 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 		ui.MultiplyAlpha(fade);
 		S::Plate(ui, {640 - w * .5f, 150, w, size * 1.6f}, red);
 		ui.TextMid(text, 640 - w * .5f + 30, 150 + size * .8f, size, white, S::Jp);
-	} else if (t.step == 1 && t.clear < 0) {
-		// 巻尺の見方: ゲームを止めて、説明する所へ窓を縮める (2 ページ目は、大きさの札から目標の旗へ窓が動く)
-		auto focus = [&](int page) -> UI::Rect {
-			if (page == 0)
-				return {8, 604, S::HudReadX - 4, 110};
-			const float x = S::HudTapeX(goal, devourHudCm_ > 0 ? devourHudCm_ : cm);
-			return {std::clamp(x - 24, S::HudReadX, 1000.f), S::HudTapeTop - 48, 200, S::HudTapeHeight + 44};
-		};
-		C::Card card;
-		card.head = Tx("tapeHead") + "   " + Tx("tapeStep");
-		card.page = t.page;
-		card.count = kTutorialPages;
-		card.body = Tx(t.page == 0 ? "tape1" : "tape2");
-		card.subs = {C::Put(Tx(t.page == 0 ? "tape1Sub" : "tape2Sub"), "size", goalText)};
-		card.next = Tx(t.page + 1 < kTutorialPages ? "next" : "close");
-		C::Page page;
-		page.focused = true;
-		page.to = focus(t.page);
-		page.from = t.page == 0 ? C::Screen : focus(t.page - 1);
-		page.age = t.pageAge;
-		page.total = t.total;
-		page.first = t.page == 0;
-		C::Present(ui, card, page, pad);
 	} else if (t.step == kStepTimeHint) {
-		// 時間のヒント: 1 ページ目は右上の円の時計、2 ページ目は左上のチャレンジの札 (長押しで移る行) へ窓を動かす
-		auto focus = [&](int page) -> UI::Rect {
-			if (page == 0) {
-				const float half = S::TimeDialOuter + 6;
-				return {S::TimeDialCornerX - half, S::TimeDialCornerY - half, 2 * half, 2 * half};
-			}
-			// (札の幅は DrawChallengeCard と同じ求め方)
-			std::string recommend;
-			for (const auto& key : info.recommend)
-				recommend += (recommend.empty() ? "" : "・") + std::string(BattleActionName(BattleActionOf(key, "")));
-			const std::string tag = "チャレンジ", note = "おすすめ  " + recommend;
-			const float w = std::max(
-			                    {ui.Width(info.name, 26, S::Jp) + ui.Width(tag, 16, S::Jp) + 44,
-			                     ui.Width(info.goal, 18, S::Jp), ui.Width(note, 16, S::Jp), 300.f}) +
-			                32;
-			return {S::HudMargin, S::HudMargin + 90 + 24, w, 144};
-		};
+		// フェーズの札の説明: 上の真ん中の今のフェーズの札だけを明るく残して、ひと言で伝える
 		C::Card card;
-		card.head = Tx("timeHead");
+		card.head = Tx("phaseHead");
 		card.page = t.page;
 		card.count = kTimeHintPages;
-		if (t.page == 0) {
-			card.body = Tx("time1");
-			card.subs = {Tx("time1Sub")};
-			card.next = Tx("next");
-		} else {
-			card.body = Tx("time2");
-			card.subs = {Tx("time2Sub")};
-			card.keys = {{kKeyChallenge, "武器づくりへ", Tx("time2Key")}};
-			card.next = Tx("close");
-		}
+		card.body = Tx("phaseBody");
+		card.subs = {Tx("phaseSub")};
+		card.next = Tx("close");
 		C::Page page;
 		page.focused = true;
-		page.to = focus(t.page);
-		page.from = t.page == 0 ? C::Screen : focus(t.page - 1);
+		page.to = C::Grow(DrawPhaseBar(ui, 0, false), 10);
+		page.from = C::Screen;
 		page.age = t.pageAge;
 		page.total = t.total;
 		page.first = t.page == 0;
 		C::Present(ui, card, page, pad);
+	}
+}
+// ベッドの下の印: 赤い三角 (目標の真上で上下に揺れる。画面の外なら画面の端で目標の方を向く)・キラッと光る印・
+// 移動のキーの絵。どれも文字は出さない
+void ChronoSystem::DrawUnderBedMarks(GameContext& ctx) {
+	const auto& t = devourTutorial_;
+	const bool gateSign = t.step == 0 && roomGateLot_ != SIZE_MAX && (!roomGateOpen_ || roomGateFade_ > 0);
+	if (t.arrow.alpha <= 0 && t.sparkle.alpha <= 0 && t.key.alpha <= 0 && !gateSign)
+		return;
+	namespace S = UI::Scale;
+	namespace C = UI::Coach;
+	UI::Coach::OnTop top(ctx.renderer);
+	// 曲がり角の壁の札: 壁のまん中の上に「5.50 cm から」。届いて壁が開くと壁といっしょに薄くなる
+	if (gateSign) {
+		const auto& g = Chrono::RoomTutorialGate;
+		float x = 0, y = 0;
+		if (DevourScreen(ctx, V{(g.x0 + g.x1) * .5f, 20, (g.z0 + g.z1) * .5f}, x, y) && x > -200 && x < 1480 &&
+		    y < 820) {
+			// 壁のすぐ前では札が画面の上へはみ出すので、画面の上の端の少し下に留める
+			y = std::max(y, 120.f);
+			UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
+			ui.MultiplyAlpha(roomGateOpen_ ? roomGateFade_ : 1.f);
+			char number[16];
+			snprintf(number, sizeof(number), "%.2f", Chrono::RoomTutorialCornerCm);
+			const std::string unit = " cm から";
+			const float big = 40, little = 24, w = ui.Width(number, big, S::Num) + ui.Width(unit, little, S::Jp) + 28;
+			S::Plate(ui, {x - w * .5f, y - 30, w, 60}, S::Black);
+			ui.TextMid(number, x - w * .5f + 14, y, big, S::Yellow, S::Num);
+			ui.TextMid(unit, x - w * .5f + 14 + ui.Width(number, big, S::Num), y + 4, little, S::Yellow, S::Jp);
+		}
+	}
+	// 画面の中に見えているか (端から margin の内側)
+	auto onScreen = [&](V at, float margin, float& x, float& y) {
+		return DevourScreen(ctx, at, x, y) && x > margin && x < 1280 - margin && y > margin && y < 720 - margin;
+	};
+	// 縁取りの付いた三角 (白い縁で、赤い物の上でも見える)
+	auto pointer = [&](UI::Canvas& ui, float x, float y, float dx, float dy, float size) {
+		C::Pointer(ui, x + dx * 5, y + dy * 5, dx, dy, size + 12, S::White);
+		C::Pointer(ui, x, y, dx, dy, size, S::Red);
+	};
+	if (t.arrow.alpha > 0) {
+		UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
+		ui.MultiplyAlpha(S::EaseOut(t.arrow.alpha));
+		const float bob = std::abs(std::sin(t.arrow.age * 5.f)) * 12;
+		float x = 0, y = 0;
+		float ax = 0, ay = 0;
+		if (Length(t.arrow.dir) > .01f && onScreen(t.arrow.at, 70, x, y) &&
+		    DevourScreen(ctx, t.arrow.at + t.arrow.dir * 10, ax, ay) && std::hypot(ax - x, ay - y) > 1) {
+			// 曲がり角の目印: 曲がる向き (画面の上で見た向き) を指して、その向きへぽよぽよ揺れる
+			const float length = std::hypot(ax - x, ay - y), dx = (ax - x) / length, dy = (ay - y) / length;
+			pointer(ui, x + dx * bob, y + dy * bob, dx, dy, 40);
+		} else if (Length(t.arrow.dir) <= .01f && onScreen(t.arrow.at, 70, x, y)) {
+			// 目標の真上: 下を向いて、ぽよぽよ上下に揺れる
+			pointer(ui, x, y - 14 - bob, 0, 1, 34);
+		} else {
+			// 画面の外: カメラから見た向き (後ろなら左右のどちらか) を画面の端に出す
+			using namespace DirectX;
+			XMFLOAT3 view;
+			XMStoreFloat3(
+			    &view,
+			    XMVector3TransformCoord(XMVectorSet(t.arrow.at.x, t.arrow.at.y, t.arrow.at.z, 1), ctx.camera->View()));
+			// (後ろの物は、上下ではなく左右のどちらへ振り向けばいいかだけを、左右の端の中ほどで見せる)
+			float dx = view.x, dy = view.z < 0 ? 0.f : -view.y * .5f;
+			if (view.z < 0 && std::abs(dx) < .001f)
+				dx = 1;
+			const float length = std::sqrt(dx * dx + dy * dy);
+			if (length > .0001f) {
+				dx /= length;
+				dy /= length;
+				// 画面の端の内側。下は巻尺と大きさの札にかからない所まで
+				const float margin = 64, upper = 150, lower = 560, push = bob * .8f,
+				            reach = std::min(
+				                (640 - margin) / std::max(std::abs(dx), .001f),
+				                (dy < 0 ? 360 - upper : lower - 360) / std::max(std::abs(dy), .001f));
+				pointer(ui, 640 + dx * (reach + push), 360 + dy * (reach + push), dx, dy, 40);
+			}
+		}
+	}
+	if (t.sparkle.alpha > 0) {
+		float x = 0, y = 0;
+		if (onScreen(t.sparkle.at, 20, x, y)) {
+			// キラッ: 縦横の長い光と斜めの短い光が、ふくらんではしぼむ
+			UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
+			ui.MultiplyAlpha(t.sparkle.alpha);
+			const float beat = .5f + .5f * std::sin(t.sparkle.age * 7.f), size = 10 + 12 * beat;
+			const Engine::Vector4 glow{1, .97f, .7f, .9f}, core{1, 1, 1, 1};
+			ui.Line(x - size, y, x + size, y, 3 + 2 * beat, glow);
+			ui.Line(x, y - size * 1.3f, x, y + size * 1.3f, 3 + 2 * beat, glow);
+			ui.Line(x - size * .45f, y - size * .45f, x + size * .45f, y + size * .45f, 2, core);
+			ui.Line(x - size * .45f, y + size * .45f, x + size * .45f, y - size * .45f, 2, core);
+		}
+	}
+	if (t.key.alpha > 0) {
+		float x = 0, y = 0;
+		if (onScreen(t.key.at, 60, x, y)) {
+			// 最後の手段: 収納ケースの上に移動のキーの絵だけを出す (三角の少し上)
+			UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
+			ui.MultiplyAlpha(t.key.alpha);
+			const bool pad = UI::UsingPad();
+			const float size = 44, w = S::KeyChipWidth(ui, S::KeyMove, size, pad);
+			S::KeyChip(ui, S::KeyMove, x - w * .5f, y - 120, size, pad);
+		}
 	}
 }
 } // namespace Game

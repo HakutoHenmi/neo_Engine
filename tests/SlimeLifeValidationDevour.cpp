@@ -895,6 +895,14 @@ void SlimeLifeValidationScene::Update() {
 		UpdateRoomVacuum();
 		return;
 	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-under-bed")) {
+		UpdateUnderBed();
+		return;
+	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-exit-gate")) {
+		UpdateExitGate();
+		return;
+	}
 	if (wcsstr(GetCommandLineW(), L"--slime-life-tutorial-shot")) {
 		UpdateTutorialShot();
 		return;

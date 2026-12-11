@@ -8,6 +8,10 @@ bool& CraftScreenOpen() {
 	static bool open = false;
 	return open;
 }
+bool& ExitAskOpen() {
+	static bool open = false;
+	return open;
+}
 
 const char* CraftPartRole(int part) {
 	static constexpr const char* names[] = {"本体", "材料", "材料"};

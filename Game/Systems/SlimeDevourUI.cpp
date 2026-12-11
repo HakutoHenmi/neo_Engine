@@ -132,8 +132,12 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 		hud.rank = rank ? DevourRankName(stage, rank) : "";
 		hud.cm = cm;
 		hud.shownCm = devourHudCm_;
-		hud.time = devourClock_.left;
+		// (門で流れ込んでいる間は、流れ込んだ分だけ減って見える)
+		hud.time = devourClock_.left * (1 - std::clamp(exitPour_, 0.f, 1.f));
+		hud.pouring = exitPour_ > 0;
 		hud.timeTotal = devourClock_.total;
+		// (武器づくりへ進めるステージでは、残り 30 秒で自動で進むので、その 30 秒を輪の上で赤く分ける)
+		hud.timeZone = BattleEnabled() && !LabGimmicks() ? Chrono::ChallengeAutoAt : 0.f;
 		hud.pulse = devourSizePulse_;
 		// ランクの知らせ: 残りの割合と、添える次の目標。チュートリアルの札と重なるので、その間は出さない
 		hud.flash =
@@ -166,7 +170,8 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 		// 次に飲める壁と門
 		for (float gate : stage.gates)
 			if (cm < gate) {
-				hud.flags.insert(hud.flags.begin(), {gate, "段差 " + DevourSizeText(gate), false});
+				hud.flags.insert(
+				    hud.flags.begin(), {gate, "段差 " + DevourSizeText(gate), false, DevourTutorialFlagKick()});
 				break;
 			}
 		if (bestMass > 0 && body.mass <= bestMass) {

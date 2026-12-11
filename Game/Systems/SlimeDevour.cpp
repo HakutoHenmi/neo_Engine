@@ -602,7 +602,10 @@ void ChronoSystem::DevourBump(entt::registry& r, Player& p, GameContext& ctx, V 
 	if (devourBumpCool_ > 0 || body.mass <= 0)
 		return;
 	const float scale = LifeScale(body.mass);
-	// 1 回目は「ゴチン」と止まるだけ。少しの間にもう一度ぶつかると小さくなる
+	// 1 回目は「ゴチン」と止まるだけ。少しの間にもう一度ぶつかると小さくなる。
+	// ベッドの下のチュートリアルでは、まだ飲めない積み木に何度ぶつかっても縮まない (弾かれて「大きさが足りない」と分かるだけ)
+	if (DevourTutorialGrowing())
+		devourBumpMemory_ = 0;
 	if (devourBumpMemory_ <= 0) {
 		devourBumpMemory_ = DevourBumpMemory;
 		devourBumpCool_ = .5f;

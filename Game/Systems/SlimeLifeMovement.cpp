@@ -52,8 +52,16 @@ LifeMovement ChronoSystem::IntegrateLifeMovement(
 	if (devour_ && !hopping) {
 		V move = next - old;
 		move.y = 0;
+		// 壁や段差の縁で止められて動けないときは、押している向きで調べる
+		if (Length(move) <= .001f) {
+			move = wish;
+			move.y = 0;
+		}
 		if (Length(move) > .001f) {
-			const float reach = LifeRadii(body, life_.recipe).x * .6f;
+			// 体の前の端で調べる。通れる範囲で止める距離 (体の幅の 0.7 倍) より手前しか見ないと、
+			// 体が前後に伸びて大きいときに段差の手前で止まったまま縁が見つからず、跳べなくなる
+			const V radii = LifeRadii(body, life_.recipe);
+			const float reach = std::max(radii.x * .6f, std::max(radii.x, radii.z) * .7f + 1);
 			const V probe = next + Unit(move) * reach;
 			float edge = InkGround(probe);
 			// (坂の町の石段は、段ではなくまっすぐな坂として上る。体の前の端までに坂が上がる分は段差に数えない。
@@ -76,7 +84,11 @@ LifeMovement ChronoSystem::IntegrateLifeMovement(
 		V landing = old + pushDir * reach;
 		landing.y = old.y + DevourStepHeight(body.mass);
 		float top = InkGround(landing);
-		if (devourStepPush_ >= DevourStepHold && top - floor <= DevourStepHeight(body.mass) &&
+		// ベッドの下のチュートリアルの間は、巻尺の段差の旗 (8cm) に届くまで収納ケースを越えさせない
+		// (跳べる高さは体の半径の 2 倍なので、旗より少し小さい 7cm でも越えられてしまう)
+		const bool waitFlag =
+		    DevourTutorialGrowing() && DevourSizeCm(CurrentDevourStage(), body.mass) + 1e-3f < DevourTutorialGoal();
+		if (!waitFlag && devourStepPush_ >= DevourStepHold && top - floor <= DevourStepHeight(body.mass) &&
 		    DevourWalkable(landing, radius * .7f)) {
 			devourStepPush_ = 0;
 			landing.y = top + 1.25f;
@@ -657,8 +669,10 @@ void ChronoSystem::UpdateSlimeLife(entt::registry& r, Player& p, GameContext& ct
 		yaw_ += ctx.input->GetMouseDeltaX() * .0025f + y;
 		pitch_ = std::clamp(pitch_ + ctx.input->GetMouseDeltaY() * .0025f + x, -.7f, .85f);
 	}
-	if (devour_)
+	if (devour_) {
 		TickDevourTutorial(r, dt, !control || control->intro);
+		TickExitGates(r, dt);
+	}
 	// 右スティックの押し込みで、カメラを体の後ろへ向け直す
 	if (!control && UI::PadPressed(XINPUT_GAMEPAD_RIGHT_THUMB)) {
 		V facing = body.forward;

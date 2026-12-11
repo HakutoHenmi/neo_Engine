@@ -101,19 +101,28 @@ inline constexpr UI::Rect kAutoButton{770, 648, 180, 52}, kGoButton{966, 648, 27
 // 作る画面の操作のキー (左下の案内・右下のボタン・初めての説明で同じ絵を出す。UpdateWeaponCraft の入力と合わせる)
 inline const UI::Scale::InputKey kKeyAdd{"mouse_left,keyboard_enter", "xbox_button_a"},
     kKeyRemove{"mouse_right,keyboard_backspace", "xbox_button_b"}, kKeyAuto{"keyboard_r", "xbox_button_y"},
-    kKeyDecide{"keyboard_space", "xbox_lb,xbox_rb"}, kKeyBoost{"keyboard_arrows_horizontal", "xbox_dpad_horizontal"},
+    kKeyDecide{"keyboard_space", "xbox_button_x"}, kKeyBoost{"keyboard_arrows_horizontal", "xbox_dpad_horizontal"},
     kKeyRow{"keyboard_arrows_vertical", "xbox_dpad_vertical"}, kKeySkip{"mouse_left,keyboard_enter", "xbox_button_a"},
-    kKeyFilter{"keyboard_tab", "xbox_button_x"};
-// パッドの「決定」「挑戦」: LB と RB の同時押し (START はポーズを開くので使わない)。
-// 片方を押した瞬間に、もう片方も押していれば決める
-inline bool PadBothShoulders() {
-	auto* in = Engine::Input::GetInstance();
-	constexpr uint32_t lb = XINPUT_GAMEPAD_LEFT_SHOULDER, rb = XINPUT_GAMEPAD_RIGHT_SHOULDER;
-	return in && in->PadDown(lb) && in->PadDown(rb) && in->PadTrigger(lb | rb);
-}
-// パッドで遊んでいるときに、決定のキーに添える押し方
+    kKeyFilter{"keyboard_tab", "xbox_lb,xbox_rb"}, kKeyTraitPrev{"keyboard_q", "xbox_lb"},
+    kKeyTraitNext{"keyboard_e", "xbox_rb"};
+// パッドで遊んでいるときに、決定のキーに添える押し方 (今は X の 1 回押しなので無し)
 inline std::string DecideHow() {
-	return UI::UsingPad() ? "同時押し" : "";
+	return "";
+}
+// 性質を順に切り替える: E・Tab・RB で次、Q・LB で前 (最後の次・最初の前は「無し」= -1)。
+// clickBack・clickNext は、性質の並びの両端のキーの絵をクリックしたとき
+inline int CraftStepTrait(const std::vector<int>& list, int now, bool clickBack = false, bool clickNext = false) {
+	if (list.empty())
+		return -1;
+	const bool next = clickNext || UI::Pressed(DIK_TAB) || UI::Pressed(DIK_E) ||
+	                  UI::PadPressed(XINPUT_GAMEPAD_RIGHT_SHOULDER),
+	           back = clickBack || UI::Pressed(DIK_Q) || UI::PadPressed(XINPUT_GAMEPAD_LEFT_SHOULDER);
+	const auto at = std::find(list.begin(), list.end(), now);
+	if (next)
+		return at == list.end() ? list.front() : at + 1 == list.end() ? -1 : *(at + 1);
+	if (back)
+		return at == list.end() ? list.back() : at == list.begin() ? -1 : *(at - 1);
+	return now;
 }
 // 操作の案内を横に並べる (キーの絵・押し方・名前)。右の端の X を返す
 inline float CraftPrompts(UI::Canvas& ui, const std::vector<UI::Scale::Prompt>& prompts, float x, float y, float size) {
@@ -125,10 +134,9 @@ inline float CraftPrompts(UI::Canvas& ui, const std::vector<UI::Scale::Prompt>& 
 	}
 	return x;
 }
-// 初めての説明のページの数 (材料選び・割り振り)
-inline constexpr int kCraftCoachPages = 4, kBoostCoachPages = 2;
-// 説明の 2 ページ目の例の材料 (性質が全部混ざる例: 貫通・速い + 転がる・重い + 追尾)
-inline constexpr const char* kCraftExample[] = {"enpitsu", "bowling_ball", "kami_hikoki"};
+// 文字を使わない誘導: 入れた cm の玉が行へ飛ぶ秒・性質の印が枠から札へ飛ぶ秒と、着いて弾む秒・
+// 手が止まって「おまかせ」が揺れ始める秒
+inline constexpr float kCraftFlightTime = .8f, kTraitFlyTime = .4f, kTraitBounceTime = .35f, kCraftIdleNudge = 8;
 // 性質の色 (札の性質の印)
 inline Engine::Vector4 TraitColor(int t) {
 	static constexpr Engine::Vector4 c[] = {
@@ -180,9 +188,13 @@ template<class State> std::vector<int> CraftFilterTraits(const State& c) {
 			}
 	return out;
 }
-inline constexpr float kFilterX = 270, kFilterY = 138, kFilterSize = 24, kFilterStep = 26;
+// (並びの両端に、前と次の性質へ切り替えるキーの絵を置く: 左は「集めた物」の右、右は最後の印の右)
+inline constexpr float kFilterX = 190, kFilterY = 138, kFilterSize = 24, kFilterStep = 26;
 inline UI::Rect CraftFilterChip(int i) {
 	return {kFilterX + float(i) * kFilterStep, kFilterY, kFilterSize, kFilterSize};
+}
+inline UI::Rect CraftFilterKey(bool next, int count) {
+	return {next ? kFilterX + float(count) * kFilterStep + 6 : kFilterX - 32, kFilterY - 1, 26, 26};
 }
 
 // 材料 1 つの点 (袋の物の大きさの平均)

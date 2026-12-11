@@ -13,8 +13,13 @@ namespace {
 constexpr float kBedFrameBottom = 29;
 // 和室の入口
 constexpr float kDoors[][2] = {{20, 80}, {220, 280}};
-// ベッドの下を囲む本の壁: 前の列 (出口の収納ケースの左) と右の列。飲めず、跳び越えもできない
-constexpr CityRect kBookWalls[] = {{-300, -192, Chrono::RoomExitX0, -180}, {-72, -300, -60, -192}};
+// ベッドの下を囲む本の壁: 前の列 (出口の収納ケースの左) と右の列。飲めず、跳び越えもできない。
+// 3 つ目は左の端の通路を仕切る本の列 (Chrono::RoomTutorialPartition*)。奥だけが開いていて、通路をまっすぐ奥まで進み、
+// 突き当たりで向きを変えないと先へ行けない
+constexpr CityRect kBookWalls[] = {
+    {-300, -192, Chrono::RoomExitX0, -180},
+    {-72, -300, -60, -192},
+    {Chrono::RoomTutorialPartitionX0, Chrono::RoomTutorialPartitionZ0, Chrono::RoomTutorialPartitionX0 + 12, -192}};
 // 飲めない家具の足元: おもちゃ箱・椅子・本棚・間の壁・ベッドの下の本の壁
 const std::vector<CityRect>& RoomLots() {
 	static const std::vector<CityRect> lots{
@@ -25,7 +30,8 @@ const std::vector<CityRect>& RoomLots() {
 	    {kDoors[0][1], kWallZ, kDoors[1][0], kWallZ + kWallDepth},
 	    {kDoors[1][1], kWallZ, 300, kWallZ + kWallDepth},
 	    kBookWalls[0],
-	    kBookWalls[1]};
+	    kBookWalls[1],
+	    kBookWalls[2]};
 	return lots;
 }
 } // namespace
@@ -589,6 +595,10 @@ bool ChronoSystem::GimmickClear(V at, float margin) const {
 	for (const auto& sign : gimmickSigns_)
 		if (Length(flat(at - sign)) < 14 + margin)
 			return true;
+	// 武器づくりへの門のまわり (くぐる所と台の上に物を置かない)
+	for (const auto& gate : exitGates_)
+		if (Length(flat(at - gate.at)) < Chrono::RoomExitGateOpen * .5f + Chrono::RoomExitGateBlock + 8 + margin)
+			return true;
 	// 輪の中と、種類ごとの範囲 (道・台・着地点など。DevourGimmickKinds.cpp の各ギミックの KeepsClear)
 	for (const auto& g : gimmicks_) {
 		V d = flat(at - g.at);
@@ -603,6 +613,63 @@ bool ChronoSystem::GimmickClear(V at, float margin) const {
 void ChronoSystem::BuildRoomGround(CityBuilder& city) {
 	const float h = Chrono::DevourStages()[size_t(devourStage_)].half;
 	city.Polygon(CityWood, {{-h, -1, -h}, {h, -1, -h}, {h, -1, h}, {-h, -1, h}}, {0, 1, 0});
+}
+// 武器づくりへの門: 色とりどりの積み木で柱と横木と上の段を組み、口を白い積み木でふさぐ。柱と口は通れない敷地にする
+void ChronoSystem::BuildExitGates(entt::registry& r) {
+	using namespace Chrono;
+	exitGates_.clear();
+	exitGatesOpen_ = false;
+	exitGatesAge_ = exitPour_ = 0;
+	exitFade_ = -1;
+	exitAsk_ = -1;
+	exitCut_ = -1;
+	gateEatenFrom_ = 0;
+	exitArrowQuiet_ = 0;
+	exitAskForced_ = -1;
+	exitDeclined_ = false;
+	exitGateIn_ = -1;
+	const Engine::Vector4 colors[] = {kRed, kYellow, kGreen, kBlue};
+	const float B = RoomExitGateBlock, W = RoomExitGateOpen, H = RoomExitGateHeight, scale = LowScaleFor("tsumiki", B);
+	int color = 0;
+	for (const auto& spot : RoomExitGates) {
+		ExitGate g;
+		g.at = spot.at;
+		g.across = spot.alongX ? V{0, 0, 1} : V{1, 0, 0};
+		g.through = spot.alongX ? V{1, 0, 0} : V{0, 0, 1};
+		auto block = [&](float u, float y, Engine::Vector4 tint) {
+			return LowProp(r, "tsumiki", g.at + g.across * u + V{0, y, 0}, scale, 0, 0, tint);
+		};
+		// 柱 (H / B 段ずつ)・柱から柱までの横木 (7 個)・上の段 (3 個)
+		const int rows = int(std::round(H / B));
+		for (int side = -1; side <= 1; side += 2)
+			for (int i = 0; i < rows; ++i)
+				block(float(side) * (W + B) * .5f, B * float(i), colors[size_t(color++) % 4]);
+		for (int i = 0; i < 7; ++i)
+			block(-(W + B) * .5f + (W + B) * float(i) / 6, H, colors[size_t(color++) % 4]);
+		for (int i = -1; i <= 1; ++i)
+			block(B * float(i), H + B, colors[size_t(color++) % 4]);
+		// 口をふさぐ白い積み木 (横 6 × 縦 rows。口の幅にちょうど並べる)
+		const float plug = W / 6, plugScale = LowScaleFor("tsumiki", plug * .97f);
+		for (int y = 0; y < rows; ++y)
+			for (int i = 0; i < 6; ++i) {
+				const V at = g.at + g.across * (plug * (float(i) - 2.5f)) + V{0, H * float(y) / float(rows), 0};
+				g.plugs.push_back(LowProp(r, "tsumiki", at, plugScale, 0, 0, kPlain));
+				g.from.push_back(at);
+				g.velocity.push_back({});
+			}
+		// 敷地: 2 本の柱と、ふさいでいる口
+		auto rect = [&](V center, float acrossHalf, float throughHalf) {
+			const V half = g.across * acrossHalf + g.through * throughHalf;
+			return CityRect{
+			    center.x - std::abs(half.x), center.z - std::abs(half.z), center.x + std::abs(half.x),
+			    center.z + std::abs(half.z)};
+		};
+		for (int side = -1; side <= 1; side += 2)
+			stageLots_.push_back({rect(g.at + g.across * (float(side) * (W + B) * .5f), B * .5f, B * .5f), H});
+		stageLots_.push_back({rect(g.at, W * .5f, 3), H});
+		g.plugLot = stageLots_.size() - 1;
+		exitGates_.push_back(std::move(g));
+	}
 }
 // 部屋の家具・小物・変形アイテム
 void ChronoSystem::BuildRoomStage(entt::registry& r, const StageTools& tools) {
@@ -771,12 +838,26 @@ void ChronoSystem::BuildRoomStage(entt::registry& r, const StageTools& tools) {
 			}
 		}
 	}
+	// ベッドの下の曲がり角をふさぐ半透明の壁 (チュートリアルで通路の物をすべて飲むと開く)。網目に透かして向こうを見せる。
+	// チュートリアルをしないときは最初のフレームで開く (TickDevourTutorial)
+	{
+		const auto& g = Chrono::RoomTutorialGate;
+		roomGate_ =
+		    boxes("tutorial_gate", {{V{g.x0, 0, g.z0}, V{g.x1, kBedFrameBottom - 1, g.z1}}}, {.55f, .85f, 1, 1});
+		r.emplace<ColorComponent>(roomGate_).color = {1, 1, 1, -.5f};
+		stageLots_.push_back({g, kBedFrameBottom});
+		roomGateLot_ = stageLots_.size() - 1;
+		roomGateOpen_ = false;
+		roomGateFade_ = 1;
+	}
+	// 武器づくりへの門 (積み木のアーチ)
+	BuildExitGates(r);
 	// 本棚とおもちゃ箱は上に乗れる (こぼれた液体をつたって登る)
 	stageLots_[0].top = Chrono::RoomToyboxTop;
 	stageLots_[2].top = Chrono::RoomShelfTop;
 	// ベッドの下の本の壁は、ベッドの枠の下までの高さ。その上 (本の階段のいちばん上の段からベッドへ乗り移る所) では止めない。
 	// 高さを決めないと上限が無い壁になり、階段の上からベッドへ進めなかった
-	stageLots_[6].top = stageLots_[7].top = kBedFrameBottom;
+	stageLots_[6].top = stageLots_[7].top = stageLots_[8].top = kBedFrameBottom;
 	BuildRoomGimmicks(r);
 	BuildRoomSets(r);
 	// 天井・窓・照明: 部屋の中から照らす

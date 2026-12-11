@@ -497,7 +497,7 @@ void HudTape(Canvas& ui, float now, float reveal) {
 		}
 }
 
-void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts) {
+void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts, float zone) {
 	constexpr float pi = 3.14159265f, full = 2 * pi;
 	struct Stop {
 		float at;
@@ -583,9 +583,16 @@ void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age
 	// 影と中の丸 (残り 10 秒からは赤に白い字)
 	ui.Dot(cx + 4, cy + 6, outer + line + 2, {0, 0, 0, .35f});
 	ui.Dot(cx, cy, inner + 2, hurry ? Red : Engine::Vector4{.99f, .97f, .925f, 1});
-	// 下地と残りの弧、外と内の墨の縁
-	stroke(0, full, radius, width, {.84f, .82f, .77f, 1});
-	stroke(full * (1 - share), full, radius, width, color);
+	// 下地と残りの弧、外と内の墨の縁。終わりの zone 秒は、下地を薄い赤・残りの弧を赤にして、境目に墨の線を引く
+	const float zoneAt = total > 0 && zone > 0 ? full * (1 - Clamp01(zone / total)) : full, from = full * (1 - share);
+	stroke(0, zoneAt, radius, width, {.84f, .82f, .77f, 1});
+	stroke(zoneAt, full, radius, width, {.94f, .74f, .7f, 1});
+	stroke(from, std::max(from, zoneAt), radius, width, color);
+	stroke(std::max(from, zoneAt), full, radius, width, {.86f, .22f, .18f, 1});
+	if (zoneAt < full)
+		ui.Line(
+		    cx + std::sin(zoneAt) * (inner - line), cy - std::cos(zoneAt) * (inner - line),
+		    cx + std::sin(zoneAt) * (outer + line), cy - std::cos(zoneAt) * (outer + line), 3.5f * scale, Black);
 	stroke(0, full, outer + line * .5f, line, Black);
 	stroke(0, full, inner - line * .5f, line, Black);
 	// 残り 1 分: 円の下に「のこり1分！」の札を少しの間出す (出入りは大きさで見せる)
@@ -633,11 +640,14 @@ void Hud(Canvas& ui, const HudView& view) {
 			    }))
 				continue;
 			placed.push_back({at, at + w});
-			const auto color = flag->red ? Red : Black;
+			const auto color = flag->red || flag->kick > 0 ? Red : Black;
+			// 揺れ: 跳ね上がって左右に震える
+			const float kick = Clamp01(flag->kick), lift = 16 * kick * kick, shake = 5 * kick * std::sin(view.age * 45),
+			            fy = y - lift;
 			if (at == x)
-				ui.Fill({x - 1.5f, y, 3, HudTapeHeight + 40}, color);
-			Plate(ui, {at, y, w, 34}, color, 2, 3);
-			ui.TextMid(flag->label, at + 11, y + 17, size, flag->red ? White : Yellow, font);
+				ui.Fill({x - 1.5f, fy, 3, HudTapeHeight + 40 + lift}, color);
+			Plate(ui, {at + shake, fy, w, 34}, color, 2, 3);
+			ui.TextMid(flag->label, at + 11 + shake, fy + 17, size, flag->red ? White : Yellow, font);
 		}
 	}
 	// 左下: 大きさの札。右の端が巻尺の読み取りの線になる
@@ -651,7 +661,13 @@ void Hud(Canvas& ui, const HudView& view) {
 		ui.Text(items, block.x + block.w - 14 - ui.Width(items, 22, Jp), block.y + 3, 22, Black, Jp);
 	}
 	{
-		const std::string value = SizeText(view.cm);
+		// 大きな数字は小数点以下 2 桁まで (小さい物を 1 つ飲んでも数字が動いて見える)。切り捨てて、目標の値に届いたときだけその値を出す
+		std::string value = SizeText(view.cm);
+		if (view.cm < 100) {
+			char text[32];
+			snprintf(text, sizeof(text), "%.2f cm", std::floor(view.cm * 100 + 1e-3f) / 100);
+			value = text;
+		}
 		const auto space = value.find(' ');
 		const std::string number = value.substr(0, space),
 		                  unit = space == std::string::npos ? "" : value.substr(space + 1);
@@ -708,7 +724,9 @@ void Hud(Canvas& ui, const HudView& view) {
 	}
 	// 右上: 残り時間の円ゲージ (チャレンジと同じ)
 	if (!view.hideTime)
-		TimeDial(ui, TimeDialCornerX + 340 * dx, TimeDialCornerY, view.time, view.timeTotal, view.age);
+		TimeDial(
+		    ui, TimeDialCornerX + 340 * dx, TimeDialCornerY, view.time, view.timeTotal, view.age, !view.pouring,
+		    view.timeZone);
 	// 右下: このステージの変形アイテム
 	if (view.item) {
 		const float w = 232, x = 1280 - HudMargin - w + 300 * dx, top = 562;

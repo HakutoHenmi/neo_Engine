@@ -13,7 +13,7 @@ namespace Game {
 
 // 戦闘を使うか: 従来の進行を確かめる自動テストと計測では、時間切れからそのまま結果画面へ進む
 bool ChronoSystem::BattleEnabled() {
-	if (HasArg(L"--devour-battle") || QuickChallenge().active || DebugLab().active)
+	if (HasArg(L"--devour-battle") || HasArg(L"--slime-life-exit-gate") || QuickChallenge().active || DebugLab().active)
 		return true;
 	return !HasArg(L"--slime-life-smoke") && !HasArg(L"--load-profile-auto");
 }
