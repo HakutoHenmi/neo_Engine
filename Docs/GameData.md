@@ -13,6 +13,7 @@ JSON を書き換えて起動し直すだけで反映され、コードを直す
 | --- | --- | --- |
 | `game.json` | 最初のシーン、本編のシーンファイル、予備のシーン、ログのファイル名、コマンドライン引数とシーンの対応 | [`Game/Data/GameConfig.h`](../Game/Data/GameConfig.h), [`Game/main.cpp`](../Game/main.cpp) |
 | `city_stage.json` | 街の床の配置、門の体力、敵 8 種の能力と名前、8 段階の題名・目標・出現位置 | [`Game/Chrono/CityStageRules.h`](../Game/Chrono/CityStageRules.h) |
+| `room_stage.json` | 部屋 (ステージ 1) の家具・1 つずつ置く小物・転がったみかん・床の間の置物・明かり ([ExternalDataReview.md](ExternalDataReview.md)) | [`Game/Chrono/RoomStageData.h`](../Game/Chrono/RoomStageData.h) |
 | `roguelite.json` | 強化カード 18 枚、系統と相乗効果、経験値の曲線、希少度ごとの出やすさ | [`Game/Chrono/RogueliteRules.h`](../Game/Chrono/RogueliteRules.h) |
 | `ui_text.json` | タイトル・セレクト・結果・ポーズ・グラフィック設定・強化画面の文字 | [`Game/UI/GameUI.h`](../Game/UI/GameUI.h) の `UI::Str("区切り.項目")` |
 | `loading.json` | ロード画面のチュートリアル 6 ページ、読み込み中の文、起動画面の説明文 | [`Game/UI/LoadingUI.h`](../Game/UI/LoadingUI.h) |

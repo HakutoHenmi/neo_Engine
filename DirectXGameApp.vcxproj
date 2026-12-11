@@ -274,6 +274,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClCompile Include="Game\Chrono\SlimeSignalRules.cpp" />
     <ClCompile Include="Game\Chrono\SlimeTentacleRules.cpp" />
     <ClCompile Include="Game\Chrono\SlimeWeaponRules.cpp" />
+    <ClCompile Include="Game\Chrono\RoomStageData.cpp" />
     <ClCompile Include="Game\Chrono\SlopeTownRules.cpp" />
     <ClCompile Include="Game\Chrono\SwarmRules.cpp" />
     <ClCompile Include="Game\Chrono\WeaponCraftRules.cpp" />
@@ -409,6 +410,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClInclude Include="tests\ChallengeCaptureScene.h" />
     <ClInclude Include="Game\Chrono\RoomRules.h" />
     <ClInclude Include="Game\Systems\CityBuilder.h" />
+    <ClInclude Include="Game\Chrono\RoomStageData.h" />
     <ClInclude Include="Game\Chrono\SlopeTownRules.h" />
     <ClInclude Include="Game\Chrono\DevourAnimation.h" />
     <ClInclude Include="Game\Chrono\SlimeLifeRules.h" />

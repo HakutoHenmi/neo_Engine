@@ -142,6 +142,14 @@ PowerShell で、リポジトリのフォルダーから実行します。
 - [Docs/TDEngine_Technical_Manual.md](Docs/TDEngine_Technical_Manual.md):エンジンの内部構造
 - [Docs/GameData.md](Docs/GameData.md):JSON データの一覧と編集方法
 
+## 調整データの外部ファイル化
+
+確認課題 02_02「調整データの外部ファイル化」の対応です。ステージの配置・敵の出現・調整値は `Resources/Data/` の JSON にあり、
+書き換えて起動し直すだけで反映されます。
+
+- 一覧: [Docs/GameData.md](Docs/GameData.md)
+- 今回の対応 (部屋のステージの配置と明かりを `room_stage.json` へ): [Docs/ExternalDataReview.md](Docs/ExternalDataReview.md)
+
 ## クラス設計 (UML クラス図)
 
 確認課題 01_05「UML クラス図」の提出物です。シーン管理と、ゲームシーンが持つシステム群のクラス設計を
