@@ -499,6 +499,7 @@
   "Data/slime_tuning.json",
   "Data/ui_text.json",
   "Scenes/fallback.json",
+  "Data/room_stage.json",
   "Data/slope_town.json",
   "Data/slope_town_terrain.json",
   "Data/devour_stages.json",

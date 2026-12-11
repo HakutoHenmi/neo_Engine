@@ -394,6 +394,9 @@
     <ClCompile Include="Game\Chrono\SlimeWeaponRules.cpp">
       <Filter>4. Chrono（スライム本編のルール）</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Chrono\RoomStageData.cpp">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Chrono\SlopeTownRules.cpp">
       <Filter>4. Chrono（スライム本編のルール）</Filter>
     </ClCompile>
@@ -773,6 +776,9 @@
       <Filter>4. Chrono（スライム本編のルール）</Filter>
     </ClInclude>
     <ClInclude Include="Game\Systems\CityBuilder.h">
+      <Filter>4. Chrono（スライム本編のルール）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Chrono\RoomStageData.h">
       <Filter>4. Chrono（スライム本編のルール）</Filter>
     </ClInclude>
     <ClInclude Include="Game\Chrono\SlopeTownRules.h">

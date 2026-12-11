@@ -25,14 +25,24 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		for (int i = 0; i < count; ++i)
 			real(id, at + V{0, float(i) * height * kUnit * mult, 0}, float(i % 2) * .14f - .07f, fill, mult);
 	};
+	// room_stage.json の組をそのまま置く (高さは on で決める)
+	const auto& data = RoomData();
+	auto place = [&](const char* group) {
+		for (const auto& p : data.Group(group)) {
+			V at = p.at;
+			if (p.on == RoomPropOn::Top)
+				at = ground(at.x, at.z);
+			else if (p.on == RoomPropOn::Desk)
+				at.y = RoomDeskTop;
+			real(p.id, at, p.yaw, p.fill, p.mult, RoomTint(p.tint), p.tilt);
+		}
+	};
 	// こたつ: 天板にかごのみかん・急須・湯呑・リモコン。みかんは布団の上を転がって床まで落ちている
 	{
 		const V k{-120, 0, 176};
 		const float top = 42;
 		real("kotatsu", k, 0, 0);
-		real("zabuton", {-262, 0, 176}, 0, 0);
-		real("zabuton", {37, 0, 120}, 0, 0);
-		real("zabuton", {37, 0, 232}, 0, 0);
+		place("kotatsu");
 		V basket = k + V{-14, top, -12};
 		real("kago", basket, .3f, .7f, .75f);
 		for (int i = 0; i < 4; ++i) {
@@ -46,11 +56,9 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		real("remocon", k + V{-2, top, 24}, .5f, .8f);
 		real("mikan", k + V{6, top, 2}, 4, 1, mikan);
 		real("mikan", k + V{-30, top, 8}, 1, 1, mikan);
-		const float rolled[][2] = {{-60, 150}, {-40, 190}, {-78, 250}, {-170, 262}, {-196, 120}, {-150, 84},
-		                           {-52, 96},  {-14, 70},  {10, 176},  {-22, 282},  {-250, 262}, {-262, 92}};
-		for (const auto& p : rolled)
+		for (const auto& p : data.rolledMikan)
 			real("mikan", ground(p[0], p[1]), spin(), 1, mikan);
-		real("yunomi", {-24, 3.4f, 276}, .9f, .9f, .9f, kPlain, 1.5708f);
+		place("kotatsuFallen");
 	}
 	// 将棋: 盤の上は対局の途中で、駒は盤のまわりにも落ちている
 	{
@@ -58,8 +66,7 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		const float w = 21.6f, d = 23.4f, edge = 1.68f, top = RoomShogiTop, cellX = 2 * (w - edge) / 9,
 		            cellZ = 2 * (d - edge) / 9;
 		real("shogi_board", s, 0, 0);
-		real("zabuton", {170, 0, 130}, 0, 0);
-		real("zabuton", {246, 0, 190}, 0, 0);
+		place("shogi");
 		struct Piece {
 			const char* id;
 			int col, row;
@@ -90,8 +97,7 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 			real(std::string("koma_") + spilled[placed], at, spin(), 1);
 			++placed;
 		}
-		real("yunomi", {132, 0, 226}, 0, .9f, .9f);
-		real("mikan", {120, 0, 240}, 1, 1, mikan);
+		place("shogiSide");
 	}
 	// トランプ: 床に配った手札と、飛び散ったカード
 	{
@@ -108,18 +114,15 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	// 床の間: 招き猫・だるま・ティッシュ
 	// 床の間: 招き猫が寄り集まって踊り、だるまは転がって揺れている
 	{
-		const float maneki[][3] = {
-		    {288, 272, 1.1f}, {268, 262, .9f}, {282, 248, 1}, {252, 280, 1.2f}, {262, 242, .85f}};
-		for (const auto& m : maneki)
+		for (const auto& m : data.maneki)
 			AddDance(
 			    r, real("maneki", {m[0], 0, m[1]}, 3.14f + (StageNoise(++seed) - .5f) * 1.2f, .8f, m[2]),
 			    5 + StageNoise(++seed) * 2, .22f, 2.5f);
-		const float daruma[][3] = {{200, 282, 1.3f}, {178, 270, .9f}, {214, 262, 1}, {160, 284, .7f}, {226, 288, 1.1f}};
-		for (const auto& d : daruma)
+		for (const auto& d : data.daruma)
 			AddDance(
 			    r, real("daruma", {d[0], 0, d[1]}, 3.14f + (StageNoise(++seed) - .5f) * 1.6f, .8f, d[2]), 3, .2f, 0);
 	}
-	real("tissue", {86, 0, 240}, .3f, .7f);
+	place("tokonoma");
 	// 子ども部屋: 積み木の山
 	{
 		const V c{70, 0, -110};
@@ -192,20 +195,12 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		real("manga", {240 - float(i) * 12, 0, -90 + float(i) * 18}, spin(), .6f);
 	// 机の上: ノートと筆記用具。机の下には鉛筆と消しゴムが落ちている
 	{
-		const float y = RoomDeskTop;
-		real("note", {205, y, -264}, .1f, .6f);
-		real("manga", {270, y, -250}, .4f, .7f);
-		real("enpitsu", {196, y, -246}, .7f, .8f);
-		real("enpitsu", {232, y, -280}, 2.4f, .8f);
-		real("keshigomu", {222, y, -250}, 1, 1);
+		place("desk");
 		for (int i = 0; i < 8; ++i)
 			real(i % 2 ? "keshigomu" : "enpitsu", {176 + float(i) * 15, 0, -262 + float(i % 3) * 22}, spin(), .6f);
 	}
 	// ベッドの上: 枕元のぬいぐるみ・リモコン・靴下
-	real("nuigurumi", ground(-210, -214), 1.5f, .9f, .8f);
-	real("remocon", ground(-170, -236), .8f, .8f);
-	real("sock", ground(-130, -260), 2, .8f);
-	real("tissue", {280, 0, -150}, .3f, .7f);
+	place("bed");
 	// ---- 散らかし方: 遊んだ跡やこぼれた跡が分かるように、まとまりの中で向きも間隔も崩す ----
 	const auto blocked = [](size_t) { return true; };
 	// 大きな物 (ミニカー・ぬいぐるみなど) の足元と、ミニカーが走る道には小物を散らさない。

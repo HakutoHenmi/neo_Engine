@@ -1,0 +1,64 @@
+{
+  "_comment": "ステージ 1「ぼくの部屋」の配置と照明。座標は部屋の座標 (ゲームの単位、床が y=0)。yaw と tilt はラジアン。fill は吸収できる割合 (0 は飲めない)、mult は実寸に対する倍率。読むコードは Game/Chrono/RoomStageData.cpp",
+  "_groupsComment": "1 つずつ置く物の組。on: floor は書いた高さのまま、top はその場所の一番上の面 (ベッドの上など)、desk は机の天板の高さに置く。tint は plain / red / yellow / green / blue / pink / sky。組の名前はコードが置く場所の目印なので変えない",
+  "groups": {
+    "furniture": [
+      { "id": "chair", "at": [235, 0, -195], "yaw": 3.14159 },
+      { "id": "bookshelf", "at": [282, 0, -60], "yaw": -1.5708 },
+      { "id": "toybox", "at": [-232, 0, -20] },
+      { "id": "book_stairs", "at": [-180, 0, -180] },
+      { "id": "book_steps", "at": [148.4, 0, 190], "yaw": -1.5708 }
+    ],
+    "kotatsu": [
+      { "id": "zabuton", "at": [-262, 0, 176] },
+      { "id": "zabuton", "at": [37, 0, 120] },
+      { "id": "zabuton", "at": [37, 0, 232] }
+    ],
+    "kotatsuFallen": [
+      { "id": "yunomi", "at": [-24, 3.4, 276], "yaw": 0.9, "fill": 0.9, "mult": 0.9, "tilt": 1.5708 }
+    ],
+    "shogi": [
+      { "id": "zabuton", "at": [170, 0, 130] },
+      { "id": "zabuton", "at": [246, 0, 190] }
+    ],
+    "shogiSide": [
+      { "id": "yunomi", "at": [132, 0, 226], "fill": 0.9, "mult": 0.9 },
+      { "id": "mikan", "at": [120, 0, 240], "yaw": 1, "fill": 1, "mult": 0.7 }
+    ],
+    "tokonoma": [
+      { "id": "tissue", "at": [86, 0, 240], "yaw": 0.3, "fill": 0.7 }
+    ],
+    "desk": [
+      { "id": "note", "at": [205, 0, -264], "yaw": 0.1, "fill": 0.6, "on": "desk" },
+      { "id": "manga", "at": [270, 0, -250], "yaw": 0.4, "fill": 0.7, "on": "desk" },
+      { "id": "enpitsu", "at": [196, 0, -246], "yaw": 0.7, "fill": 0.8, "on": "desk" },
+      { "id": "enpitsu", "at": [232, 0, -280], "yaw": 2.4, "fill": 0.8, "on": "desk" },
+      { "id": "keshigomu", "at": [222, 0, -250], "yaw": 1, "fill": 1, "on": "desk" }
+    ],
+    "bed": [
+      { "id": "nuigurumi", "at": [-210, 0, -214], "yaw": 1.5, "fill": 0.9, "mult": 0.8, "on": "top" },
+      { "id": "remocon", "at": [-170, 0, -236], "yaw": 0.8, "fill": 0.8, "on": "top" },
+      { "id": "sock", "at": [-130, 0, -260], "yaw": 2, "fill": 0.8, "on": "top" },
+      { "id": "tissue", "at": [280, 0, -150], "yaw": 0.3, "fill": 0.7 }
+    ]
+  },
+  "_rolledMikanComment": "こたつの布団から転がり落ちたみかん [x, z]。向きはばらばら、高さはその場所の一番上の面",
+  "rolledMikan": [
+    [-60, 150], [-40, 190], [-78, 250], [-170, 262], [-196, 120], [-150, 84],
+    [-52, 96], [-14, 70], [10, 176], [-22, 282], [-250, 262], [-262, 92]
+  ],
+  "_dancersComment": "床の間で揺れて踊る置物 [x, z, 大きさの倍率]",
+  "maneki": [[288, 272, 1.1], [268, 262, 0.9], [282, 248, 1], [252, 280, 1.2], [262, 242, 0.85]],
+  "daruma": [[200, 282, 1.3], [178, 270, 0.9], [214, 262, 1], [160, 284, 0.7], [226, 288, 1.1]],
+  "_lightsComment": "部屋の明かり。points は点光源 (位置・色・強さ・届く距離)、sun は真上からの光 (角度は度)、ambient は部屋全体の明るさ",
+  "lights": {
+    "points": [
+      { "at": [40, 270, -130], "color": [1, 0.97, 0.9], "intensity": 1.6, "range": 560 },
+      { "at": [-60, 240, 176], "color": [1, 0.92, 0.78], "intensity": 1.9, "range": 600 },
+      { "at": [-190, 14, -240], "color": [0.95, 0.95, 1], "intensity": 0.9, "range": 190 },
+      { "at": [160, 170, 270], "color": [1, 0.94, 0.84], "intensity": 1.4, "range": 420 }
+    ],
+    "ambient": [1.6, 1.55, 1.45],
+    "sun": { "pitch": 82, "yaw": 20, "intensity": 0.95, "color": [1, 0.96, 0.88] }
+  }
+}

@@ -776,12 +776,9 @@ void ChronoSystem::BuildRoomStage(entt::registry& r, const StageTools& tools) {
 		o.size = {130, 6, 72};
 		AddThinOccluderParts(r, e, "desk", at, kUnit, 0);
 	}
-	real("chair", {235, 0, -195}, 3.14159f, 0);
-	real("bookshelf", {282, 0, -60}, -1.5708f, 0);
-	real("toybox", {-232, 0, -20}, .0f, 0);
-	// 本の階段・積んだ本
-	real("book_stairs", {-180, 0, -180}, 0, 0);
-	real("book_steps", {148.4f, 0, 190}, -1.5708f, 0);
+	// 椅子・本棚・おもちゃ箱・本の階段・積んだ本 (room_stage.json の furniture)
+	for (const auto& p : RoomData().Group("furniture"))
+		real(p.id, p.at, p.yaw, p.fill, p.mult, RoomTint(p.tint), p.tilt);
 	// ベッドの下の出口: ベッドの下から見て前の列の右端に収納ケースを 1 つだけ置く (飲めない。8cm まで育つと段差ジャンプで越えられる)
 	{
 		const V at{(Chrono::RoomExitX0 - 60) * .5f, 0, -186};
@@ -909,19 +906,19 @@ void ChronoSystem::BuildRoomStage(entt::registry& r, const StageTools& tools) {
 			p.intensity = intensity;
 			p.range = range;
 		};
-		lamp({40, 270, -130}, {1, .97f, .9f}, 1.6f, 560);
-		lamp({-60, 240, 176}, {1, .92f, .78f}, 1.9f, 600);
-		lamp({-190, 14, -240}, {.95f, .95f, 1}, .9f, 190);
-		lamp({160, 170, 270}, {1, .94f, .84f}, 1.4f, 420);
+		// 明かりの位置・色・強さは room_stage.json の lights
+		const auto& data = RoomData();
+		for (const auto& l : data.lights)
+			lamp(l.at, {l.color[0], l.color[1], l.color[2]}, l.intensity, l.range);
 		// 太陽の代わりに、真上からの光で物の足元に影を落とす。部屋全体は明るめにする
-		render->SetAmbientColor({1.6f, 1.55f, 1.45f});
+		render->SetAmbientColor({data.ambient[0], data.ambient[1], data.ambient[2]});
 		for (auto e : r.view<NameComponent, TransformComponent, DirectionalLightComponent>())
 			if (r.get<NameComponent>(e).name == "Sun") {
 				r.get<TransformComponent>(e).rotate = {
-				    DirectX::XMConvertToRadians(82.f), DirectX::XMConvertToRadians(20.f), 0};
+				    DirectX::XMConvertToRadians(data.sun.pitch), DirectX::XMConvertToRadians(data.sun.yaw), 0};
 				auto& sun = r.get<DirectionalLightComponent>(e);
-				sun.intensity = .95f;
-				sun.color = {1, .96f, .88f};
+				sun.intensity = data.sun.intensity;
+				sun.color = {data.sun.color[0], data.sun.color[1], data.sun.color[2]};
 			}
 	}
 	BuildStageItem(r, tools);
