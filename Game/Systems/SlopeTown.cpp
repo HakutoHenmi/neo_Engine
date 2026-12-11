@@ -67,6 +67,20 @@ void ChronoSystem::BuildSlopeTown(entt::registry& r, const StageTools& tools) {
 	lowFeet_ = true;
 	render->SetAmbientColor(kAmbient);
 	stageLots_.clear();
+	roomGateLot_ = SIZE_MAX;
+	roomGate_ = entt::null;
+	roomGateOpen_ = true;
+	exitGates_.clear();
+	exitGatesOpen_ = false;
+	exitPour_ = 0;
+	exitFade_ = -1;
+	exitAsk_ = -1;
+	exitCut_ = -1;
+	gateEatenFrom_ = 0;
+	exitArrowQuiet_ = 0;
+	exitAskForced_ = -1;
+	exitDeclined_ = false;
+	exitGateIn_ = -1;
 	gimmickSigns_.clear();
 	devourBuildingParts_.clear();
 	// ---- 地面: 色の名前ごとに 1 つのメッシュへまとめる ----

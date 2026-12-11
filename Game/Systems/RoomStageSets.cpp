@@ -11,7 +11,6 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 	using namespace Chrono;
 	int seed = 211;
 	constexpr float mikan = .7f;
-	const auto& stage = Chrono::DevourStages()[size_t(devourStage_)];
 	auto real = [&](const std::string& id, V at, float yaw, float fill, float mult = 1, Engine::Vector4 tint = kPlain,
 	                float tilt = 0) { return LowProp(r, id, at, kUnit * mult, yaw, fill, tint, tilt); };
 	auto spin = [&] { return StageNoise(++seed) * 6.283f; };
@@ -265,15 +264,15 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 			++i;
 		}
 	};
-	// 転がって続いた跡: 曲がりながら、間隔も揃えない
+	// 転がって続いた跡: 曲がりながら、間隔も揃えない。floor なら上に家具があっても床に置く (ベッドの下)
 	auto trail = [&](const char* id, V from, V to, int count, float low, float high, float fill,
-	                 Engine::Vector4 tint = kPlain, float wiggle = 18) {
+	                 Engine::Vector4 tint = kPlain, float wiggle = 18, bool floor = false) {
 		const V side = Unit(V{-(to.z - from.z), 0, to.x - from.x});
 		for (int i = 0; i < count; ++i) {
 			const float u = (float(i) + StageNoise(++seed) * .8f) / float(count);
 			V at = Lerp(from, to, u) +
 			       side * (std::sin(u * 7.5f + float(seed % 7)) * wiggle + (StageNoise(++seed) - .5f) * wiggle * .6f);
-			at.y = RoomTop(at);
+			at.y = floor ? 0.f : RoomTop(at);
 			const float cm = low + (high - low) * StageNoise(++seed);
 			if (at.y < .1f && !free(at, cm * .6f))
 				continue;
@@ -281,15 +280,81 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		}
 	};
 	const Engine::Vector4 marbleColors[] = {kPink, kSky, kGreen, kYellow};
-	// ベッドの下 (5cm〜8cm): 開始の場所のまわりから一面に、なくした小物がほこりのように積もっている。出口の収納ケースへ近いほど少し大きい
-	for (int k = 0; k < 4; ++k)
-		dust("marble", -294, -294, -76, -198, 48, 1, 1.8f, 1, marbleColors[k]);
-	dust("coin", -294, -294, -76, -198, 40, 2.2f, 2.8f, 1, kPlain);
-	dust("candy", -294, -294, -76, -198, 30, 2.4f, 3.2f, 1, kPlain);
-	scatter("marble", stage.spawn, 26, 40, 1, 1.6f, 1, kPink);
-	scatter("coin", stage.spawn + V{18, 0, 8}, 22, 14, 2.2f, 2.6f, 1);
-	dust("tsumiki", -294, -232, -76, -198, 22, 3, 3.8f, .7f, kRed);
-	dust("tsumiki", -110, -294, -76, -198, 10, 3, 3.8f, .7f, kYellow);
+	// ベッドの下 (5cm〜8cm): 文字の説明の代わりに、置き方で進む向きを伝える (RoomRules.h の RoomTutorial*)。
+	//   左の端の通路 (本の仕切りの左) に、奥へまっすぐの物の道。突き当たりで右へ曲がると 1 つ目のビー玉があり、
+	//   そこから奥の壁ぞいの道がまだ飲めない積み木へ続き、そのまわりで 6cm まで育つ。その先の出口の前のまとまりで 8cm まで育つ
+	{
+		const float rightOfPartition = RoomTutorialPartitionX0 + 16;
+		// 輪の形に置く (真ん中の物のそばを空けて、まわりを囲む)。仕切りの左の通路には置かない
+		auto ring = [&](const char* id, V center, float inner, float outer, int count, float low, float high,
+		                float fill, Engine::Vector4 tint = kPlain) {
+			for (int i = 0, tries = 0; i < count && tries < count * 10; ++tries) {
+				const float a = StageNoise(++seed) * 6.283f, d = inner + (outer - inner) * StageNoise(++seed);
+				const V at = center + V{std::cos(a) * d, 0, std::sin(a) * d};
+				const float cm = low + (high - low) * StageNoise(++seed);
+				if (at.x < rightOfPartition || !RoomUnderBed(at + V{0, 1, 0}) || !free(at, cm * .6f))
+					continue;
+				sized(id, at, cm, spin(), fill, tint);
+				++i;
+			}
+		};
+		// 左の通路: 乱数を使わず、決まった大きさの物を決まった所に置く。全部飲むとちょうど RoomTutorialCornerCm (5.50cm) の
+		// 手前になり、最後の 1 つで端数をそろえる (TickUnderBedTutorial)。まん中はまっすぐのビー玉の道、左右に硬貨、
+		// 壁ぎわに小さいビー玉 (小さい物でも数字が少し動くのを見せる)
+		{
+			const float x = RoomTutorialStart.x, z0 = RoomTutorialStart.z - 10;
+			for (int i = 0; i < 10; ++i)
+				sized("marble", V{x + (i % 2 ? 1.5f : -1.5f), 0, z0 - 5.6f * float(i)}, 1.95f, spin(), 1, kSky);
+			for (int i = 0; i < 4; ++i)
+				sized("coin", V{x + (i % 2 ? 9.f : -9.f), 0, z0 - 6 - 12 * float(i)}, 2.4f, spin(), 1, kPlain);
+			const V tiny[] = {{-294, 0, -236}, {-262, 0, -250}, {-295, 0, -266}};
+			for (const auto& at : tiny)
+				sized("marble", at, 1.4f, spin(), 1, kGreen);
+		}
+		// 曲がった先の 1 つ目 (少し大きめにして見つけやすくする。曲がり角の三角はこれを飲むまで出る)
+		sized("marble", RoomTutorialTurnBite, 2.2f, 0, 1, kPink);
+		// 奥の壁ぞいから、まだ飲めない積み木へ斜めに続く道
+		const V along = RoomTutorialTurnBite + V{36, 0, 4};
+		trail("marble", RoomTutorialTurnBite + V{6, 0, 0}, along, 7, 1.6f, 2.1f, 1, kYellow, 3, true);
+		trail("coin", RoomTutorialTurnBite + V{10, 0, 3}, along + V{2, 0, 2}, 4, 2.2f, 2.6f, 1, kPlain, 3, true);
+		trail("marble", along + V{4, 0, 4}, RoomTutorialBlocker + V{-16, 0, -6}, 9, 1.6f, 2.1f, 1, kSky, 4, true);
+		trail("coin", along + V{8, 0, 6}, RoomTutorialBlocker + V{-12, 0, -2}, 5, 2.2f, 2.6f, 1, kPlain, 5, true);
+		// まだ飲めない積み木のまわり: 飴と硬貨で 6cm まで育つ
+		ring("candy", RoomTutorialBlocker, 8, 18, 14, 2.6f, 3.2f, 1);
+		ring("coin", RoomTutorialBlocker, 9, 20, 10, 2.2f, 2.8f, 1);
+		// 積み木から出口の前へ続く道
+		trail(
+		    "marble", RoomTutorialBlocker + V{12, 0, 4}, RoomTutorialExitPile + V{-14, 0, -6}, 8, 1.8f, 2.4f, 1,
+		    kYellow, 5, true);
+		// 出口の前のまとまり: 少し大きい積み木と飴で 8cm まで育つ
+		const Engine::Vector4 blockColors[] = {kRed, kYellow, kGreen, kBlue};
+		for (int k = 0; k < 4; ++k)
+			ring("tsumiki", RoomTutorialExitPile, 0, 24, 7, 3.4f, 4.4f, .7f, blockColors[k]);
+		ring("candy", RoomTutorialExitPile, 0, 26, 12, 3, 3.4f, 1);
+		// 奥の壁ぎわと左の通路のすみ: ほこりのように少しだけ (道から外れても何もない床にはしない)
+		for (int k = 0; k < 2; ++k)
+			dust("marble", rightOfPartition + 30, -294, -76, -262, 14, 1.4f, 2, 1, marbleColors[k]);
+		dust("coin", rightOfPartition + 30, -294, -76, -262, 8, 2.2f, 2.8f, 1, kPlain);
+		// 仕切りの右の広い所: 出口の側に物が寄りすぎないよう、小物を散らす
+		{
+			auto back = [&](const char* id, int count, float low, float high, Engine::Vector4 tint) {
+				for (int i = 0, tries = 0; i < count && tries < count * 10; ++tries) {
+					const V at{rightOfPartition + 96 * StageNoise(++seed), 0, -290 + 92 * StageNoise(++seed)};
+					const float cm = low + (high - low) * StageNoise(++seed);
+					if (RoomGround(at) > .1f || !free(at, cm * .6f))
+						continue;
+					sized(id, at, cm, spin(), 1, tint);
+					++i;
+				}
+			};
+			for (int k = 0; k < 3; ++k)
+				back("marble", 7, 1.4f, 2.1f, marbleColors[k]);
+			back("coin", 10, 2.2f, 2.8f, kPlain);
+			back("candy", 8, 2.6f, 3.2f, kPlain);
+		}
+		// まだ飲めない積み木: 道をふさぐ所に 1 つ。まわりの物を置いた後に置く (置くとそのそばへ小物を置かなくなる)
+		sized("tsumiki", RoomTutorialBlocker, RoomTutorialBlockerCm, .4f, .7f, kRed);
+	}
 	// 収納ケースを越えた先: ビー玉と硬貨が曲がりながら、崩れた積み木の塔へ続く
 	trail("marble", {-84, 0, -172}, {40, 0, -130}, 26, 1.6f, 2.6f, 1, kSky);
 	trail("coin", {-96, 0, -170}, {-40, 0, -60}, 22, 2.2f, 2.8f, 1, kPlain, 26);

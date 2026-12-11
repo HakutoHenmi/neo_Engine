@@ -19,6 +19,8 @@ namespace Game::Chrono {
 inline constexpr int CraftParts = 3;
 // 作る画面が開いているか (開いている間は、プレイ中でもマウスカーソルを真ん中に固定しない: GameScene)
 bool& CraftScreenOpen();
+// 武器づくりへ進む前の確認の窓が開いているか (開いている間も、マウスカーソルを真ん中に固定しない: GameScene)
+bool& ExitAskOpen();
 const char* CraftPartRole(int part);
 
 // ---- 性質 ----

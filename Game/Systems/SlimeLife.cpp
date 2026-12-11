@@ -2,6 +2,7 @@
 // スライムの生活モード (現在のゲームの本編。ChronoSystem の一部)。
 // 吸収で成長し、タイヤと消火栓に変形して街を進む。調合室 (研究所) の画面もここにある。
 #include "SlimeLifeShared.h"
+#include "../Chrono/RoomRules.h"
 
 namespace Game {
 // このファイルの中だけで使う補助の関数
@@ -278,6 +279,21 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 		prop.radius = seed.radius;
 		prop.reach = seed.reach;
 		life_.props.push_back(prop);
+	}
+	// 武器づくりへの門のくぐる所と台の上 (光の膜の囲いの中) には飲める物を残さない (決まった場所に置く物が重なったときも片付ける)
+	for (size_t i = 0; i < life_.props.size(); ++i) {
+		const auto& prop = life_.props[i];
+		if (!prop.active)
+			continue;
+		for (const auto& gate : exitGates_) {
+			const Vec d = prop.at - gate.at;
+			if (std::abs(Dot(d, gate.across)) <
+			        Chrono::RoomExitGateOpen * .5f + Chrono::RoomExitGateBlock + prop.radius &&
+			    std::abs(Dot(d, gate.through)) < Chrono::RoomExitGateMat + 6 + prop.radius) {
+				DevourRemoveProp(r, i);
+				break;
+			}
+		}
 	}
 	// 部屋のギミック: 動かす物を止め、ばらまく物を隠す
 	if (devour_) {

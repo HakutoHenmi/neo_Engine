@@ -143,6 +143,30 @@ class SlimeLifeValidationScene final : public Game::GameScene {
 	std::vector<Game::Chrono::Vec> ringAt_;
 	std::string ringNotes_;
 	void UpdateSlopeRings();
+	// ベッドの下のチュートリアル (--slime-life-under-bed): 文字なしで抜けられるかを、初めての人のように遊んで確かめる。
+	// 左の通路をまっすぐ進んで閉じた壁を見る・通路の物を全部飲む (5.50cm で壁が開く)・曲がって 1 つ目を飲む・近い飲める物から飲む・
+	// 小さいまま収納ケースへ押す (旗の揺れ)・8cm になったら (ケースの上の三角) ケースを越える。
+	// 場面ごとに tests/out/under-bed-*.png を撮り、かかった秒と印の濃さを tests/out/under-bed.txt に書く
+	struct UnderBed {
+		float clock = 0, pushAt = -1, kickMax = 0, at6 = -1, at8 = -1, outAt = -1, targetAge = 0;
+		int shot = 0;
+		bool pushed = false;
+		Game::Chrono::Vec target{};
+		std::vector<Game::Chrono::Vec> skipped;
+		std::string notes;
+	} underBed_;
+	void UpdateUnderBed();
+	// 武器づくりへの門 (--slime-life-exit-gate --room-start-skip): 閉じた門を見る・材料を 3 つ飲む (門が開く)・
+	// 門の台に乗って流れ込ませる・途中で出て戻るのを確かめる・乗り直して武器づくりへ進む。tests/out/exit-gate*.png と .txt
+	struct ExitGateRun {
+		float clock = 0, openAt = -1, pourMax = 0, targetAge = 0, movedAt = 0;
+		int shot = 0, phase = 0, leg = 0;
+		bool cancelled = false, approached = false, stayed = false, arrowShot = false, medalShot = false;
+		Game::Chrono::Vec target{};
+		std::vector<Game::Chrono::Vec> skipped;
+		std::string notes;
+	} exitGate_;
+	void UpdateExitGate();
 	void UpdateRoomVacuum();
 	void UpdateRoomSizes();
 	void UpdateTutorialShot();

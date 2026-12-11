@@ -74,6 +74,52 @@ public:
 	// 鳴り続ける音を止める (シーンを抜けるとき)
 	void StopLoopSounds();
 	// スライムの状態・敵・街の門・消火栓の狙いを外 (エディタやテスト) から読むための関数
+	// 確認用 (tests の --slime-life-under-bed): ベッドの下のチュートリアルの段と印
+	// 武器づくりへの門 (確認用): 開いたか・体が乗っている門・流れ込んだ割合・門の数と場所
+	bool ExitGatesOpen() const {
+		return exitGatesOpen_;
+	}
+	int ExitGateIn() const {
+		return exitGateIn_;
+	}
+	float ExitFadeForCheck() const {
+		return exitFade_ >= 0 ? exitFade_ : -exitFadeIn_;
+	}
+	// 確認用: 確認の窓「合成フェーズに移行していいですか？」(-1 は出ていない。出てからの秒) と、選ぶボタン (0 まだ集める・1 合成に進む)
+	float ExitAskForCheck() const {
+		return exitAsk_;
+	}
+	bool ExitDeclinedForCheck() const {
+		return exitDeclined_;
+	}
+	void PickExitAskForCheck(int pick) {
+		exitAskForced_ = pick;
+	}
+	float ExitPour() const {
+		return exitPour_;
+	}
+	const std::vector<ExitGate>& ExitGates() const {
+		return exitGates_;
+	}
+	int MaterialCountForCheck() const {
+		return ChallengeMaterialCount(gateEatenFrom_);
+	}
+	// 確認用: 門が開いたときのカメラのカット (-1 は出していない)
+	float ExitGateCutForCheck() const {
+		return exitCut_;
+	}
+	bool TutorialHoldingForCheck() const {
+		return DevourTutorialHolding();
+	}
+	bool BattleActiveForCheck() const {
+		return BattleActive();
+	}
+	bool RoomGateOpen() const {
+		return roomGateOpen_;
+	}
+	const DevourTutorial& DevourTutorialState() const {
+		return devourTutorial_;
+	}
 	const Chrono::SlimeLife& LifeState() const {
 		return life_;
 	}
@@ -238,6 +284,12 @@ private:
 	Chrono::Vec vacuumCurtainAt_{};
 	bool GimmickCameraSubject(Chrono::LifeCameraSubject&) const;
 	DevourTutorial devourTutorial_;
+	// ベッドの下の曲がり角をふさぐ半透明の壁: 敷地の番号 (無ければ SIZE_MAX)・見た目・開いたか・開いてからの薄さ (1 から 0 へ)
+	size_t roomGateLot_ = SIZE_MAX;
+	entt::entity roomGate_ = entt::null;
+	bool roomGateOpen_ = true;
+	float roomGateFade_ = 0;
+	void OpenRoomGate(entt::registry&);
 	// ベッドの下を出た後: 4 目標の発表 (このあとのチャレンジとおすすめの能力)・5 ステージの紹介のカメラ・6 カウントダウン (3・2・1)
 	// (ここまで時間と操作を止める)・7 収納ケースの上からスタート・8 自由に吸収 (時間のヒントを待つ)・9 時間のヒント (ゲームを止める)
 	bool DevourTutorialHolding() const {
@@ -247,9 +299,13 @@ private:
 	bool DevourTutorialQuiet() const {
 		return devourTutorial_.step < 0 || devourTutorial_.step == 8;
 	}
-	// ゲーム全体を止めて説明を読ませている間 (巻尺の見方・時間のヒント)
+	// ゲーム全体を止めて説明を読ませている間 (時間のヒント)
 	bool DevourTutorialPaused() const {
-		return devourTutorial_.step == 1 || devourTutorial_.step == 9;
+		return devourTutorial_.step == 9;
+	}
+	// ベッドの下の収納ケースにぶつかったときの、巻尺の旗の揺れ (0〜1)
+	float DevourTutorialFlagKick() const {
+		return DevourTutorialGrowing() ? devourTutorial_.flagKick : 0.f;
 	}
 	int tutorialSeen_ = 0;
 	// このプレイ (ステージを始めてから) で出した説明。チュートリアルありでは見た説明も出すので、
@@ -263,8 +319,6 @@ private:
 	void OpenCoach(int hint);
 	// 説明を進める (押したら次のページ。最後のページなら閉じる)。閉じたら true
 	bool TickCoach(float dt, int pages, bool pressed);
-	void DrawCraftCoach(UI::Canvas&) const;
-	void DrawCraftGuide(UI::Canvas&) const;
 	void DrawBlocksCoach(GameContext&) const;
 	bool DevourTutorialGrowing() const {
 		return devourTutorial_.step >= 0 && devourTutorial_.step < 4;
@@ -275,6 +329,8 @@ private:
 	// cinematics が false (スクリプトの確認) なら、目標の発表と紹介を飛ばしてそのままスタートする
 	void StartDevourTutorial();
 	void TickDevourTutorial(entt::registry&, float dt, bool cinematics);
+	void TickUnderBedTutorial(entt::registry&, float dt);
+	void DrawUnderBedMarks(GameContext&);
 	bool TickDevourTutorialPause(float dt);
 	void DrawDevourTutorial(GameContext&);
 	float DevourTutorialGoal() const;
@@ -457,6 +513,7 @@ private:
 	void DrawWeaponCraftPreview(UI::Canvas&, const BattleWeapon&);
 	void DrawWeaponCraftTraits(UI::Canvas&, const BattleWeapon&) const;
 	void DrawWeaponCraftBoosts(UI::Canvas&, const BattleWeapon&) const;
+	void DrawWeaponCraftFlights(UI::Canvas&, const BattleWeapon&) const;
 	void DrawWeaponCraftButtons(UI::Canvas&, const BattleWeapon&) const;
 	void AutoWeaponCraft(bool boosts);
 	void FinishWeaponCraft();
@@ -631,14 +688,58 @@ private:
 	Chrono::ChallengeKind challenge_ = Chrono::ChallengeKind::Blocks;
 	float challengeHold_ = 0;
 	bool challengeMoved_ = false;
+	// 武器づくりへの門: 門・開いたか・開いてからの秒・体が乗っている門 (無ければ -1)・残り時間が流れ込んだ割合 (0〜1。1 で移る)
+	std::vector<ExitGate> exitGates_;
+	bool exitGatesOpen_ = false;
+	float exitGatesAge_ = 0, exitPour_ = 0;
+	// 流れ切った後の暗転 (0→1。-1 は暗転していない) と、武器づくりへ移った後の明け (1→0)
+	float exitFade_ = -1, exitFadeIn_ = 0;
+	void TickExitFade(float dt);
+	void DrawExitFade(GameContext&);
+	// 流れ切った後の確認の窓「合成フェーズに移行していいですか？」(-1 は出していない。出してからの秒)・選んでいるボタン
+	// (0 まだ集める・1 合成に進む)・「まだ集める」を選んだ後、門から出て離すまで流れ込みを戻し続けるか
+	// (exitArrowQuiet_: 門の矢印を出さない残りの秒。exitAskForced_: 確認用に検証のシーンが選ぶボタン)
+	float exitAsk_ = -1, exitArrowQuiet_ = 0;
+	int exitAskPick_ = 1, exitAskForced_ = -1;
+	bool exitDeclined_ = false;
+	// 確認の窓の間はゲーム全体を止めて窓だけを進める (止めているフレームは true)
+	bool TickExitAsk(GameContext&, float dt);
+	void DrawExitAsk(GameContext&);
+	// 確認の窓 (門の「合成に進む？」と、武器づくりの「cm が残っている」で同じ見た目と操作): 出てからの秒と選んでいるボタン
+	// (0 左・1 右)。Tick は決めたボタンを返す (まだなら -1)。左右・マウスで選び、クリック・Enter・Space・A で決め、
+	// Backspace・B は左
+	static int TickAskPanel(UI::Canvas&, float age, int& pick);
+	static void DrawAskPanel(
+	    UI::Canvas&, float age, int pick, const std::string& title, const std::string& note, const std::string& left,
+	    const std::string& right);
+	// 門の方向の矢印 (門が画面の外にあるとき、画面の端にハンマーの丸と矢印を出す)
+	void DrawExitGateArrow(GameContext&);
+	// 門が開いたときのカメラのカット (-1 は出していない。出してからの秒)・写す門。カットの間はゲーム全体を止める
+	float exitCut_ = -1;
+	size_t exitCutGate_ = 0;
+	bool TickExitGateCut(entt::registry&, GameContext&, float dt);
+	// 門を開ける材料の数え始め (ベッドの下のチュートリアルで飲んだ物は数えない: devourEaten_ の番号)
+	size_t gateEatenFrom_ = 0;
+	int exitGateIn_ = -1;
+	// 開いた門の口を示す光の膜 (縁の長さ 2×2 の四角の側面。GimmickCurtain で描く)
+	uint32_t exitCurtain_ = 0;
+	void BuildExitGates(entt::registry&);
+	void TickExitGates(entt::registry&, float dt);
+	void DrawExitGateCurtains(GameContext&);
+	void DrawExitGates(GameContext&);
 	std::map<std::string, int> challengeBests_;
 	void PickChallenge();
 	// 成長の間: 長押しか残り時間でチャレンジへ移る (移ったら true)
 	bool TickChallengeMove(Chrono::Player&, float dt, bool held);
 	// 武器づくりの材料になる物の数 (袋に入る数: 建物を除き、小さい物は束で 1 つ) と、武器づくりへ進めるだけあるか
-	int ChallengeMaterialCount() const;
+	// (from: devourEaten_ のこの番号から数える。門を開ける数はベッドの下のチュートリアルの後から: gateEatenFrom_)
+	int ChallengeMaterialCount(size_t from = 0) const;
 	bool ChallengeMaterialsReady() const;
-	void DrawChallengeCard(GameContext&);
+	bool GateMaterialsReady() const;
+	// 画面の上の真ん中の今のフェーズの札 (0 飲みこむ・1 武器づくり・2 こわす)。札の範囲を返す
+	// ready は「次へ進める」ようになってからの秒 (-1 はまだ): 今のメダルにチェックを付け、次のメダルを跳ねさせて光らせる
+	UI::Rect DrawPhaseBar(UI::Canvas&, int phase, bool draw, float cx = 640, float ready = -1) const;
+	void DrawGrowthPhaseBar(GameContext&);
 	// 変形アイテムを拾って使える状態か・変形の残り時間・テスト用に全部の形を使うか
 	bool devourItemReady_ = false;
 	// 設置型の掃除機: 部屋の台座のまわりの輪で変形キーを押すと掃除機になる。使うと休み時間 (rest 秒) は使えない

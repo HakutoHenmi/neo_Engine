@@ -28,6 +28,36 @@ inline constexpr float RoomExitX0 = -108;
 inline bool RoomUnderBed(Vec p) {
 	return p.x < -72 && p.z < -192 && p.y < 20;
 }
+// ---- ベッドの下のチュートリアルの置き方 (文字を出さず、置き方で進む向きと大きさの意味を伝える) ----
+// 左の端は本の仕切り (x が RoomTutorialPartitionX0 から +12、z が RoomTutorialPartitionZ0 から前の本の壁まで) で
+// 細い通路になっていて、奥だけが開いている。体は通路の手前で奥 (-z) を向いて始め、物の道をまっすぐ吸収しながら奥へ進む。
+// 突き当たり (RoomTutorialCorner) で右 (+x) へ向きを変えないと先が見えない。曲がった先の 1 つ目 (TurnBite) から
+// 物の道が奥の壁ぞいに続き、「まだ飲めない積み木」(Blocker。開始の 5cm では飲めず、6cm で飲める) へ斜めに続き、
+// その先で出口の前のまとまりへ続く。
+// 通路の奥の曲がり角は半透明の壁 (RoomTutorialGate) でふさぎ、通路の物をすべて飲むと RoomTutorialCornerCm ちょうどになって開く
+inline constexpr float RoomTutorialPartitionX0 = -256, RoomTutorialPartitionZ0 = -268, RoomTutorialBlockerCm = 4.8f,
+                       RoomTutorialCornerCm = 5.5f;
+inline constexpr CityRect RoomTutorialGate{
+    RoomTutorialPartitionX0 - 2, -300, RoomTutorialPartitionX0 + 2, RoomTutorialPartitionZ0};
+inline constexpr Vec RoomTutorialStart{-278, 0, -214}, RoomTutorialCorner{-278, 0, -284},
+    RoomTutorialTurnBite{-232, 0, -285}, RoomTutorialBlocker{-140, 0, -226}, RoomTutorialExitPile{-104, 0, -214},
+    RoomTutorialExitFront{-88, 0, -200};
+// ---- 武器づくりへの門 (積み木のアーチ) ----
+// 部屋の 3 か所に最初から立っていて、材料が ChallengeMinItems そろうまでは白い積み木でふさがっている。開いた門の下の台に
+// 乗って待つと、残り時間が「壊す時間」の時計へ流れ込み、流れ切ると武器づくりへ進む (台から出るとやめられる)。
+// 開いた門の口は、ギミックと同じ光の膜 (口の四角の縁から立つ) で示す。
+// at は門の口のまん中、alongX は門をくぐる向きが x か (false なら z)
+struct RoomExitGateSpot {
+	Vec at;
+	bool alongX;
+};
+inline constexpr RoomExitGateSpot RoomExitGates[] = {
+    {{-150, 0, -50}, true}, // 本の階段の降り口の先 (ベッドを出た所から左の斜め前に見える。部屋のまん中の側からくぐる)
+    {{215, 0, -120}, true}, // 机と椅子の近く (本棚の手前)
+    {{140, 0, 262}, false}, // 和室の奥 (将棋盤の後ろ。こたつ・座布団にかからない)
+};
+// 門の口の幅・積み木の 1 辺・柱の高さ (横木の下)・くぐる所の奥行きの半分 (この中で待つと流れ込む)
+inline constexpr float RoomExitGateOpen = 44, RoomExitGateBlock = 8, RoomExitGateHeight = 40, RoomExitGateMat = 12;
 // 本棚とおもちゃ箱・机・こたつ・将棋盤の上の高さ (モデルの上の面に合わせる。tests の --slime-life-room-surfaces で確かめる)
 inline constexpr float RoomShelfTop = 141.05f, RoomToyboxTop = 43.2f, RoomDeskTop = 87.f, RoomDeskBackTop = 118.3f,
                        RoomKotatsuTop = 42.5f, RoomShogiTop = 23.f;

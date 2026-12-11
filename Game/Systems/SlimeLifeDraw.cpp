@@ -126,6 +126,7 @@ void ChronoSystem::DrawSlimeLife(entt::registry& r, GameContext& ctx) {
 	if (devour_ && DevourShelfDive() <= 0 && battle_.tries == 0) {
 		DrawGimmickCurtains(ctx);
 		DrawVacuumCurtain(ctx);
+		DrawExitGateCurtains(ctx);
 	}
 	// こぼれた液体 (近いものだけ)
 	if (devour_)
@@ -344,6 +345,7 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 	if (BattleActive() && !finished_) {
 		DrawDevourBattleUI(ctx);
 		DrawLabUI(ctx);
+		DrawExitFade(ctx);
 		return;
 	}
 	if (finished_) {
@@ -369,7 +371,8 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 		};
 		// 吸収モード: 見出し・残りの敵・門・体力の代わりに、制限時間・大きさの段階・大きさを出す
 		DrawDevourUI(ctx);
-		DrawChallengeCard(ctx);
+		DrawGrowthPhaseBar(ctx);
+		DrawExitGates(ctx);
 		DrawLabGimmicksUI(ctx);
 		// 左下: 体力の数値と、工事の縞の上を満たすスライムのゲージ
 		// 下中央: 今の形で使う操作だけを 1 枚の札に並べる (ゲーム全体で同じ「黒い台のキー + 名前」の見た目。UI::Scale::PromptBar)
@@ -495,6 +498,9 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 		// 最初のチュートリアルの課題と巻尺の説明 (他の表示の上に重ねる)
 		DrawDevourTutorial(ctx);
 	}
+	// 武器づくりへ進む前の確認の窓と、移る前の暗転 (いちばん上に重ねる)
+	DrawExitAsk(ctx);
+	DrawExitFade(ctx);
 }
 
 } // namespace Game

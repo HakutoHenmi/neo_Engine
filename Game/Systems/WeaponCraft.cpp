@@ -11,6 +11,7 @@
 // 操作 (作る画面): 材料: クリック / Enter / A で入れる・右クリック / Backspace / B で 1 つ戻す・R / Y でおまかせ・Space / LB＋RB の同時押しで決定。
 //   割り振り: − ＋ / ←→ で 1 つずつ (長押しで速く)・1〜3 / ↑↓ で行・右クリック / B で戻る・Space / LB＋RB の同時押しで挑戦 (パッドの START はポーズ)
 #include "WeaponCraftShared.h"
+#include <random>
 
 namespace Game {
 
@@ -58,6 +59,7 @@ void ChronoSystem::OpenWeaponCraft() {
 	auto& b = battle_;
 	auto& c = b.craft;
 	c = {};
+	c.traitPop.fill(99);
 	for (const auto& bag : b.startBag)
 		if (!bag.items.empty()) {
 			c.bags.push_back(bag);
@@ -167,6 +169,7 @@ int ChronoSystem::CraftEnergy() const {
 // おまかせ: 多く集めた物を本体にして、性質の違う物を 2 つ混ぜる。boosts なら (自動で遊ぶ確認用) 残りを cm にして 3 つの強化へ均等に配る
 void ChronoSystem::AutoWeaponCraft(bool boosts) {
 	auto& c = battle_.craft;
+	const std::vector<CraftPick> previous = c.picks;
 	c.picks.clear();
 	std::fill(c.used.begin(), c.used.end(), 0);
 	c.alloc = {};
@@ -200,18 +203,43 @@ void ChronoSystem::AutoWeaponCraft(bool boosts) {
 			from = comma + 1;
 		}
 	} else {
-		std::vector<BattleAction> seen;
-		for (int i = 0; i < n && int(c.picks.size()) < CraftParts; ++i) {
-			const auto traits = FuseTraitsOf(c.bags[size_t(i)].action, c.bags[size_t(i)].big);
-			const bool plain = traits[0] == FuseTrait::Count;
-			if ((plain && !c.picks.empty()) ||
-			    std::find(seen.begin(), seen.end(), c.bags[size_t(i)].action) != seen.end())
-				continue;
-			seen.push_back(c.bags[size_t(i)].action);
-			take(i, -1);
+		// 性質を持つ物を、技が重ならないように 3 つ選ぶ。自動で遊ぶとき (boosts) は多く集めた順に決まった物を、
+		// 画面の「おまかせ」は押すたびに違う組み合わせを選ぶ (前と同じになったら選び直す)
+		std::vector<int> lineup(c.bags.size());
+		for (int i = 0; i < n; ++i)
+			lineup[size_t(i)] = i;
+		static std::mt19937 rng{std::random_device{}()};
+		auto same = [&] {
+			if (previous.size() != c.picks.size())
+				return false;
+			for (size_t i = 0; i < previous.size(); ++i)
+				if (previous[i].bag != c.picks[i].bag)
+					return false;
+			return true;
+		};
+		for (int attempt = 0; attempt < 8; ++attempt) {
+			c.picks.clear();
+			std::fill(c.used.begin(), c.used.end(), 0);
+			if (!boosts)
+				std::shuffle(lineup.begin(), lineup.end(), rng);
+			std::vector<BattleAction> seen;
+			for (int i : lineup) {
+				if (int(c.picks.size()) >= CraftParts)
+					break;
+				const auto traits = FuseTraitsOf(c.bags[size_t(i)].action, c.bags[size_t(i)].big);
+				const bool plain = traits[0] == FuseTrait::Count;
+				if ((plain && !c.picks.empty()) ||
+				    std::find(seen.begin(), seen.end(), c.bags[size_t(i)].action) != seen.end())
+					continue;
+				seen.push_back(c.bags[size_t(i)].action);
+				take(i, -1);
+			}
+			for (int i : lineup)
+				if (int(c.picks.size()) < CraftParts)
+					take(i, -1);
+			if (boosts || !same())
+				break;
 		}
-		for (int i = 0; i < n && int(c.picks.size()) < CraftParts; ++i)
-			take(i, -1);
 	}
 	if (!boosts)
 		return;

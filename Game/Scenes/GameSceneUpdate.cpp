@@ -152,8 +152,8 @@ bool GameScene::HandlePlayInput(float dt, bool stageClear) {
 			playTime_ += dt;
 
 			// PLAY 中はマウスカーソルを画面中央に固定する (メニューを開いていない場合)
-			// (変形武器を作る画面が開いている間は固定しない。マウスで材料を選ぶ)
-			if (!Chrono::CraftScreenOpen() && dx_ && dx_->GetHwnd()) {
+			// (変形武器を作る画面と、そこへ進む前の確認の窓が開いている間は固定しない。マウスで選ぶ)
+			if (!Chrono::CraftScreenOpen() && !Chrono::ExitAskOpen() && dx_ && dx_->GetHwnd()) {
 				// 画面中央をスクリーン座標に直してカーソルを置く
 				POINT center = {(LONG)Engine::WindowDX::kW / 2, (LONG)Engine::WindowDX::kH / 2};
 				ClientToScreen(dx_->GetHwnd(), &center);

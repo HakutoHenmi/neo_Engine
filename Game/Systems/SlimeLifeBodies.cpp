@@ -368,6 +368,14 @@ bool ChronoSystem::HandleLifeFramePause(entt::registry& r, Player& p, GameContex
 		UpdateMorphShowcase(r, p, ctx, dt);
 		return true;
 	}
+	// 武器づくりへ進む前の確認の窓の間は、ゲーム全体を止めて窓だけを進める (DevourBattleDraw.cpp)
+	if (devour_ && TickExitAsk(ctx, dt)) {
+		InkCamera(r, p, ctx);
+		return true;
+	}
+	// 門が開いたときのカメラのカットの間も、ゲーム全体を止めてカットだけを進める (DevourTutorial.cpp)
+	if (devour_ && TickExitGateCut(r, ctx, dt))
+		return true;
 	// ヒットストップ: 敵・弾・体・流体を止め、カメラ (揺れ) だけを進める。押した入力は止まった後に受け付ける
 	// チュートリアルの巻尺の説明の間は、ゲーム全体を止めて説明だけを進める
 	if (devour_ && TickDevourTutorialPause(dt)) {
