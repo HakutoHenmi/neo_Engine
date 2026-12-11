@@ -7,6 +7,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// 描画用コンポーネントを持つエンティティを Renderer の描画キューへ登録する ECS のシステム
 class RenderSystem : public System {
 public:
 	// Coordinatorへの参照を受け取って初期化する

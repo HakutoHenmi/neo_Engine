@@ -67,6 +67,7 @@ void ChronoSystem::BuildRoomSets(entt::registry& r) {
 		            cellZ = 2 * (d - edge) / 9;
 		real("shogi_board", s, 0, 0);
 		place("shogi");
+		// 将棋盤の上の駒 1 枚 (種類と升目の列・段)
 		struct Piece {
 			const char* id;
 			int col, row;

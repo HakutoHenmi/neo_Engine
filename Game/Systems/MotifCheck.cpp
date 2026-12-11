@@ -219,6 +219,7 @@ void ChronoSystem::WriteMotifStats() {
 	std::vector<std::vector<std::vector<int>>> slotUse(
 	    size_t(M), std::vector<std::vector<int>>(8, std::vector<int>(size_t(n), 0)));
 	std::vector<long long> unused(size_t(n), 0), appear(size_t(n), 0);
+	// 型ごとに一番よかった物の組み合わせ (点数・物の番号・選んだ置き方)
 	struct Best {
 		float score;
 		std::array<int, 3> ids;

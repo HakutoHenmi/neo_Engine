@@ -5,6 +5,7 @@
 
 namespace Engine {
 
+// Catmull-Rom スプラインで点の間をなめらかにつなぐ関数をまとめたクラス
 class Spline {
 public:
 	// Vector3 の Catmull-Rom 補間

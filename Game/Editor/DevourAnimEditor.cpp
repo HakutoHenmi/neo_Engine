@@ -592,6 +592,7 @@ void DevourAnimEditor::DrawBlobPanel() {
 	float mouth[6] = {blob.thickness, blob.reach, blob.curl, blob.wave, blob.tentacles, blob.twist};
 	if (blob.kind == Chrono::DevourBlobKind::Mouth) {
 		ImGui::TextDisabled("口: 後ろの粒子ほど奥 (のど)、前の粒子ほど縁と触手の先へ行きます");
+		// 編集画面に並べる数値の欄 1 つ (表示名・範囲・書式)
 		struct Field {
 			const char* label;
 			float min, max;
@@ -627,6 +628,7 @@ void DevourAnimEditor::DrawBlobPanel() {
 	}
 	if (blob.kind == Chrono::DevourBlobKind::Gulp) {
 		ImGui::TextDisabled("大口: 体 1 つで口を開けます。粒子は形の量に合わせて配るので、口の壁がまばらになりません");
+		// 塊の数値の欄 1 つ (値の番号・表示名・範囲・書式)
 		struct Field {
 			int index;
 			const char* label;
@@ -649,6 +651,7 @@ void DevourAnimEditor::DrawBlobPanel() {
 	}
 	if (blob.kind == Chrono::DevourBlobKind::Amoeba) {
 		ImGui::TextDisabled("アメーバ: 体の各点をなめらかに動かすので、広げてもちぎれません");
+		// 塊の数値の欄 1 つ (値の番号・表示名・範囲・書式)
 		struct Field {
 			int index;
 			const char* label;

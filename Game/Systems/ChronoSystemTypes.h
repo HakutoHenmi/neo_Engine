@@ -194,6 +194,7 @@ struct WireNode {
 	std::vector<int> edges;
 };
 
+// こいのぼりのワイヤーの辺 1 本 (両端の点・メッシュ・残っているか)
 struct WireEdge {
 	int a = -1, b = -1;
 	uint32_t mesh = 0xffffffffu;
@@ -215,6 +216,7 @@ struct TownPole {
 	int road = -1, order = 0;
 };
 
+// 坂の町の空をすべる物 1 つ (見た目・位置・高さ)
 struct TownGlider {
 	uint32_t visual = 0xffffffffu;
 	Chrono::Vec at{};
@@ -230,6 +232,7 @@ struct HoseWash {
 	float age = 0, roll = 0;
 };
 
+// 放水の霧の粒 1 つ (位置・速さ・大きさ・寿命)
 struct HoseMist {
 	Chrono::Vec at{}, velocity{};
 	float size = 1, age = 0, life = 1, seed = 0;
@@ -268,6 +271,7 @@ struct DevourHeli {
 
 // 部屋のこぼれた液体の粒子 (DevourSpill.cpp)。visible は近くて動かし・描いているか
 struct DevourSpillFlow {
+	// こぼれた液体の粒 1 つ (位置・速さ・半径・流れの段階)
 	struct Drop {
 		Chrono::Vec at{}, velocity{};
 		float radius = 1, age = 0, speed = 0, lane = 0;
@@ -292,6 +296,7 @@ struct GrowDrop {
 	int kind = 0;
 };
 
+// 体が大きくなるときに飛ぶしぶき (粒の列・待ち時間・大きさ)
 struct GrowSplash {
 	std::vector<GrowDrop> drops;
 	float wait = -1, cool = 0, size = 0;
@@ -315,6 +320,7 @@ struct DevourHop {
 // (Craft は変形武器を作る画面。チャレンジの始まりの演出の前)
 enum class BattleStep { None, Craft, Intro, Fight, Over };
 
+// 戦闘に持ち込んだ物 1 つ (見た目・名前・増える量・半径)
 struct BattleItem {
 	uint32_t visual = 0xffffffffu;
 	std::string id;
@@ -391,6 +397,7 @@ struct BattlePop {
 	Engine::Vector4 color{1, 1, 1, 1};
 };
 
+// 戦闘の当たったときの光 (位置・半径・寿命・色)
 struct BattleFx {
 	Chrono::Vec at{};
 	float radius = 1, age = 0, life = .4f;
@@ -419,6 +426,7 @@ struct MatrixResult {
 	bool self = false;
 };
 
+// チャレンジの組み合わせを順に試すテストの状態 (何番目か・経過時間・結果)
 struct ChallengeMatrixState {
 	bool active = false, used = false, walk = false;
 	int trial = -1;
@@ -433,6 +441,7 @@ struct ChallengeDebris {
 	Engine::Vector4 color{1, 1, 1, 1};
 };
 
+// 戦闘の衝撃を受ける相手 1 つ (種類・番号・位置・半径・重いか)
 struct BattleTarget {
 	BattleTargetKind kind = BattleTargetKind::Block;
 	uint32_t id = 0;
@@ -543,6 +552,7 @@ struct CraftState {
 	float previewRadius = 1, previewFloor = 0;
 };
 
+// 吸収のあとの戦闘 (武器づくりとチャレンジ) の状態全体
 struct DevourBattle {
 	BattleStep phase = BattleStep::None;
 	// 吸収が終わったときの体と袋 (やり直しはここから)・吸収のランク・物のスロットの数
@@ -702,6 +712,7 @@ struct StageBoard {
 	int cell = 0;
 };
 
+// チャレンジのステージの背景 (単位・地面の高さ・置く物と看板)
 struct StageScenery {
 	float unit = 0, groundY = 0;
 	Chrono::Vec center{};
@@ -722,6 +733,7 @@ struct WeaponCheckState {
 
 // プレイ記録 (DevourPlayLog.cpp)。飲み方は 0 触れる・1 掃除機・2 飛びかかり・3 バネ・4 ハンマー・5 タイヤ
 struct DevourPlayLog {
+	// プレイの記録の 1 回分の計測 (時刻・大きさ・食べた数・位置・FPS など)
 	struct Sample {
 		float t, cm, mass;
 		int eaten, area;
@@ -729,6 +741,7 @@ struct DevourPlayLog {
 		int combo;
 		float fps;
 	};
+	// プレイの記録に残す出来事 1 つ (時刻・名前・大きさ)
 	struct Event {
 		float t;
 		std::string name;
@@ -776,6 +789,7 @@ struct ShelfCell {
 	Engine::Vector4 tint{1, 1, 1, 1};
 };
 
+// 吸収した物を並べる棚の画面の状態 (マス・並び順・表示した数)
 struct DevourShelf {
 	std::vector<ShelfCell> cells;
 	std::vector<int> order;
@@ -795,6 +809,7 @@ struct SignalWalk {
 	std::vector<uint64_t> hits;
 };
 
+// 信号機の光の輪 1 つ (位置・経過時間・半径・色)
 struct SignalPulse {
 	Chrono::Vec at{};
 	float age = 0, radius = 10;
@@ -834,12 +849,14 @@ struct LifeFrameInput {
 	bool absorb = false, fire = false, firePressed = false, changedForm = false, returned = false;
 };
 
+// スライムの移動の前のフレームの値 (位置・地面の高さ・接地していたか)
 struct LifeMovement {
 	Chrono::Vec previous{};
 	float groundHeight = 0;
 	bool wasGrounded = false;
 };
 
+// 解放した変形 (タイヤ・消火栓・信号機・掃除機・ばね)
 struct LifeUnlocks {
 	bool tire = false, hydrant = false, signal = false, vacuum = false, spring = false;
 };
@@ -900,6 +917,7 @@ struct CityPlank {
 	int material = 0;
 };
 
+// 街の敵が撃つ弾 1 つ (位置・速さ・経過時間・砲弾か・狙う所)
 struct CityShot {
 	Chrono::Vec at{}, velocity{};
 	float age = 0;
@@ -907,12 +925,14 @@ struct CityShot {
 	Chrono::Vec target{};
 };
 
+// 壊れた壁から飛ぶ破片 1 つ (位置・速さ・回転・大きさ・材質)
 struct CityDebris {
 	Chrono::Vec at{}, velocity{}, spin{}, size{}, rotate{};
 	float age = 0;
 	int material = 0;
 };
 
+// 地面を踏みつけたときの衝撃の輪 (位置・経過時間・半径)
 struct CityStomp {
 	Chrono::Vec at{};
 	float age = 0, radius = 30;
@@ -931,12 +951,14 @@ struct CityFire {
 	float radius = 12, health = 0, hiss = 0;
 };
 
+// 群れの敵が出す効果 1 つ (位置・経過時間・大きさ・種類)
 struct SwarmEffect {
 	Chrono::Vec at{};
 	float age = 0, size = 1;
 	int kind = 1;
 };
 
+// 群れの敵のメッシュ (ハンドルと大きさをそろえる値)
 struct SwarmMesh {
 	uint32_t handle = 0;
 	Chrono::Vec inverseExtent{1, 1, 1}, center{};

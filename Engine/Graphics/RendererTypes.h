@@ -21,6 +21,7 @@ namespace RendererTypes {
 using MeshHandle = uint32_t;
 using TextureHandle = uint32_t;
 
+// スプライト 1 枚の描き方 (位置・大きさ・回転・色・UV)
 struct SpriteDesc {
 	float x = 0.0f;
 	float y = 0.0f;
@@ -32,6 +33,7 @@ struct SpriteDesc {
 	int layer = 0;                                 // 描画レイヤー（大きいほど手前）
 };
 
+// GPU で調べる 2 つの物の当たり判定の依頼 (行列と OBB)
 struct CollisionRequest {
 	Matrix4x4 worldA;
 	Matrix4x4 worldB;
@@ -65,6 +67,7 @@ struct DirectionalLight {
 	float _pad2[3];
 };
 
+// 点光源 (シェーダーの定数バッファと同じ並び)
 struct PointLight {
 	Vector3 position{0, 0, 0};
 	float _pad0;
@@ -76,6 +79,7 @@ struct PointLight {
 	float _pad2[3];
 };
 
+// スポットライト (シェーダーの定数バッファと同じ並び)
 struct SpotLight {
 	Vector3 position{0, 0, 0};
 	float _pad0;
@@ -89,6 +93,7 @@ struct SpotLight {
 	float _pad[3];
 };
 
+// 面光源 (シェーダーの定数バッファと同じ並び)
 struct AreaLight {
 	Vector3 position{0, 0, 0};
 	float _pad0;
@@ -111,6 +116,7 @@ inline constexpr int kMaxPointLights = 4;
 inline constexpr int kMaxSpotLights = 4;
 inline constexpr int kMaxAreaLights = 4;
 
+// シェーダーへ渡すすべてのライトと環境光の定数バッファ
 struct alignas(256) LightCB {
 	Vector3 ambientColor{0.1f, 0.1f, 0.1f};
 	float _pad0 = 0.0f;
@@ -123,6 +129,7 @@ struct alignas(256) LightCB {
 	Matrix4x4 shadowMatrix; // シャドウマッピング用行列
 };
 
+// ポストエフェクトの強さ (ノイズ・歪み・色ずれ・周辺減光など)
 struct PostProcessParams {
 	float time = 0.0f;
 	float noiseStrength = 0.0f;
@@ -136,12 +143,14 @@ struct PostProcessParams {
 	bool cinematicCamera = false;
 };
 
+// グラフィック設定の画面で変える映像効果の強さと、DLSS・レイトレーシングの有無
 struct GraphicsSettings {
 	float bloom = .16f, lensFlare = .035f, grading = .55f, ambientOcclusion = .5f, motionBlur = .2f, dof = 1.f,
 	      exposure = 1.05f;
 	bool dlssQuality = false, rtShadows = false, rtReflections = false, rtIndirect = false;
 };
 
+// 背景物の LOD で減らした三角形の数と、影の描画の回数 (計測用)
 struct SceneryLodStats {
 	uint64_t originalIndices = 0, selectedIndices = 0, originalVertices = 0, selectedVertices = 0, visibleIndices = 0,
 	         shadowIndices = 0;
@@ -172,6 +181,7 @@ enum FluidProfileStage : uint32_t {
 	FluidScreenWater
 };
 
+// GPU 流体の 1 フレームの計測結果 (粒子数・サブステップ・各段階の時間)
 struct FluidProfileStats {
 	bool available = false;
 	bool valid = false;
@@ -201,6 +211,7 @@ struct CustomRenderTarget {
 	uint32_t height = 0;
 };
 
+// GPU のテクスチャへ書き込む予定の絵 (ハンドル・大きさ・画素)
 struct PendingPaint {
 	TextureHandle handle;
 	uint32_t width, height;
@@ -225,6 +236,7 @@ struct GPUFluidParticle {
 // 1 粒子 128 バイトの目標とルート定数 (64 DWORD の上限まであと 1) に空きが無いため、液体では使っていない精度を使う
 inline constexpr float kLiquidBlendPacked = 1000000.f;
 
+// 流体の粒子を引き寄せる変形の目標 (形の中の位置・混ぜ具合・向き)
 struct FluidMorphTarget {
 	Vector3 local;
 	float blend;
@@ -259,11 +271,13 @@ struct FluidBodySnapshot {
 	uint64_t serial = 0;
 };
 
+// 消火栓の水の 1 粒の位置と速さ (GPU から読み戻した値)
 struct HydrantWaterSample {
 	Vector3 at{}, velocity{};
 	float type = 0, contactAge = 0;
 };
 
+// 消火栓の水の粒をまとめて読み戻した結果 (番号つき)
 struct HydrantWaterSnapshot {
 	std::vector<HydrantWaterSample> particles;
 	uint64_t serial = 0;
@@ -289,6 +303,7 @@ struct SpriteDrawCall {
 	SpriteDesc desc;
 };
 
+// 枠を伸ばさずに描く 9 分割スプライトの描き方 (位置・枠の幅・色)
 struct Sprite9SliceDesc {
 	float x = 0.0f, y = 0.0f, w = 64.0f, h = 64.0f;
 	float left = 0.0f, right = 0.0f, top = 0.0f, bottom = 0.0f; // ピクセル単位の枠の幅
@@ -299,6 +314,7 @@ struct Sprite9SliceDesc {
 	Sprite9SliceDesc() : x(0), y(0), w(64), h(64), left(0), right(0), top(0), bottom(0), rotationRad(0), layer(0) {}
 };
 
+// GPU に置いた 1 つのメッシュ (頂点バッファ・インデックスバッファ)
 struct Mesh {
 	Microsoft::WRL::ComPtr<ID3D12Resource> vb;
 	Microsoft::WRL::ComPtr<ID3D12Resource> ib;
@@ -307,6 +323,7 @@ struct Mesh {
 	uint32_t indexCount = 0;
 };
 
+// 1 回の描画の依頼 (メッシュ・テクスチャ・行列・色・シェーダー)
 struct DrawCall {
 	MeshHandle mesh;
 	TextureHandle tex;
@@ -323,12 +340,14 @@ struct DrawCall {
 	bool useSkinnedVb = false; // ComputeShaderでスキン済みの場合
 };
 
+// インスタンス描画の 1 つ分の行列・色・UV
 struct InstanceData {
 	Matrix4x4 world;
 	Vector4 color = {1, 1, 1, 1};
 	Vector4 uvScaleOffset = {1, 1, 0, 0}; // UVスケール・オフセット用
 };
 
+// 同じメッシュをまとめて描くインスタンス描画の依頼
 struct InstancedDrawCall {
 	MeshHandle mesh = 0;
 	TextureHandle tex = 0;
@@ -337,6 +356,7 @@ struct InstancedDrawCall {
 	std::vector<InstanceData> instances;
 };
 
+// GPU に置いた 1 枚のテクスチャとそのディスクリプタ
 struct Texture {
 	Microsoft::WRL::ComPtr<ID3D12Resource> res;
 	D3D12_CPU_DESCRIPTOR_HANDLE srvCpu{};
@@ -344,6 +364,7 @@ struct Texture {
 	D3D12_GPU_DESCRIPTOR_HANDLE srvGpu{};
 };
 
+// 毎フレーム先頭から使い直す、アップロード用のリングバッファ
 struct UploadRing {
 	Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
 	uint8_t* mapped = nullptr;
@@ -358,6 +379,7 @@ struct UploadRing {
 
 inline constexpr uint32_t kSrvStaticMax = WindowDX::kSrvStaticCount;
 
+// 流体の計測で、GPU の結果を待っている 1 フレーム分の情報
 struct FluidProfileFrame {
 	bool pending = false;
 	std::array<bool, kFluidProfileStageCount> used{};
@@ -368,17 +390,20 @@ struct FluidProfileFrame {
 	float cpuVolumeMs = 0;
 };
 
+// 流体の計測で読み戻した各段階の時間 (ミリ秒)
 struct FluidProfileSample {
 	std::array<float, kFluidProfileStageCount> ms{};
 	float totalMs = 0;
 };
 
+// 文字を描くときの 1 つの頂点 (位置・UV・色)
 struct TextVertex {
 	float x, y;       // 位置 (NDC)
 	float u, v;       // テクスチャ座標
 	float r, g, b, a; // 色
 };
 
+// デバッグ用の線を描くときの 1 つの頂点 (位置・色)
 struct LineVertex {
 	float x, y, z;    // 位置
 	float r, g, b, a; // 色
@@ -387,6 +412,7 @@ struct LineVertex {
 inline constexpr uint32_t kMaxLineVertices = 65536;
 inline constexpr UINT kBloomLevels = 6;
 
+// ブルームの縮小バッファ 1 段分 (リソース・RTV・SRV・大きさ)
 struct BloomTarget {
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource;
 	D3D12_CPU_DESCRIPTOR_HANDLE rtv{};
@@ -394,6 +420,7 @@ struct BloomTarget {
 	UINT width = 0, height = 0;
 };
 
+// モーションブラー用の速度を書く物 1 つ (メッシュと行列)
 struct MotionJob {
 	uint64_t id;
 	MeshHandle mesh;
@@ -401,15 +428,18 @@ struct MotionJob {
 	Matrix4x4 world;
 };
 
+// レイトレーシングでシェーダーが読む三角形 1 つ (位置と法線)
 struct RtTriangle {
 	Vector4 p[3], n[3];
 }; // 位置 / u と法線 / v、96 バイト
 
+// メッシュ 1 つのレイトレーシング用の加速構造 (BLAS)
 struct RtGeometry {
 	Microsoft::WRL::ComPtr<ID3D12Resource> blas, scratch;
 	uint32_t triangleOffset = 0;
 };
 
+// レイトレーシングの場面に置く物 1 つ (メッシュ・行列・マテリアル)
 struct RtInstance {
 	MeshHandle mesh;
 	Matrix4x4 world;
@@ -418,6 +448,7 @@ struct RtInstance {
 	bool ground;
 };
 
+// レイトレーシングの 1 フレーム分のリソース (TLAS・三角形・読み戻し)
 struct RtFrame {
 	Microsoft::WRL::ComPtr<ID3D12Resource> tlas, scratch, instances, readback, triangles, triangleUpload, materials,
 	    lightingReadback, lightingCounters;
@@ -426,6 +457,7 @@ struct RtFrame {
 	bool pending = false, lightingPending = false;
 };
 
+// フレームごとにシェーダーへ渡す定数 (ビュー・射影行列・カメラ位置・時間)
 struct alignas(256) CBFrame {
 	Matrix4x4 view;
 	Matrix4x4 proj;
@@ -439,12 +471,14 @@ struct alignas(256) CBFrame {
 	Vector4 fogParams = {1.0f, 0.0f, 0.0f, 0.0f};
 };
 
+// あとで読み込むテクスチャの依頼 (パス・sRGB か・ハンドル)
 struct PendingTexture {
 	std::string path;
 	bool sRGB;
 	TextureHandle handle;
 };
 
+// 背景物 1 つの 3 段階の LOD メッシュと、選ぶときに使う範囲
 struct SceneryLods {
 	std::array<uint32_t, 3> meshes{};
 	Vector3 center{};
@@ -452,6 +486,7 @@ struct SceneryLods {
 	bool foliage = false;
 };
 
+// あとで作る LOD の依頼 (元のメッシュと葉の扱い)
 struct PendingLod {
 	uint32_t mesh;
 	bool grassCards, authoredLeaves;

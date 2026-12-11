@@ -2,6 +2,7 @@
 // way to every tip and idempotent union at crossings (no joint swelling).
 void TestFluidTendrils(Gpu& g) {
 	using namespace Game::Chrono;
+	// テストで流体の表面を作る腕の形 (始まりと終わりの位置と半径)
 	struct Arm {
 		Vec start;
 		float radius;
@@ -248,6 +249,7 @@ void TestHammerSurface(
 	bind(1, 3);
 	g.Dispatch("BuildOccupancy", columns / 16, rows / 16, columns / 16);
 	TestVolumeShadow(g, cb, fields[1], fields[3], name);
+	// テストで描くカメラの定数 (行列・位置・時間)
 	struct Camera {
 		XMFLOAT4X4 view, projection, vp;
 		XMFLOAT3 position;
@@ -255,6 +257,7 @@ void TestHammerSurface(
 	} camera{};
 	auto cameraCb = g.Constant(sizeof(camera));
 	g.context->UpdateSubresource(cameraCb.Get(), 0, nullptr, &camera, 0, 0);
+	// シェーダーの #include を tests/ と Resources/Shaders/ から探して読む
 	struct Includes : ID3DInclude {
 		HRESULT __stdcall Open(D3D_INCLUDE_TYPE, LPCSTR name, LPCVOID, LPCVOID* data, UINT* bytes) override {
 			for (auto root : {"tests/", "Resources/Shaders/"}) {

@@ -218,6 +218,7 @@ bool Renderer::RenderRtShadows_(uint32_t frame) {
 		rtLightingRendered_ = RenderRtLighting_(frame, surfaces);
 		return rtLightingRendered_;
 	}
+	// レイトレーシングの影のシェーダーへ渡す定数 (逆行列・太陽・カメラ)
 	struct Constants {
 		Matrix4x4 inverse;
 		Vector3 sun;

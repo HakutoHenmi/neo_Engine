@@ -11,6 +11,7 @@
 
 namespace Engine {
 
+// CPU パーティクル 1 粒の状態 (位置・速さ・大きさ・色・寿命)
 struct Particle {
 	Vector3 pos{};
 	Vector3 vel{};
@@ -34,6 +35,7 @@ struct Particle {
 	Vector3 angVel{};   // 回転速度
 };
 
+// CPU でパーティクルを動かし、インスタンス描画でまとめて描く
 class ParticleSystem {
 public:
 	// texturePath は任意。存在する png を指定してください（例: "Resources/Textures/uvChecker.png"）

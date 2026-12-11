@@ -39,6 +39,7 @@ struct RoomSun {
 	std::array<float, 3> color{};
 };
 
+// room_stage.json から読んだ部屋の配置と照明のデータ全体
 struct RoomStageData {
 	// 組の名前 → 置く物 (JSON に書いた順)
 	std::vector<std::pair<std::string, std::vector<RoomProp>>> groups;

@@ -23,6 +23,7 @@ namespace RendererTypes {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+// Renderer が持つ DirectX 12 のオブジェクトと描画の状態をまとめた構造体
 struct RendererState {
 	WindowDX* window_ = nullptr;
 	ID3D12Device* dev_ = nullptr;

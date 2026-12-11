@@ -7,6 +7,7 @@
 
 namespace Game {
 namespace {
+// チャレンジの組み合わせを試す 1 つの場面 (種類・置き方・位置・歩くか・名前)
 struct MatrixScenario {
 	ChallengeKind kind;
 	int pattern;

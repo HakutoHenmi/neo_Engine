@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 namespace Engine::FluidShape {
+// 変形の形を作るときの 3D の点
 struct Point {
 	float x = 0, y = 0, z = 0;
 };
@@ -24,6 +25,7 @@ inline Point Sub(Point a, Point b) {
 inline float Dot(Point a, Point b) {
 	return a.x * b.x + a.y * b.y + a.z * b.z;
 }
+// 変形の形の元にする OBJ のメッシュ (頂点・面・範囲)
 struct Mesh {
 	std::vector<Point> vertices;
 	std::vector<std::array<int, 3>> faces;

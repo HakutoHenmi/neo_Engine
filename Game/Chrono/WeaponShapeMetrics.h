@@ -34,6 +34,7 @@ struct WeaponShapeLimits {
 // (Pillar は、影絵の上に細い柱が長く突き出している形。形として良くないので、必ず直す (大きく減点))
 enum class WeaponShapeIssue : uint8_t { Thin, Blob, Busy, Floating, TinyPart, BaseOnly, Pillar, Count };
 const char* WeaponShapeIssueName(WeaponShapeIssue i);
+// 武器の形を調べた結果 (ボクセルの数・塊の数・細い部分の割合など)
 struct WeaponShapeReport {
 	int voxels = 0, masses = 0, pieces = 0;
 	float thinShare = 0;

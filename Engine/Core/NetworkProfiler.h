@@ -13,6 +13,7 @@ class Server;
 
 namespace Engine {
 
+// プロファイラへ送る 1 フレームの計測値 (FPS・描画数など)
 struct ProfilerData {
 	uint32_t frameNumber;
 	float fps;
@@ -30,6 +31,7 @@ struct ProfilerData {
 	std::string eventMarker;
 };
 
+// プロファイラへ送る読み込み済みアセットの情報
 struct AssetInfo {
 	std::string name;
 	std::string type;
@@ -39,6 +41,7 @@ struct AssetInfo {
 	std::string status;
 };
 
+// 計測値とアセットの情報を HTTP でブラウザのプロファイラへ送るシングルトン
 class NetworkProfiler {
 public:
 	static NetworkProfiler& GetInstance();

@@ -12,6 +12,7 @@
 
 namespace Game {
 namespace {
+// 確認用の画像を並べて書き出すための画素の配列
 struct Tiles {
 	int w = 0, h = 0;
 	std::vector<uint8_t> rgb;

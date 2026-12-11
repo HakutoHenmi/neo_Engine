@@ -142,6 +142,14 @@ PowerShell で、リポジトリのフォルダーから実行します。
 - [Docs/TDEngine_Technical_Manual.md](Docs/TDEngine_Technical_Manual.md):エンジンの内部構造
 - [Docs/GameData.md](Docs/GameData.md):JSON データの一覧と編集方法
 
+## クラスコメント
+
+確認課題 03_01「クラスコメント」の対応です。自作のすべてのクラスと構造体 (683 個) の定義のすぐ上に、
+何をするクラスかを書いたコメント (`//`) があります。
+
+- 方針と結果: [Docs/ClassCommentReview.md](Docs/ClassCommentReview.md)
+- 確認のスクリプト: `python scripts/build/check_class_comments.py` (CI でも実行)
+
 ## 調整データの外部ファイル化
 
 確認課題 02_02「調整データの外部ファイル化」の対応です。ステージの配置・敵の出現・調整値は `Resources/Data/` の JSON にあり、

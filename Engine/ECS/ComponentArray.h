@@ -15,6 +15,7 @@ public:
 	virtual void EntityDestroyed(Entity entity) = 0;
 };
 
+// 1 種類のコンポーネントを隙間なく並べて持つ配列 (エンティティ ↔ 添え字の対応つき)
 template<typename T> class ComponentArray : public IComponentArray {
 public:
 	void InsertData(Entity entity, T component) {

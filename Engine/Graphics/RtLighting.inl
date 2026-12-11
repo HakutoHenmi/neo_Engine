@@ -200,6 +200,7 @@ bool Renderer::RenderRtLighting_(uint32_t frame, const std::vector<RtInstance>& 
 		list_->ResourceBarrier(1, &barrier);
 		slot.triangleCount = rtTriangles_.size();
 	}
+	// レイトレーシングの照明でシェーダーが読むマテリアル (テクスチャの番号と色)
 	struct Material {
 		uint32_t offset, albedo, normal, roughness;
 		Vector4 tint;
@@ -238,6 +239,7 @@ bool Renderer::RenderRtLighting_(uint32_t frame, const std::vector<RtInstance>& 
 		    1, window_->SRV_CPU(table + i), textures_[i < textures.size() ? textures[i] : 0].srvCpuMaster,
 		    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 	bool diagnostic = wcsstr(GetCommandLineW(), L"--rt-lighting-smoke") != nullptr;
+	// レイトレーシングの照明のシェーダーへ渡す定数 (逆行列・太陽・カメラ)
 	struct Constants {
 		Matrix4x4 inverse;
 		Vector3 sun;
@@ -385,6 +387,7 @@ void Renderer::DenoiseRtLighting_(uint32_t frame, float nearPlane, float farPlan
 	uint32_t mask = (graphicsSettings_.rtReflections ? 1u : 0u) | (graphicsSettings_.rtIndirect ? 2u : 0u);
 	auto delta = cbFrame_.cameraPos - previousRtCamera_;
 	float travel = std::sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+	// レイトレーシングの照明をならすパスへ渡す定数 (今と前のフレームの行列)
 	struct Constants {
 		Matrix4x4 inverse, previous;
 		Vector2 dimensions;
@@ -445,6 +448,7 @@ void Renderer::DenoiseRtLighting_(uint32_t frame, float nearPlane, float farPlan
 	rtLightingHistoryValid_ = true;
 }
 void Renderer::CompositeRtLighting_(uint32_t frame, float nearPlane, float farPlane, bool fluid) {
+	// ポストエフェクトのシェーダーに渡す定数 (照明の合成に使う値と行列)
 	struct Post {
 		float data[28]{};
 		Matrix4x4 inverse{}, previous{};

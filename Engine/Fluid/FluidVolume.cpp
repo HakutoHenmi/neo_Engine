@@ -389,6 +389,7 @@ void Renderer::DrawScreenWater(D3D12_GPU_VIRTUAL_ADDRESS camera) {
 	list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	// outsideOnly: 体積で描いている放水では、細かい升の窓の外の粒だけを描く
 	const bool pool = HydrantTerrainActive();
+	// ぼかしの 1 回分のパスに渡す定数 (向き・幅・対象の範囲)
 	struct Pass {
 		float axis[2];
 		float size;
@@ -454,6 +455,7 @@ void Renderer::DrawScreenWater(D3D12_GPU_VIRTUAL_ADDRESS camera) {
 void Renderer::DrawFluidVolumeShadow(const Matrix4x4& lightVP) {
 	if (!volumeFrameSettings_ || !psoVolumeShadow_ || (gpuFluidPhaseMask_ & 3u) == 0)
 		return;
+	// 液体の影を描くパスに渡す定数 (光の行列と範囲)
 	struct ShadowConstants {
 		Matrix4x4 vp, inverse;
 		Vector4 bounds;

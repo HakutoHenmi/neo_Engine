@@ -38,6 +38,7 @@ inline constexpr float ItemRingHole = .25f, ItemRingCenter = .25f, ItemHandleSha
 // 細い部分を細長いパーツとして戻す長さの下限 (半分の長さ。物の一番長い辺が 2)
 inline constexpr float ItemRodLength = .45f;
 
+// 飲み込める物 1 つの形の特徴 (形の分類・特徴・部品の SDF)。武器の形を決めるのに使う
 struct ItemProfile {
 	std::string id;
 	ItemShapeClass shape = ItemShapeClass::Round;

@@ -422,6 +422,7 @@ const SlopeTownData& SlopeData() {
 			for (int vi = 0; vi <= out.n; ++vi) {
 				// 点を囲む 4 マスと、そのマスでのこの点の角の番号 (-x-z, +x-z, +x+z, -x+z の順)
 				const int ci[4] = {vi - 1, vi, vi, vi - 1}, cj[4] = {vj - 1, vj - 1, vj, vj}, ck[4] = {2, 3, 0, 1};
+				// マスの角の高さを決めるときの、周りのマス 1 つ (番号・種類・高さ)
 				struct Item {
 					size_t cell;
 					int k;

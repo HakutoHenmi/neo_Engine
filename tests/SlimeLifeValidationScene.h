@@ -7,6 +7,7 @@
 #include "../Game/Chrono/RoomRules.h"
 #include <chrono>
 #include <fstream>
+// スライムのゲームを自動で操作し、結果とスクリーンショットを書き出すテスト用シーン
 class SlimeLifeValidationScene final : public Game::GameScene {
 	Engine::WindowDX* window_ = nullptr;
 	std::chrono::steady_clock::time_point start_;
@@ -97,6 +98,7 @@ class SlimeLifeValidationScene final : public Game::GameScene {
 	std::string hosePerfNotes_;
 	std::chrono::steady_clock::time_point hosePerfLast_;
 	double hosePerfCpu_ = 0;
+	// 放水の性能の計測の合計 (処理時間・GPU の各段階・粒子の数)
 	struct HosePerfSum {
 		double wall = 0, wallMax = 0, hose = 0, cell = 0, substeps = 0;
 		size_t boxes = 0, spheres = 0;

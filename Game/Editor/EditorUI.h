@@ -41,6 +41,7 @@ enum class GizmoMode {
 
 // Console のログ1件 (種類・内容・時刻)
 enum class LogLevel { Info, Warning, Error };
+// エディタのログ 1 行 (重さ・文・時刻)
 struct LogEntry {
 	LogLevel level;
 	std::string message;

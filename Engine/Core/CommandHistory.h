@@ -14,6 +14,7 @@
 
 namespace Engine {
 
+// 元に戻す / やり直しができる 1 つの操作 (Command パターン)
 class ICommand {
 public:
 	virtual ~ICommand() = default;
@@ -41,6 +42,7 @@ private:
 	std::function<void()> undo_, redo_;
 };
 
+// 実行した操作を積み、元に戻す / やり直しを行う履歴 (エディタで使う)
 class CommandHistory {
 public:
 	explicit CommandHistory(size_t maxDepth = 100) : maxDepth_(maxDepth) {}

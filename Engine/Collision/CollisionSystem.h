@@ -5,6 +5,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// Transform と Render を持つエンティティどうしの衝突を調べる ECS のシステム
 class CollisionSystem : public System {
 public:
 	void Init(Coordinator* coordinator);

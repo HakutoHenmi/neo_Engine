@@ -74,6 +74,7 @@ void TestSlimeDecorationPreview(Gpu& g) {
 	Check(g.device->CreatePixelShader(psCode->GetBufferPointer(), psCode->GetBufferSize(), nullptr, &ps));
 	Check(g.device->CreateVertexShader(decorationVS->GetBufferPointer(), decorationVS->GetBufferSize(), nullptr, &dvs));
 	Check(g.device->CreatePixelShader(decorationPS->GetBufferPointer(), decorationPS->GetBufferSize(), nullptr, &dps));
+	// テストで描くカメラの定数 (行列・位置・時間)
 	struct Camera {
 		XMFLOAT4X4 view, projection, vp;
 		XMFLOAT3 position;

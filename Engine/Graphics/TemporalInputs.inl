@@ -87,6 +87,7 @@ bool Renderer::InitTemporalInputs_() {
 	return SUCCEEDED(dev_->CreateGraphicsPipelineState(&pso, IID_PPV_ARGS(&psoTemporalObjects_)));
 }
 bool Renderer::EvaluateDlss_(uint32_t frame) {
+	// DLSS 用の速度と深度を準備するパスへ渡す定数
 	struct Prepare {
 		Matrix4x4 inverse, previous, current;
 		float nearPlane, farPlane, includeFluid, dt;
@@ -143,6 +144,7 @@ bool Renderer::EvaluateDlss_(uint32_t frame) {
 	list_->DrawInstanced(3, 1, 0, 0);
 	list_->OMSetRenderTargets(1, targets, FALSE, nullptr);
 	list_->SetPipelineState(psoTemporalObjects_.Get());
+	// 物 1 つの速度を書くパスへ渡す定数 (今と前の行列)
 	struct Object {
 		Matrix4x4 world, previousWorld, jittered, current, previous;
 		float nearPlane, farPlane, includeFluid, pad;

@@ -125,6 +125,7 @@ void Renderer::EndFrame() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+			// 1 つの物を描くときにシェーダーへ渡す定数 (ワールド行列・色・反射)
 			struct alignas(256) CBObj {
 				Matrix4x4 world;
 				float color[4];
@@ -147,6 +148,7 @@ void Renderer::EndFrame() {
 			list_->SetGraphicsRootShaderResourceView(6, upload_[fi].buffer->GetGPUVirtualAddress() + oOff);
 
 			if (dc.isSkinned) {
+				// スキンメッシュのボーンの行列 (最大 128 本)
 				struct CBBone {
 					Matrix4x4 bones[128];
 				};
@@ -440,6 +442,7 @@ void Renderer::EndFrame() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+		// ポストエフェクトのシェーダーに渡す定数 (ノイズ・歪み・色ずれ・周辺減光など)
 		struct alignas(256) CBPost {
 			float time;
 			float noiseStrength;

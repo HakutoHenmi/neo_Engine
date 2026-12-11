@@ -9,6 +9,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// システムを登録し、エンティティの構成が変わったら各システムの対象を更新する
 class SystemManager {
 public:
 	template<typename T> std::shared_ptr<T> RegisterSystem() {

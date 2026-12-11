@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 
+// スライムの操作デモを自動で動かし、水と変形を確かめるテスト用シーン
 class SlimePlayerDemoValidationScene final : public Game::SlimePlayerDemoScene {
 	Engine::WindowDX* window_ = nullptr;
 	int frame_ = 0, form_ = 1;

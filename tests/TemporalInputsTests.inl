@@ -2,6 +2,7 @@
 // every input pixel, including a rotating camera and subpixel jitter.
 void TestTemporalInputs(Gpu& g) {
 	constexpr UINT w = 48, h = 32;
+	// テストで使うテクスチャと SRV・RTV
 	struct Image {
 		ComPtr<ID3D11Texture2D> texture;
 		ComPtr<ID3D11ShaderResourceView> srv;
@@ -46,6 +47,7 @@ void TestTemporalInputs(Gpu& g) {
 	ComPtr<ID3D11ShaderResourceView> velocitySrv;
 	Check(g.device->CreateTexture3D(&vd, &vi, &volume));
 	Check(g.device->CreateShaderResourceView(volume.Get(), nullptr, &velocitySrv));
+	// DLSS 用の速度と深度を準備するパスへ渡す定数 (エンジンの Prepare と同じ並び)
 	struct Constants {
 		XMFLOAT4X4 inverse, previous, current;
 		float nearPlane, farPlane, fluid, dt;
@@ -182,6 +184,7 @@ void TestTemporalInputs(Gpu& g) {
 	    {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0}};
 	ComPtr<ID3D11InputLayout> layout;
 	Check(g.device->CreateInputLayout(elements, 2, vsCode->GetBufferPointer(), vsCode->GetBufferSize(), &layout));
+	// 物 1 つの速度を書くパスへ渡す定数 (エンジンの Object と同じ並び)
 	struct Object {
 		XMFLOAT4X4 world, previousWorld, jittered, current, previous;
 		float nearPlane, farPlane, fluid, pad;

@@ -139,6 +139,7 @@ bool EditorUI::AssetField(const char* label, std::string& path, const std::vecto
 
 // Add Component の項目 (カテゴリ・表示名・持っているかの判定・追加する関数)
 namespace {
+// インスペクタの「コンポーネントを追加」に出す項目 (分類・名前・持っているか・追加する関数)
 struct ComponentEntry {
 	const char* category;
 	const char* name;

@@ -37,10 +37,12 @@ struct DevourBlob {
 	DevourBlobKind kind = DevourBlobKind::Lump;
 	float thickness = .4f, reach = 0, curl = 0, wave = 0, tentacles = 6, twist = 0;
 };
+// 吸収アニメーションのキーフレーム 1 つ (時刻と塊の並び)
 struct DevourKey {
 	float time = 0;
 	std::vector<DevourBlob> blobs;
 };
+// 吸収アニメーション 1 つ (塊の名前とキーフレームの列)
 struct DevourAnimation {
 	std::vector<std::string> names;
 	std::vector<DevourKey> keys;

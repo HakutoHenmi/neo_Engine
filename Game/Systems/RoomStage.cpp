@@ -430,6 +430,7 @@ void ChronoSystem::BuildRoomGimmicks(entt::registry& r) {
 
 	// ---- 液体: こぼれた蜂蜜 (机)・のり (本棚)・ジュース (おもちゃ箱) の跡をつたって、床と家具の上を行き来する ----
 	{
+		// こぼれた液体の跡 1 本 (名前・出した物・床から壁と上の面までの通り道・必要な大きさ・色)
 		struct Spill {
 			const char* name;
 			const char* item;

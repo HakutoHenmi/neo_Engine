@@ -10,6 +10,7 @@
 #include <cmath>
 namespace Game::Chrono {
 enum class SpillKind { Honey, Glue, Juice };
+// こぼれた液体の流れ方 (流れる速さ・落ちる速さ・粘り・垂れるまでの時間)
 struct SpillParams {
 	float topSpeed;  // 家具の上を流れる速さ
 	float terminal;  // 壁を落ちる速さの上限

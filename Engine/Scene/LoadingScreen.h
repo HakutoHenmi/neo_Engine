@@ -13,8 +13,10 @@
 
 namespace Engine {
 
+// シーンの読み込み中に、別のスレッドでロード画面を描き続ける
 class LoadingScreen {
 public:
+	// ロード画面を描くときに渡す状態 (シーン名・進み具合・経過時間)
 	struct State {
 		std::string scene;
 		float progress = 0; // 0..1、減ることのない見積もり

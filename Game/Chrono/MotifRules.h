@@ -33,6 +33,7 @@ struct MotifPlace {
 	SdfKind fillKind = SdfKind::Ellipsoid;
 	Vec fillHalf{.5f, .5f, .5f};
 };
+// 武器の型の中で物をはめる場所 1 つ (場所・合う形・大きさ)
 struct MotifSlot {
 	MotifPlace place;
 	std::string name;
@@ -53,6 +54,7 @@ struct MotifBasePart {
 // (J1) 物を並べる所: 繰り返し (2 つ目の物を並べる) か紋章 (3 つ目の物を 1 つ)。並べ方は 輪 (中心・軸・2 つの半径・角度の範囲)・
 // 列 (from から to)・点。normal が 0 なら土台の面の向きを使う。左右に 2 つ置くか
 enum class MotifPattern : uint8_t { Ring, Line, Point };
+// 武器の型に物を並べて付ける所 (並べ方・位置・向き・回るか)
 struct MotifSocket {
 	std::string name;
 	// spin: 進むと回る (車輪・履帯)。横 (x) 向きの軸の輪は輪ごと回り、それ以外は物が 1 つずつその場で回る
@@ -61,6 +63,7 @@ struct MotifSocket {
 	Vec at{}, axis{0, 1, 0}, from{}, to{}, normal{};
 	float radius1 = .3f, radius2 = .3f, angle0 = 0, angle1 = 360;
 };
+// 武器の型 1 つ (名前・はめる場所・土台・付ける所・合う能力)
 struct Motif {
 	std::string id, name, family, nameFormat;
 	std::vector<MotifSlot> slots;

@@ -36,6 +36,7 @@ struct ContactInfo;
 
 namespace Engine {
 
+// DirectX 12 の描画をまとめて受け持つシングルトン (メッシュ・スプライト・ライト・ポストエフェクト・流体)
 class Renderer final : private RendererTypes::RendererState {
 public:
 	// 型と定数は RendererTypes.h にある。Renderer::型名 のままでも使えるよう、ここで別名を付ける

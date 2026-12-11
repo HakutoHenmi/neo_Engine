@@ -11,6 +11,7 @@ class GimmickBase;
 
 namespace Engine {
 
+// 名前・位置・メッシュ・テクスチャを持つ、シーンに置く 1 つの物
 struct GameObject {
 	std::string name = "Object";
 	Transform transform;

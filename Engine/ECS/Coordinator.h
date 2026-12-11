@@ -11,6 +11,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// エンティティ・コンポーネント・システムの管理をまとめて呼べる ECS の窓口
 class Coordinator {
 public:
 	void Init();

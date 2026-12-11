@@ -7,6 +7,7 @@
 
 namespace Engine {
 
+// XZ 平面の長方形 (左下の角 x, z と幅 w・奥行き h)
 struct Rect {
 	float x, z, w, h;
 	bool Contains(const Vector3& pos) const {
@@ -14,8 +15,10 @@ struct Rect {
 	}
 };
 
+// ECS のエンティティを XZ 平面で分ける四分木。範囲で近くのエンティティを探す
 class QuadTree {
 public:
+	// 四分木の節 (範囲・中のエンティティ・4 つの子)
 	struct Node {
 		Rect bounds;
 		std::vector<TDEngine::ECS::Entity> entities;

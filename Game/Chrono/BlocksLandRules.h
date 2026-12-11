@@ -67,6 +67,7 @@ inline constexpr float LandThick = 1, LandRailWidth = .35f, LandRailHeight = 1.2
 
 // 四角い地形 (塔の箱・坂・階段): x0..x1・z0..z1 の四角。rise の向きへ高さが h0 から h1 へ上がる (Flat なら h0 の平ら)。steps があれば階段
 enum class BlocksRise : uint8_t { Flat, PlusX, MinusX, PlusZ, MinusZ };
+// 積み木ステージの地形の 1 区画 (範囲・高さ・上がり方・段の数)
 struct BlocksTerrain {
 	float x0, z0, x1, z1, h0, h1;
 	BlocksRise rise;
@@ -78,12 +79,15 @@ float BlocksTerrainHeight(const BlocksTerrain& p, float x, float z);
 struct LandTower {
 	float x, z, r, h;
 };
+// 積み木ステージの丘 (中心・半径・高さと、中を通るトンネル)
 struct LandDome {
 	float x, z, r, h, tunnelHalf, tunnelTop;
 };
+// 積み木ステージのすり鉢状のくぼみ (中心・半径・深さ)
 struct LandBowl {
 	float x, z, r, depth;
 };
+// 積み木ステージの小さな盛り上がり (中心・半径・高さ)
 struct LandBump {
 	float x, z, r, h;
 };
@@ -115,12 +119,14 @@ struct LandRibbon {
 struct LandSolid {
 	float bottom, top;
 };
+// 1 本の縦の線の上にある固い部分 (下と上の高さ) の一覧 (最大 32 個)
 struct LandSolids {
 	LandSolid s[32];
 	int n = 0;
 	void Add(float bottom, float top);
 };
 
+// 積み木ステージの地形全体 (区画・塔・丘・くぼみ・盛り上がり)
 struct BlocksLand {
 	std::vector<BlocksTerrain> boxes;
 	std::vector<LandTower> towers;

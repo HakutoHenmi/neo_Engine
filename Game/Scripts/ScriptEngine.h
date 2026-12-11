@@ -53,6 +53,7 @@ private:
 // ==============================================================
 #define REGISTER_SCRIPT(ClassName)                                                                                     \
 	namespace {                                                                                                        \
+	/* 静的初期化のときにスクリプトのクラスを ScriptEngine へ登録する構造体 */                                         \
 	struct ClassName##_Register {                                                                                      \
 		ClassName##_Register() {                                                                                       \
 			Game::ScriptEngine::GetInstance()->RegisterScript(                                                         \

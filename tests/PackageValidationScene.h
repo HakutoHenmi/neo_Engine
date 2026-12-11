@@ -24,6 +24,7 @@ public:
 	void Draw() override;
 };
 
+// リリース版の中身で各シーンを開けるかを順に確かめるテスト用シーン
 class PackageValidationScene final : public Engine::IScene {
 	Engine::WindowDX* window_ = nullptr;
 	std::unique_ptr<Engine::IScene> scene_;

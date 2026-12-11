@@ -100,6 +100,7 @@ void ChronoSystem::BuildCityStage(entt::registry& r) {
 	// 材質ごとの色の補正
 	// 塗装は明るく、黄色の塗装・ガラス・金属・道路は色を変える。補正する材質と色の組のデータから、材質の番号で引く表を作る
 	static const auto tintTable = [] {
+		// 材質ごとに色を上書きする組 (材質と色)
 		struct Override {
 			int material;
 			DirectX::XMFLOAT4 color;

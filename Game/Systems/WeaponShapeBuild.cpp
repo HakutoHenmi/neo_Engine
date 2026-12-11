@@ -232,6 +232,7 @@ static const ItemShape& CraftItemShape(const std::string& id) {
 
 // (比べる用: F1 までの作り方。物のモデルの箱をそのまま本体・前・左右に重ねる。--craft-shape-legacy のときだけ使う)
 static WeaponShapeGrid BuildVoxelUnionShape(const std::array<std::string, CraftParts>& ids, int filled) {
+	// 武器の形の中に物を置く場所 (形・中心・大きさ・横向きか)
 	struct Place {
 		const ItemShape* shape = nullptr;
 		Vec center{};

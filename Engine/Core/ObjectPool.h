@@ -6,6 +6,7 @@
 //  - 使用中の要素は密な添字の配列で持つので、更新・描画は使用中の要素だけを走査する。
 //  - 返却は使用中の配列の末尾と入れ替えて O(1)。ForEachActive の中で返却しても安全。
 // ===============================
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -13,7 +14,11 @@
 
 namespace Engine {
 
-template<class T> class ObjectPool {
+// 決まった数のオブジェクトを使い回し、実行中の確保と解放を減らすプール。
+// T は既定の値で作れてコピーできる型 (始めに T{} をコピーして容量の分だけ並べるため)
+template<class T>
+    requires std::default_initializable<T> && std::copy_constructible<T>
+class ObjectPool {
 public:
 	ObjectPool() = default;
 	explicit ObjectPool(size_t capacity) {

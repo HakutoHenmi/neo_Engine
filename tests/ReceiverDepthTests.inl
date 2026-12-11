@@ -5,6 +5,7 @@ void TestReceiverDepth(Gpu& g) {
 	ComPtr<ID3D11ComputeShader> shader;
 	Check(g.device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &shader));
 	auto input = g.MakeBuffer(count, 16), output = g.MakeBuffer(count, 16);
+	// 影を受ける面の深度を調べるシェーダーへ渡す定数
 	struct Constants {
 		XMFLOAT4X4 vp, inverse;
 		XMFLOAT3 camera;

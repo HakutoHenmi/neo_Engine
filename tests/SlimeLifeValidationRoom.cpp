@@ -99,6 +99,7 @@ void SlimeLifeValidationScene::UpdateSlopeIntro() {
 		    body.at.y / m, body.at.z / m, clock.left);
 		introNotes_ += line;
 	};
+	// スクリーンショットを撮る時刻・名前・保存先
 	struct Moment {
 		float at;
 		const char* name;
@@ -192,6 +193,7 @@ void SlimeLifeValidationScene::UpdateSlopeRings() {
 		return;
 	}
 	if (ringShot_ < 0) {
+		// 落とす物の候補 (落ちる高さと位置)
 		struct Pick {
 			float drop;
 			Vec at;

@@ -47,6 +47,7 @@ enum class RecipeParameter {
 #undef SLIME_ENUM
 	    Count
 };
+// 調合で決まる値 1 つの JSON のキー・表示名・範囲
 struct RecipeParameterSpec {
 	const char* key;
 	const char* label;
@@ -98,6 +99,7 @@ struct RecipeCurve {
 	X(cameraMinDistance, "カメラ", "最短距離", .01f, 1000.f)                                                           \
 	X(cameraPadding, "カメラ", "対象の半径に足す余裕", 0.f, 100.f)
 
+// 武器 1 つの調整値 (攻撃の長さ・ダメージ・当たりの始まりと終わり)
 struct WeaponTuning {
 	float duration = 0, damage = 0, hitBegin = 0, hitEnd = 0;
 };
@@ -105,6 +107,7 @@ inline constexpr const char* WeaponKeys[] = {"Idle",    "Engulf",  "Hammer", "Sw
                                              "Hydrant", "Restore", "Signal", "Vacuum", "Spring"};
 inline constexpr const char* WeaponLabels[] = {"通常",   "取り込み", "ハンマー", "剣",     "飛行機", "タイヤ",
                                                "消火栓", "復元",     "信号機",   "掃除機", "バネ"};
+// slime_tuning.json のすべての調整値 (調合の式・武器・その他の値)
 struct SlimeTuning {
 	std::array<RecipeCurve, size_t(RecipeParameter::Count)> recipe{};
 	std::array<WeaponTuning, std::size(WeaponKeys)> weapons{};
@@ -112,6 +115,7 @@ struct SlimeTuning {
 	SLIME_SCALAR_PARAMETERS(SLIME_FIELD)
 #undef SLIME_FIELD
 };
+// 調整値 1 つの JSON のキー・区分・表示名・範囲 (読み込み・保存・編集画面で共有する)
 struct SlimeScalarSpec {
 	const char* key;
 	const char* group;

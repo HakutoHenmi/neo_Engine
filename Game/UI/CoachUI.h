@@ -65,6 +65,7 @@ void Pointer(Canvas& ui, float x, float y, float dx, float dy, float size, Engin
 struct Icon {
 	std::string image, name;
 };
+// 説明のカード 1 枚に出す文 (見出し・ページ・本文・小さい文)
 struct Card {
 	// 見出し・ページ (0 から。count が 0 ならページの印を出さない)
 	std::string head;

@@ -29,11 +29,13 @@ struct VertexData {
 	uint32_t boneIndices[4] = {0, 0, 0, 0};
 };
 
+// マテリアル 1 つが使うテクスチャのファイル
 struct MaterialData {
 	std::string textureFilePath;
 	std::vector<std::string> extraTextures; // 地形用のスプラットマップやレイヤー
 };
 
+// 同じマテリアルで描く頂点番号の範囲
 struct MeshSubset {
 	uint32_t indexStart = 0;
 	uint32_t indexCount = 0;
@@ -66,6 +68,7 @@ struct Joint {
 	std::optional<int32_t> parent;
 };
 
+// ボーンの親子関係と、名前からボーンを引く表
 struct Skeleton {
 	int32_t root;
 	std::map<std::string, int32_t> jointMap;
@@ -131,6 +134,7 @@ struct ModelData {
 	std::vector<uint32_t> bvhIndices; // 並び替えられたインデックス
 };
 
+// OBJ / FBX を読み込み、頂点バッファ・マテリアル・アニメーションを持つ 3D モデル
 class Model {
 public:
 	// ファイル読み込み

@@ -9,6 +9,7 @@
 #include <array>
 #include <string>
 namespace Game::Chrono {
+// デバッグ実験室の状態 (開いているか・ギミックの場所にいるか・戻るステージ)
 struct DebugLabState {
 	bool active = false;
 	// ギミックの場所 (ステージの成長の場面で、時間を止めてギミックを遊ぶ) にいるか

@@ -1194,6 +1194,7 @@ void ChronoSystem::PrepareBattleForTest(entt::registry& r) {
 	// 確認用 (--challenge-item-census): ステージにある飲める物を図鑑の項目ごとに数え、能力と一緒に tests/out/item-census-<ステージ>.txt に書いて閉じる
 	// (gate は飲める大きさ (cm): 覆える大きさの体の cm。小さい物ほど早く手に入る)
 	if (HasArg(L"--challenge-item-census")) {
+		// 物の種類ごとの数と、一番小さい大きさ (集計用)
 		struct Count {
 			int n = 0;
 			float minCm = 1e9f;

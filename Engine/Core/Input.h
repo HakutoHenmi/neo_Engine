@@ -10,6 +10,7 @@
 
 namespace Engine {
 
+// キーボード・マウス・ゲームパッドの入力を毎フレーム読み、押した瞬間・押している間を返す
 class Input {
 public:
 	// XINPUT_GAMEPAD_* のボタンに加え、トリガーと左スティックの方向をボタンとして扱う

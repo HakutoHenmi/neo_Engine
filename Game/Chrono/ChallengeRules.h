@@ -153,6 +153,7 @@ float ChallengePileTargetMeters(int count);
 // 段ごとに積み木が grow 倍に大きくなり (どんどん伸びる)、ChallengePileMoonCount 個で月 (ChallengePileMoonM m 先) にとどく。それより多くても月で止まる
 inline constexpr int ChallengePileSpireFrom = 7000, ChallengePileMoonCount = 10000;
 inline constexpr float ChallengePileMoonM = 3.8e8f, ChallengePileMoonRadiusM = 1.737e6f;
+// 積み木の山の上に立つ塔 (積み木の数・段ごとの大きさ)
 struct PileSpire {
 	int blocks = 0;
 	// 塔の下の高さ・一番下の段の積み木の大きさ (どちらも始めの山の積み木 1 個が 1)・段ごとの大きくなる倍率

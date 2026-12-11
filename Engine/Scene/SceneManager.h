@@ -18,6 +18,7 @@
 
 namespace Engine {
 
+// シーンを名前で登録し、切り替えの依頼を受けて次のシーンへ移る
 class SceneManager {
 public:
 	SceneManager() {

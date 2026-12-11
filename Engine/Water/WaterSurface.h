@@ -19,6 +19,7 @@ struct WaterSurfaceDesc {
 	float height = 0.0f; // 水面の Y 位置
 };
 
+// 波で上下する水面のメッシュを作り、反射と屈折の色で描く
 class WaterSurface {
 public:
 	WaterSurface() = default;
@@ -34,6 +35,7 @@ public:
 	void Draw(ID3D12GraphicsCommandList* cmd, const Camera& cam);
 
 private:
+	// 水面のメッシュの頂点 (位置と UV)
 	struct Vertex {
 		DirectX::XMFLOAT3 pos; // x,z 平面の頂点
 		DirectX::XMFLOAT2 uv;

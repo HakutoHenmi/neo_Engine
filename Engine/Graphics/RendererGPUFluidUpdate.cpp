@@ -83,6 +83,7 @@ void Renderer::UpdateGPUFluid(float dt) {
 		memcpy(at + sizeof(FluidAABB), hydrantTerrain_.data(), hydrantTerrain_.size() * sizeof(float));
 	}
 
+	// GPU 流体の更新の Compute Shader に渡す定数 (時間・放出位置など)
 	struct CB {
 		float dt;
 		uint32_t emitCursor;
@@ -481,6 +482,7 @@ void Renderer::EmitGPUFluid(
 		return;
 	if (!isGPUFluidInitialized_ && psoFluidInit_) {
 		list_->SetComputeRootSignature(rootSigFluid_.Get());
+		// GPU 流体の初期化の Compute Shader に渡す定数
 		struct InitCB {
 			float dt;
 			uint32_t emitCursor;
@@ -525,6 +527,7 @@ void Renderer::EmitGPUFluid(
 	}
 	list_->SetPipelineState(psoFluidEmit_.Get());
 	list_->SetComputeRootSignature(rootSigFluid_.Get());
+	// GPU 流体の更新の Compute Shader に渡す定数 (時間・放出位置など)
 	struct CB {
 		float dt;
 		uint32_t emitCursor;

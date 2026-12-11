@@ -259,6 +259,7 @@ void Renderer::FlushSprites() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+		// スプライトのシェーダーへ渡す定数 (行列と色)
 		struct alignas(256) CBSprite {
 			Matrix4x4 mvp;
 			float color[4];
@@ -285,6 +286,7 @@ void Renderer::FlushSprites() {
 		const float cx = s.x + s.w * 0.5f;
 		const float cy = s.y + s.h * 0.5f;
 
+		// スプライトの 1 つの頂点 (位置と UV)
 		struct V {
 			float x, y;
 			float u, v;
@@ -533,6 +535,7 @@ void Renderer::FlushText() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+	// スプライトのシェーダーへ渡す定数 (行列と色)
 	struct alignas(256) CBSprite {
 		Matrix4x4 mvp;
 		float color[4];

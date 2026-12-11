@@ -16,6 +16,7 @@ struct TextureHandle {
 	int index = -1; // 内部ID（配列インデックス）
 };
 
+// テクスチャをファイルから読み込み、同じファイルは使い回すシングルトン
 class TextureManager {
 public:
 	static TextureManager& Instance();
@@ -42,6 +43,7 @@ private:
 	TextureManager(const TextureManager&) = delete;
 	TextureManager& operator=(const TextureManager&) = delete;
 
+	// 読み込んだテクスチャ 1 枚 (リソース・転送元のバッファ・ディスクリプタ)
 	struct TexData {
 		Microsoft::WRL::ComPtr<ID3D12Resource> texture;
 

@@ -14,6 +14,7 @@
 
 namespace Engine {
 
+// パーティクルの発生源の設定 (放出の数・形・速さ・色・大きさなど)。エディタで編集し、保存する
 struct EmitterParams {
 	std::string name = "Default Emitter";
 
@@ -70,6 +71,7 @@ struct EmitterParams {
 	float uvAnimFps = 10.0f;
 };
 
+// 設定に従ってパーティクルを放出し、動かして描く発生源
 class ParticleEmitter {
 public:
 	void Initialize(Renderer& renderer, const std::string& name = "Emitter");

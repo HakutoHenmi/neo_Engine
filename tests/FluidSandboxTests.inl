@@ -21,6 +21,7 @@ void TestFluidSandbox(Gpu& g) {
 	auto p = g.MakeBuffer(count, 64, initial.data()), counts = g.MakeBuffer(65536, 4), offsets = g.MakeBuffer(65536, 4);
 	auto sorted = g.MakeBuffer(count, 64), indices = g.MakeBuffer(count, 4), previous = g.MakeBuffer(count, 16),
 	     scratch = g.MakeBuffer(count, 64);
+	// 流体を閉じ込める箱 (最小と最大の角)
 	struct Box {
 		XMFLOAT3 min;
 		float pad0;
