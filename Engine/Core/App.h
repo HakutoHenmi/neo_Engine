@@ -21,6 +21,7 @@
 
 namespace Engine {
 
+// アプリ全体の流れ (ウィンドウ・描画・シーンの初期化、メインループ、終了処理) を受け持つクラス
 class App {
 public:
 	bool Initialize(HINSTANCE hInst, int cmdShow);

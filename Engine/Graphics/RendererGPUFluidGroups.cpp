@@ -14,6 +14,7 @@ uint32_t Renderer::ExtractGPUFluidFromPlayer(const Vector3& pos, const Vector3& 
 		return 0;
 	if (!isGPUFluidInitialized_ && psoFluidInit_) {
 		list_->SetComputeRootSignature(rootSigFluid_.Get());
+		// GPU 流体の初期化の Compute Shader に渡す定数
 		struct InitCB {
 			float dt;
 			uint32_t emitCursor;
@@ -66,6 +67,7 @@ uint32_t Renderer::ExtractGPUFluidFromPlayer(const Vector3& pos, const Vector3& 
 	}
 	const uint32_t firstGroupId = gpuFluidExtractCursor_ / 10;
 
+	// GPU 流体の更新の Compute Shader に渡す定数 (時間・放出位置など)
 	struct CB {
 		float dt;
 		uint32_t emitCursor;
@@ -146,6 +148,7 @@ void Renderer::SyncLostGPUFluidGroup(uint32_t groupId, const Vector3& pos) {
 	if (!isGPUFluidReady_ || !psoFluidSyncLostGroup_ || !gpuFluidBuffer_)
 		return;
 
+	// GPU 流体の更新の Compute Shader に渡す定数 (時間・放出位置など)
 	struct CB {
 		float dt;
 		uint32_t emitCursor;
@@ -206,6 +209,7 @@ void Renderer::AbsorbLostGPUFluidGroup(uint32_t groupId) {
 	if (!isGPUFluidReady_ || !psoFluidAbsorbLostGroup_ || !gpuFluidBuffer_)
 		return;
 
+	// GPU 流体の更新の Compute Shader に渡す定数 (時間・放出位置など)
 	struct CB {
 		float dt;
 		uint32_t emitCursor;

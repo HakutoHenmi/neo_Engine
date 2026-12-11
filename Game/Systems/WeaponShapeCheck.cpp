@@ -21,6 +21,7 @@ std::string NameOf(const std::string& id) {
 }
 // 3x5 の数字 (影絵の番号)
 constexpr uint16_t kDigits[10] = {0x7B6F, 0x2492, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF};
+// 確認用の画像を書き出すための画素の配列
 struct Image {
 	int w = 0, h = 0;
 	std::vector<uint8_t> rgb;

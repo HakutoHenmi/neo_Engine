@@ -11,6 +11,7 @@
 
 namespace Engine {
 
+// ビュー行列と射影行列を持つ 3D カメラ。デバッグ用の自由視点移動もできる
 class Camera {
 public:
 	// 初期化（位置/回転を既定値へ）

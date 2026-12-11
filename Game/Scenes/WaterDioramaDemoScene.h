@@ -12,6 +12,7 @@
 #include <chrono>
 
 namespace Game {
+// 水のジオラマを見せるデモのシーン (水面と GPU 流体を置く)
 class WaterDioramaDemoScene : public GameScene {
 public:
 	static constexpr const char* Stage = "Resources/Scenes/water_diorama.json";

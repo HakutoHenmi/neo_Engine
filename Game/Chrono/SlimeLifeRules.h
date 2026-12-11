@@ -32,6 +32,7 @@ struct LifeActionDefinition {
 	const char* enterHint;       // 変形したときの案内 (戦闘モード)
 	const char* enterHintDevour; // 変形したときの案内 (吸収モード。nullptr なら enterHint)
 };
+// 変形 1 つの固定のデータに、JSON で調整する攻撃の長さとダメージを足したもの
 struct LifeActionData : LifeActionDefinition {
 	float weaponDuration; // JSONで調整する攻撃の長さ (秒)
 	float weaponDamage;   // JSONで調整するダメージ (大きさ1)
@@ -291,6 +292,7 @@ Vec LifeOrbColor(float reward);
 // 信号機の色と状態: 次に出す色・次に使えるまでの待ち時間 (とその長さ)・光らせる残り時間と色。
 // 色は赤 → 青 → 黄の順にしか進まず、黄の後は長く点検する
 enum class SignalColor : uint8_t { Red, Green, Yellow };
+// 信号機の状態 (次の色・待ち時間・点滅)
 struct SignalState {
 	SignalColor next = SignalColor::Red, flashed = SignalColor::Red;
 	float wait = 0, waitTotal = 0, flash = 0;

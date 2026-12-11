@@ -5,6 +5,7 @@
 
 namespace Engine {
 
+// パーティクルの発生源を ImGui で編集し、プレビューする
 class ParticleEditor {
 public:
 	void Initialize();

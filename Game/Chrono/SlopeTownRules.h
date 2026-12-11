@@ -90,6 +90,7 @@ struct SlopeSetItem {
 	Vec at{};
 	float yaw = 0, mult = 1;
 };
+// 坂の町にまとめて置く物の組 (名前と中の物)
 struct SlopeSet {
 	std::string name;
 	std::vector<SlopeSetItem> items;
@@ -161,6 +162,7 @@ struct SlopeBorder {
 	float height = 0, thick = 0, step = 1, post = 0;
 	std::string color, cap;
 };
+// slope_town.json と地形のファイルから読んだ坂の町のデータ全体
 struct SlopeTownData {
 	float unit = 6, cell = 6, halfX = 0, halfZ = 0, outside = 0;
 	int n = 0, halfCells = 0;

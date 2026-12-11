@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 
+// UI の各画面を順に開いてスクリーンショットを撮るテスト用シーン
 class UIGalleryScene final : public Engine::IScene {
 	Engine::WindowDX* window_ = nullptr;
 	std::unique_ptr<Engine::IScene> scene_;

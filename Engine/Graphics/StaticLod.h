@@ -9,10 +9,12 @@
 #include <vector>
 
 namespace Engine {
+// LOD のメッシュで同じマテリアルを使う頂点番号の範囲
 struct LodSubset {
 	uint32_t first = 0, count = 0;
 	int material = -1;
 };
+// 三角形を減らした LOD のメッシュ (頂点・頂点番号・範囲)
 template<class Vertex> struct ReducedStaticMesh {
 	std::vector<Vertex> vertices;
 	std::vector<uint32_t> indices;

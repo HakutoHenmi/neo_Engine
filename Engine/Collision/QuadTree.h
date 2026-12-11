@@ -33,6 +33,7 @@ struct PhysicsQuadTreeObject {
 	}
 };
 
+// 物理用の四分木の 1 つの節。範囲に入る物を持ち、多すぎると 4 つの子に分ける
 class PhysicsQuadTreeNode {
 public:
 	PhysicsQuadTreeNode(QuadRect bounds, int depth, int maxDepth, int maxObjects);
@@ -64,6 +65,7 @@ private:
 	std::array<std::unique_ptr<PhysicsQuadTreeNode>, kChildCount> nodes_;
 };
 
+// XZ 平面の物理用四分木。毎フレーム作り直し、近くの物だけを当たり判定の候補にする
 class PhysicsQuadTree {
 public:
 	PhysicsQuadTree(float minX, float minZ, float maxX, float maxZ, int maxDepth = 5, int maxObjects = 10);

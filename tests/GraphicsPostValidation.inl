@@ -91,6 +91,7 @@ void TestFluidShadowCamera(Gpu& g) {
 	p.density = 100;
 	p.color = {1, 1, 1, 1};
 	auto particles = g.MakeBuffer(1, sizeof(Particle), &p);
+	// テストで描くフレームの定数 (行列・カメラ・時間)
 	struct Frame {
 		XMFLOAT4X4 view, proj, vp;
 		XMFLOAT3 camera;
@@ -188,6 +189,7 @@ void TestGraphicsPost(Gpu& g) {
 	g.Compile(L"Resources/Shaders/TemporalObject.hlsl", "PSMain", "ps_5_0");
 	g.Compile(L"Resources/Shaders/EnvironmentSurfacePS.hlsl", "main", "ps_5_0");
 	constexpr UINT w = 128, h = 96;
+	// ポストエフェクトのシェーダーに渡す定数 (エンジンの Post と同じ並び)
 	struct Post {
 		float data[28]{};
 		XMFLOAT4X4 inverse{}, previous{};
@@ -216,6 +218,7 @@ void TestGraphicsPost(Gpu& g) {
 			if (x > 40 && x < 53 && y > 30 && y < 43)
 				colors[y * w + x] = {8, 6, 3, 1};
 		}
+	// テストの入力にするテクスチャと SRV
 	struct Image {
 		ComPtr<ID3D11Texture2D> resource;
 		ComPtr<ID3D11ShaderResourceView> srv;
@@ -285,6 +288,7 @@ void TestGraphicsPost(Gpu& g) {
 	D3D11_DEPTH_STENCIL_DESC dd{};
 	ComPtr<ID3D11DepthStencilState> ds;
 	Check(g.device->CreateDepthStencilState(&dd, &ds));
+	// テストで描く先のテクスチャ (SRV・RTV・大きさ)
 	struct Target {
 		ComPtr<ID3D11Texture2D> texture;
 		ComPtr<ID3D11ShaderResourceView> srv;

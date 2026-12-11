@@ -14,6 +14,7 @@ struct Solid {};
 struct OccluderPart {
 	Vec center{}, size{};
 };
+// カメラとの間に入ったときに薄くする物 (範囲・今の濃さ・部品ごとの範囲)
 struct CameraOccluder {
 	Vec center{}, size{};
 	float opacity = 1;

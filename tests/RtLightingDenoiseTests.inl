@@ -1,6 +1,7 @@
 #include <limits>
 void TestRtLightingDenoise(Gpu& g) {
 	constexpr UINT w = 48, h = 32;
+	// テストで使うテクスチャと SRV・UAV
 	struct Image {
 		ComPtr<ID3D11Texture2D> tex;
 		ComPtr<ID3D11ShaderResourceView> srv;
@@ -41,6 +42,7 @@ void TestRtLightingDenoise(Gpu& g) {
 	auto depth = image(DXGI_FORMAT_R32_FLOAT, raw.data(), w * 4),
 	     output = image(DXGI_FORMAT_R32G32B32A32_FLOAT, nullptr, 0, true),
 	     other = image(DXGI_FORMAT_R32G32B32A32_FLOAT, nullptr, 0, true);
+	// 照明をならすパスへ渡す定数 (エンジンの Constants と同じ並び)
 	struct Constants {
 		XMFLOAT4X4 inverse, previous;
 		XMFLOAT2 dimensions;

@@ -12,6 +12,7 @@
 
 namespace Engine {
 
+// Dear ImGui の初期化・フレームの開始と終了・描画を DirectX 12 に合わせて行う
 class ImGuiLayer {
 public:
 	bool Initialize(

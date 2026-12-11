@@ -617,6 +617,7 @@ std::vector<SdfPart>
 	case SlimeForm::Spike: {
 		// とげ: 背中の真ん中に大きな 3 本、上の左右・横・下の横にずらして 4 対
 		body({.9f, .66f, .85f});
+		// 武器の形に付けるとげ 1 本 (向き・長さ・太さ・左右対称か)
 		struct Spike {
 			Vec dir;
 			float len, base;

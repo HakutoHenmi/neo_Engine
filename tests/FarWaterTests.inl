@@ -141,6 +141,7 @@ void TestFarWater(Gpu& g) {
 	points.push_back({80, .22f, 3, 1});
 	auto queries = g.MakeBuffer(UINT(points.size()), 16, points.data()),
 	     results = g.MakeBuffer(UINT(points.size()), 16);
+	// シェーダーの #include を tests/ と Resources/Shaders/ から探して読む
 	struct Includes : ID3DInclude {
 		HRESULT __stdcall Open(D3D_INCLUDE_TYPE, LPCSTR name, LPCVOID, LPCVOID* data, UINT* bytes) override {
 			for (auto root : {"tests/", "Resources/Shaders/"}) {
@@ -164,6 +165,7 @@ void TestFarWater(Gpu& g) {
 	auto code = g.Compile(L"tests/FarWaterTests.hlsl", "ProbeFarWater", "cs_5_0", &includes);
 	Check(g.device->CreateComputeShader(
 	    code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g.kernels["ProbeFarWater"]));
+	// 遠くの水の粗い格子の設定 (原点・マスの大きさ・数・有効か)
 	struct CoarseCB {
 		XMFLOAT3 origin;
 		float cell;

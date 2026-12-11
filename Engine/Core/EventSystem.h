@@ -14,6 +14,7 @@
 
 namespace Engine {
 
+// 名前つきのイベントを発行し、登録した関数へ値を届ける仕組み (Observer パターン)
 class EventSystem {
 public:
 	// === float 値イベント ===

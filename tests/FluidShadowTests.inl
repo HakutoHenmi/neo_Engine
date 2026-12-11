@@ -2,6 +2,7 @@
 // reference of the reconstructed surface, including gaps and silhouette edges.
 void TestVolumeShadow(Gpu& g, VolumeCB cb, Texture& density, Texture& occupancy, const char* name) {
 	constexpr UINT width = 192, height = 192;
+	// 液体の影を描くパスへ渡す光の定数 (行列と範囲)
 	struct Light {
 		XMFLOAT4X4 vp, inverse;
 		XMFLOAT4 bounds{-1, -1, 1, 1};

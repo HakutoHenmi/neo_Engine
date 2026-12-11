@@ -55,6 +55,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	auto& perf = TheShotPerf();
 	const auto perfStart = std::chrono::steady_clock::now();
 	double perfShot = 0;
+	// スコープを抜けるときに弾の処理にかかった時間を記録する (RAII)
 	struct PerfEnd {
 		ShotPerf& perf;
 		std::chrono::steady_clock::time_point start;

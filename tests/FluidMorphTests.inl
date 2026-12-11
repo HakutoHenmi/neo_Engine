@@ -1,5 +1,6 @@
 #include "FluidScaleTests.inl"
 void TestWeaponSubsteps(Gpu& g) {
+	// 変形の目標 (RendererTypes の FluidMorphTarget と同じ並び)
 	struct Goal {
 		XMFLOAT3 local;
 		float blend;
@@ -86,6 +87,7 @@ void TestFluidMorph(Gpu& g) {
 		g.Kernel(entry, true);
 	TestWeaponSubsteps(g);
 	TestScaleInvariantDensity(g);
+	// 変形の目標 (RendererTypes の FluidMorphTarget と同じ並び)
 	struct Goal {
 		XMFLOAT3 local;
 		float blend;
@@ -96,6 +98,7 @@ void TestFluidMorph(Gpu& g) {
 		XMFLOAT4 color;
 		XMFLOAT4 material, motion, shape, reserved;
 	};
+	// 粒子を変形の目標へ割り当てる 1 件分 (始めの位置・目標・前の位置・並べ替えのキー)
 	struct Entry {
 		XMFLOAT3 start;
 		UINT target;

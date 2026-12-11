@@ -246,6 +246,7 @@ struct HudFlag {
 };
 // ランクが上がった知らせを出す秒数と、その間ほかの知らせ (Notice) を下げる高さ (知らせの札の下)
 inline constexpr float RankFlashSeconds = 3, RankBannerTop = 134, RankNoticeY = 290;
+// プレイ中の HUD に出す値をまとめたもの (ステージ名・大きさ・ランク・残り時間・アイテム)
 struct HudView {
 	// flash はランクの知らせの残り (1 で出た瞬間 → 0 で消える)。flashNote は知らせの下に添える次の目標
 	std::string stage, rank, next, gate, itemIcon, itemName, itemState, flashNote;

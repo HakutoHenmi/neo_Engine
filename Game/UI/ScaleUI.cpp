@@ -499,6 +499,7 @@ void HudTape(Canvas& ui, float now, float reveal) {
 
 void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts, float zone) {
 	constexpr float pi = 3.14159265f, full = 2 * pi;
+	// ゲージの色の切り替わる点 (割合と色)
 	struct Stop {
 		float at;
 		Engine::Vector4 color;

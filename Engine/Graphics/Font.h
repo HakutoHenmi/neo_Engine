@@ -20,6 +20,7 @@ struct GlyphMetrics {
 	int advance = 0;  // 次の文字までの横移動量 (ピクセル)
 };
 
+// フォントの文字の絵と大きさを持ち、文字列を描く
 class Font {
 public:
 	Font() = default;

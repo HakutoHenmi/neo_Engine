@@ -9,6 +9,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+// チャレンジの場面を自動で進めて、決まった時刻にスクリーンショットを撮るテスト用シーン
 class ChallengeCaptureScene final : public Game::GameScene {
 	Engine::WindowDX* window_ = nullptr;
 	std::chrono::steady_clock::time_point start_;

@@ -8,6 +8,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// コンポーネントの種類を登録し、種類ごとの ComponentArray を管理する
 class ComponentManager {
 public:
 	template<typename T> void RegisterComponent() {

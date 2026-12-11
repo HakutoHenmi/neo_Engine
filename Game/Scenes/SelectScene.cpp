@@ -354,6 +354,7 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 		S::Plate(ui, {640 - w * .5f, 118 - 30 * drop, w, 64}, S::Yellow, 3, 6);
 		ui.TextMid(head, 640 - w * .5f + 28, 150 - 30 * drop, 40, S::Black, S::Jp);
 	}
+	// ステージ選択の選択肢 1 つの文 (ui_text.json のキー)
 	struct Option {
 		const char *title, *where, *text1, *text2, *steps;
 	};

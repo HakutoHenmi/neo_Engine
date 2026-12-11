@@ -41,6 +41,7 @@ inline void Require(bool value, const char* message) {
 	if (!value)
 		throw std::runtime_error(message);
 }
+// テストで使う流体の粒子 1 つ (シェーダーの構造化バッファと同じ並び)
 struct Particle {
 	XMFLOAT3 position;
 	float density;
@@ -50,10 +51,12 @@ struct Particle {
 	float type;
 	XMFLOAT3 pad;
 };
+// テストで流体を寄せる形 1 つ (行列の 3 行と形の情報)
 struct Shape {
 	XMFLOAT4 r[3];
 	XMFLOAT4 info;
 };
+// 流体のボリュームのシェーダーへ渡す定数 (原点・マスの大きさ・数・前のフレームの値)
 struct VolumeCB {
 	XMFLOAT3 origin;
 	float cell;
@@ -74,17 +77,20 @@ struct VolumeCB {
 	XMFLOAT4 playerMorph{};
 	XMFLOAT4 sunDirection{};
 };
+// テストで使う GPU のバッファと SRV・UAV
 struct Buffer {
 	ComPtr<ID3D11Buffer> resource;
 	ComPtr<ID3D11ShaderResourceView> srv;
 	ComPtr<ID3D11UnorderedAccessView> uav;
 };
+// テストで使う 3D テクスチャと SRV・UAV
 struct Texture {
 	ComPtr<ID3D11Texture3D> resource;
 	ComPtr<ID3D11ShaderResourceView> srv;
 	ComPtr<ID3D11UnorderedAccessView> uav;
 	UINT size;
 };
+// 流体のシェーダーを D3D11 で動かして結果を読み戻すテスト用の GPU の環境
 class Gpu {
 public:
 	ComPtr<ID3D11Device> device;

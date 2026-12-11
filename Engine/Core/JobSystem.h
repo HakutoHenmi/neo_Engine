@@ -12,6 +12,7 @@
 
 namespace Engine {
 
+// スレッドプールに処理を投げ、並列に実行するジョブシステム
 class JobSystem {
 public:
 	// システムの初期化（スレッドプールの構築）

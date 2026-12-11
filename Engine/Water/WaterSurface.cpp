@@ -69,11 +69,13 @@ cbuffer CBWave : register(b1)
     float4 g_misc;  // 時間, 水面の高さ, 未使用, 未使用
 };
 
+// 頂点シェーダーの入力 (位置と UV)
 struct VSIn {
     float3 pos : POSITION;
     float2 uv  : TEXCOORD;
 };
 
+// 頂点シェーダーからピクセルシェーダーへ渡す値
 struct VSOut {
     float4 sp       : SV_Position;
     float3 worldPos : POSITION;
@@ -189,6 +191,7 @@ cbuffer CBWave : register(b1)
     float4 g_misc;  // 時間, 水面の高さ, 未使用, 未使用
 };
 
+// ピクセルシェーダーの入力 (頂点シェーダーの出力と同じ)
 struct PSIn {
     float4 sp       : SV_Position;
     float3 worldPos : POSITION;

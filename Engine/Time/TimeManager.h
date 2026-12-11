@@ -2,6 +2,7 @@
 
 namespace Engine {
 
+// フレームの経過時間と時間の速さ (スロー・一時停止) を管理するシングルトン
 class TimeManager {
 public:
 	static TimeManager& GetInstance();

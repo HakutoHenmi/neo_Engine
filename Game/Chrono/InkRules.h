@@ -50,10 +50,12 @@ bool SlimeGrounded(
 // スライムの色 / 行動の段階 / 溶かせる物 / ボスの羽
 inline constexpr float SlimeRed = .4f, SlimeGreen = .8f, SlimeBlue = .1f;
 enum class SlimePhase { Roaming, Charging, Firing, Returning };
+// スライムが溶かせる物 (中心・大きさ・残りの丈夫さ)
 struct SlimeDissolvable {
 	Vec center{}, half{2, 2, 2};
 	float integrity = 30;
 };
+// 舞い散る羽 1 枚 (速さと残りの寿命)
 struct SlimeFeather {
 	Vec velocity{};
 	float life = 6;

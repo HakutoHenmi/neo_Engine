@@ -96,6 +96,7 @@ bool Renderer::RenderOcclusionComposite_(uint32_t frame, bool ambient, bool rtSh
 	if (!psoOcclusionComposite_ || (!ambient && !rtShadow))
 		return false;
 	float a = cbFrame_.proj.m[2][2], b = cbFrame_.proj.m[3][2];
+	// ポストエフェクトのシェーダーに渡す定数 (露出・ブルームの値と行列)
 	struct Post {
 		float data[28]{};
 		Matrix4x4 inverse{}, previous{};

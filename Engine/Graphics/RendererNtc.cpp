@@ -168,6 +168,7 @@ std::vector<Renderer::TextureHandle>
 		    bool(file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()))), "NTC: read failed");
 		ntc::IStream* stream = nullptr;
 		ok(context->OpenReadOnlyMemory(bytes.data(), bytes.size(), &stream));
+		// スコープを抜けるときに NTC のストリームを閉じる (RAII)
 		struct StreamGuard {
 			ntc::IContext* c;
 			ntc::IStream* p;
@@ -177,6 +178,7 @@ std::vector<Renderer::TextureHandle>
 		} streamGuard{context, stream};
 		ntc::ITextureSetMetadata* meta = nullptr;
 		ok(context->CreateTextureSetMetadataFromStream(stream, &meta));
+		// スコープを抜けるときに NTC のメタデータを破棄する (RAII)
 		struct MetaGuard {
 			ntc::IContext* c;
 			ntc::ITextureSetMetadata* p;

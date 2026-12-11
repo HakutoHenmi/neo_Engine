@@ -6,10 +6,12 @@ using namespace DirectX;
 
 namespace Engine {
 
+// 2 次元のベクトル
 struct Vector2 {
 	float x, y;
 };
 
+// 3 次元のベクトル (足し算・引き算・掛け算の演算子つき)
 struct Vector3 {
 	float x, y, z;
 
@@ -37,10 +39,12 @@ struct Vector3 {
 	}
 };
 
+// 4 次元のベクトル (色や同次座標に使う)
 struct Vector4 {
 	float x, y, z, w;
 };
 
+// 4x4 の行列と、拡大・回転・移動・射影の行列を作る関数
 class Matrix4x4 {
 public:
 	float m[4][4]{};

@@ -14,6 +14,7 @@
 
 namespace Engine {
 
+// Win32 のウィンドウと DirectX 12 のデバイス・スワップチェーン・ディスクリプタヒープを管理する
 class WindowDX final {
 public:
 	static constexpr uint32_t kW = 1920;

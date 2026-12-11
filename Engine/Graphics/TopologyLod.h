@@ -21,6 +21,7 @@ void ReduceConnectedSurface(
 	auto cross = [](Point a, Point b) {
 		return Point{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 	};
+	// 三角形を減らすときの頂点 1 つ (位置・属性・接する面)
 	struct Node {
 		Point p;
 		Vertex attribute;
@@ -28,6 +29,7 @@ void ReduceConnectedSurface(
 		bool fixed = false;
 		float radius = 0;
 	};
+	// 三角形を減らすときの面 1 つ (3 つの頂点・法線・残っているか)
 	struct Face {
 		std::array<uint32_t, 3> nodes, source;
 		Point normal;
@@ -108,6 +110,7 @@ void ReduceConnectedSurface(
 	// パスの間で短い辺の順番を作り直す。隣接情報は縮約のたびに更新するので、
 	// 後の候補は現在のメッシュに対して調べられる。
 	for (int pass = 0; pass < 12 && remaining > target; ++pass) {
+		// つぶす辺の候補 (2 つの頂点と長さ)
 		struct Candidate {
 			uint32_t a, b;
 			float length;

@@ -7,8 +7,10 @@
 
 namespace Engine {
 
+// 動く物の後ろに残る帯 (軌跡) を、点の列から三角形にして描く
 class RibbonRenderer {
 public:
+	// 帯の 1 つの節 (上端・下端と残りの寿命)
 	struct Point {
 		::Engine::Vector3 top;
 		::Engine::Vector3 bottom;

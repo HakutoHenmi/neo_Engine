@@ -7,6 +7,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// エンティティの ID を配り、使い終わった ID を再利用する
 class EntityManager {
 public:
 	// 使える全エンティティ ID で待ち行列を初期化する

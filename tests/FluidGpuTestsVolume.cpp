@@ -466,6 +466,7 @@ void TestVolume(
 		ComPtr<ID3D11PixelShader> ps;
 		Check(g.device->CreateVertexShader(vsCode->GetBufferPointer(), vsCode->GetBufferSize(), nullptr, &vs));
 		Check(g.device->CreatePixelShader(psCode->GetBufferPointer(), psCode->GetBufferSize(), nullptr, &ps));
+		// テストで描くカメラの定数 (行列・位置・時間)
 		struct Camera {
 			XMFLOAT4X4 view, proj, vp;
 			XMFLOAT3 pos;

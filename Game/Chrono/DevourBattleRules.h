@@ -169,6 +169,7 @@ inline float BattleItemScale(float unit, float radius) {
 enum class ImpactShape : uint8_t { Sphere, Cone, Segment, Strip };
 enum class ImpactEffect : uint8_t { Hit, Pull, PushOut, Wall, Stun, Weaken, Burn, Capture, Zone, Self, Count };
 const char* ImpactEffectName(ImpactEffect e);
+// 戦闘の攻撃 1 回が当たる範囲と効果 (形・位置・向き・届く距離)
 struct BattleImpact {
 	BattleAction action = BattleAction::Throw;
 	ImpactEffect effect = ImpactEffect::Hit;

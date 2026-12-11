@@ -54,6 +54,7 @@ static double P95(std::vector<double> v) {
 	return v[size_t(std::ceil(v.size() * .95)) - 1];
 }
 
+// 道のテクスチャを GPU で試す D3D12 の環境 (デバイス・キュー・コマンドリスト)
 struct Gpu {
 	ComPtr<IDXGIAdapter1> adapter;
 	ComPtr<ID3D12Device> dev;
@@ -177,6 +178,7 @@ struct Gpu {
 		return dev->GetResourceAllocationInfo(0, 1, &d).SizeInBytes;
 	}
 };
+// 試すマテリアル 1 つ (テクスチャと、使ったメモリ・時間の記録)
 struct Material {
 	std::array<ComPtr<ID3D12Resource>, 4> tex;
 	UINT64 finalBytes = 0, peakDefaultBytes = 0, uploadBytes = 0, fileBytes = 0;
@@ -330,6 +332,7 @@ struct NtcLoader {
 		Require(bool(f.read(reinterpret_cast<char*>(bytes.data()), bytes.size())), "Read NTC failed");
 		ntc::IStream* stream = nullptr;
 		Ok(context->OpenReadOnlyMemory(bytes.data(), bytes.size(), &stream));
+		// スコープを抜けるときに NTC のストリームを閉じる (RAII)
 		struct StreamGuard {
 			ntc::IContext* c;
 			ntc::IStream* p;
@@ -339,6 +342,7 @@ struct NtcLoader {
 		} sg{context, stream};
 		ntc::ITextureSetMetadata* meta = nullptr;
 		Ok(context->CreateTextureSetMetadataFromStream(stream, &meta));
+		// スコープを抜けるときに NTC のメタデータを破棄する (RAII)
 		struct MetaGuard {
 			ntc::IContext* c;
 			ntc::ITextureSetMetadata* p;

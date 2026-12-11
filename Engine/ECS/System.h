@@ -5,6 +5,7 @@
 namespace TDEngine {
 namespace ECS {
 
+// ECS のシステムの基底クラス。処理対象のエンティティの集合を持つ
 class System {
 public:
 	const std::set<Entity>& Entities() const {

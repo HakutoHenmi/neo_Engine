@@ -18,6 +18,7 @@
 #include <iostream>
 #include <future>
 
+// クリックされたら登録した関数を呼ぶ、テスト用のスクリプト
 class ClickScript final : public Game::IScript {
 public:
 	std::function<void(entt::entity, const std::string&)> click;
@@ -99,6 +100,7 @@ void TestPathConversions() {
 	assert(matrix.m[3][0] == 5 && matrix.m[3][1] == 6 && matrix.m[3][2] == 7);
 }
 
+// 破棄されたら呼ばれた回数を数える、テスト用のスクリプト
 class CleanupScript final : public Game::IScript {
 public:
 	int& calls;

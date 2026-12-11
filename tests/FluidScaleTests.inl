@@ -6,6 +6,7 @@ void TestScaleInvariantDensity(Gpu& g) {
 	      "CalcDeltaP", "UpdateVelocity"})
 		if (!g.kernels.count(e))
 			g.Kernel(e, true);
+	// 変形の目標 (RendererTypes の FluidMorphTarget と同じ並び)
 	struct Goal {
 		XMFLOAT3 local;
 		float blend;

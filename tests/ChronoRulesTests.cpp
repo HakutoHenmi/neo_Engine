@@ -206,6 +206,7 @@ int main() {
 		    << "PASS: constrained liquid waves propagate, stable bounds, gameplay spine unchanged, partial removal preserves surviving liquid\n";
 	}
 	{
+		// LOD のテストで使う頂点 (位置・UV・法線)
 		struct LodVertex {
 			struct {
 				float x, y, z, w;

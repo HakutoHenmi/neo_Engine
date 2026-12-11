@@ -1,5 +1,6 @@
 // The same rigid decoration geometry is exercised under very different body poses.
 void TestPlayerFace(Gpu& g) {
+	// シェーダーの #include を tests/ と Resources/Shaders/ から探して読む
 	struct Includes : ID3DInclude {
 		HRESULT __stdcall Open(D3D_INCLUDE_TYPE, LPCSTR name, LPCVOID, LPCVOID* data, UINT* bytes) override {
 			for (auto root : {"tests/", "Resources/Shaders/"}) {
@@ -23,6 +24,7 @@ void TestPlayerFace(Gpu& g) {
 	auto code = g.Compile(L"tests/SlimeFaceTests.hlsl", "TestPlayerFace", "cs_5_0", &includes);
 	Check(g.device->CreateComputeShader(
 	    code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g.kernels["TestPlayerFace"]));
+	// テストで描くカメラの定数 (行列・位置・時間)
 	struct Camera {
 		XMFLOAT4X4 view{}, proj{}, vp{};
 		XMFLOAT3 pos{0, 3, -10};

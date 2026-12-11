@@ -147,6 +147,7 @@ void Renderer::FlushDrawCalls() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+		// 1 つの物を描くときにシェーダーへ渡す定数 (ワールド行列・色・反射)
 		struct alignas(256) CBObj {
 			Matrix4x4 world;
 			float color[4];
@@ -184,6 +185,7 @@ void Renderer::FlushDrawCalls() {
 
 		if (dc.shaderName != "EnhancedTerrain") {
 			if (dc.isSkinned) {
+				// スキンメッシュのボーンの行列 (最大 128 本)
 				struct CBBone {
 					Matrix4x4 bones[128];
 				};
@@ -501,6 +503,7 @@ void Renderer::FlushDrawCalls() {
 #pragma warning(push)
 #pragma warning(disable : 4324)
 #endif
+		// 1 つの物を描くときにシェーダーへ渡す定数 (ワールド行列・色・反射)
 		struct alignas(256) CBObj {
 			Matrix4x4 world;
 			float color[4];
@@ -532,6 +535,7 @@ void Renderer::FlushDrawCalls() {
 
 		if (dc.shaderName != "EnhancedTerrain") {
 			if (dc.isSkinned) {
+				// スキンメッシュのボーンの行列 (最大 128 本)
 				struct CBBone {
 					Matrix4x4 bones[128];
 				};

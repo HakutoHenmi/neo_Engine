@@ -30,6 +30,7 @@ struct CityRect {
 };
 // 路地裏をふさぐ壁の種類 (板塀・ブロック塀・金網フェンス) と情報
 enum class CityWallKind : uint8_t { Wood, Block, Fence };
+// 街のステージの壊せる壁 (種類・名前・範囲・体力)
 struct CityWall {
 	CityWallKind kind = CityWallKind::Wood;
 	std::string name;
@@ -58,6 +59,7 @@ struct CitySpawn {
 	CityEnemy kind;
 	Vec at, patrol;
 };
+// 街のステージの段階 1 つ (区域・題名・目標の文)
 struct CityStep {
 	CityArea area;
 	const char* title;

@@ -56,6 +56,9 @@ jobs:
       - name: Check formatting
         run: ./scripts/build/format_code.ps1 -All -Check
 
+      - name: Check class comments
+        run: python scripts/build/check_class_comments.py
+
       - name: Build Assimp dependency
         run: ./scripts/ci/bootstrap_dependencies.ps1 -Configuration ${{ matrix.configuration }}
 

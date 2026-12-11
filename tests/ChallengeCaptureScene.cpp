@@ -23,6 +23,7 @@ void ChallengeCaptureScene::Initialize(Engine::WindowDX* window, const Engine::S
 
 void ChallengeCaptureScene::Update() {
 	Game::GameScene::Update();
+	// スクリーンショットを撮る時刻と保存先
 	struct Shot {
 		float at;
 		const wchar_t* path;

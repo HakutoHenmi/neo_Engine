@@ -10,6 +10,7 @@
 
 namespace Engine {
 
+// GPU パーティクル 1 粒の状態 (シェーダーの構造化バッファと同じ並び)
 struct GPUParticleData {
 	DirectX::XMFLOAT3 position;
 	float life;
@@ -21,6 +22,7 @@ struct GPUParticleData {
 	uint32_t particleType; // 0: 通常, 1: 軌跡, 2: ライティングあり
 };
 
+// GPU パーティクルの発生源の設定 (位置・数・速さ・寿命など)
 struct GPUParticleEmitterData {
 	DirectX::XMFLOAT3 emitPos;
 	float emitRate;
@@ -42,6 +44,7 @@ struct GPUParticleEmitterData {
 	DirectX::XMFLOAT3 pad;
 };
 
+// Compute Shader でパーティクルを発生・更新し、描画する
 class GPUParticleSystem {
 public:
 	GPUParticleSystem() = default;

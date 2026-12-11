@@ -26,6 +26,7 @@ struct CachedGlyph {
 	bool hasBitmap = false; // ビットマップを持っているか (スペースなどは false)
 };
 
+// 必要になった文字だけを描いてテクスチャに貯める文字キャッシュ
 class DynamicGlyphCache {
 public:
 	DynamicGlyphCache() = default;

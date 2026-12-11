@@ -24,6 +24,7 @@ namespace Engine {
 namespace {
 using Clock = std::chrono::steady_clock;
 
+// シーンの読み込みにかかる量と秒数の見込み (前回の記録)
 struct Expectation {
 	float units = 0, seconds = 0;
 };
@@ -36,6 +37,7 @@ struct QueuedInput {
 	float clickX = 0, clickY = 0, mouseX = -1, mouseY = -1;
 };
 
+// ロード画面のスレッドが共有する状態 (描く関数・進み具合・終了の合図)
 struct Context {
 	LoadingScreen::Drawer drawer;
 	LoadingScreen::State state, last;

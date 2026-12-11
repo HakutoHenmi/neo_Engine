@@ -29,6 +29,7 @@ struct VoiceData {
 	bool isLoop;
 };
 
+// XAudio2 で効果音と BGM を読み込み・再生するシングルトン
 class Audio {
 public:
 	// コンストラクタ・デストラクタ

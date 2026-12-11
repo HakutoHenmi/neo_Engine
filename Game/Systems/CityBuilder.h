@@ -77,6 +77,7 @@ struct CityBuilder {
 };
 // 建物の種類 (路地・通り・高層ビル) と建物の情報
 enum CityStyle { CityStyleAlley, CityStyleStreet, CityStyleTower };
+// 街に建てる建物 1 つ (敷地・正面の向き・高さ・見た目の種類)
 struct CityBuilding {
 	Chrono::CityRect foot;
 	Chrono::Vec out;

@@ -37,6 +37,7 @@ inline std::string DevourAmount(float value) {
 struct ComicPart {
 	float u = 0, v = 0, w = 0, h = 0, x = 0, y = 0;
 };
+// 描き文字の絵の表 (組・言葉ごとの部品・記号)
 struct ComicTable {
 	float size = 2048;
 	std::map<std::string, std::vector<std::string>> sets;

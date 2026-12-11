@@ -10,6 +10,7 @@
 
 namespace Engine {
 
+// Resources フォルダや実行ファイルの場所など、パスを求める関数をまとめたクラス
 class PathUtils {
 public:
 	/**
