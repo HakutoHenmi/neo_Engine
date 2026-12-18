@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 #include "GameRumble.h"
+#include "../Data/PlayerOptions.h"
 
 namespace Game::Rumble {
 
@@ -45,7 +46,7 @@ void Update(float dt, bool enabled) {
 		low = std::max(low, pulse.low * fade);
 		high = std::max(high, pulse.high * fade);
 	}
-	if (!enabled) {
+	if (!enabled || !Data::Options().rumble) {
 		low = high = 0;
 	}
 	if (auto* input = Engine::Input::GetInstance())

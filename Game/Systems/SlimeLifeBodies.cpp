@@ -493,6 +493,13 @@ LifeFrameInput ChronoSystem::ReadLifeActionInput(
 	bool fire = !cutscene && (control ? control->attack : Controls::MorphAttack());
 	bool returnToSlime = !cutscene && (control ? control->returnToSlime : Controls::ReturnToSlime());
 	bool firePressed = fire && !life_.previousFire, changedForm = false, returned = false;
+	// 押したことを操作の札で見せる (キーの台が光る)
+	if (devour_) {
+		if (firePressed)
+			morphKeyFlash_ = 1;
+		if (absorb && !life_.previousAbsorb)
+			absorbKeyFlash_ = 1;
+	}
 	// 部屋のギミック: 輪の中で変形キーを押すと動く (押した入力はギミックが使う)
 	if (devour_ && TickGimmickInput(r, p, ctx, firePressed, absorb && !life_.previousAbsorb)) {
 		firePressed = false;
@@ -571,12 +578,18 @@ LifeFrameInput ChronoSystem::ReadLifeActionInput(
 			if (devour_) {
 				devourItemReady_ = false;
 				devourMorphLeft_ = CurrentDevourStage().itemTime;
-				if (vacuumStation_.active && body.action == LifeAction::Vacuum)
+				morphPressAge_ = 0;
+				if (vacuumStation_.active && body.action == LifeAction::Vacuum) {
 					vacuumStation_.rest = DevourVacuumStationRest;
+					gimmickPressName_ = "掃除機";
+					gimmickPressAge_ = 0;
+				}
 				++devourLog_.morphs;
 				DevourLogEvent("morph_start");
 			}
-			if (const char* hint = LifeEnterHint(body.action, devour_))
+			// (吸収モードの掃除機は、下の操作の札で分かるので、変形したときの説明の文は出さない)
+			if (const char* hint = LifeEnterHint(body.action, devour_);
+			    hint && !(devour_ && body.action == LifeAction::Vacuum))
 				say(hint);
 		}
 	}

@@ -73,6 +73,8 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	const float dt = std::clamp(ctx.dt, 0.f, .05f);
 	b.frameDt = dt;
 	++battleFrame_;
+	// (ヒットストップや説明で抜ける前に測る)
+	TickChallengeLog(dt, ctx.input ? ctx.input->FrameIndex() : 0);
 	if (lifeHitStop_ > 0) {
 		lifeHitStop_ -= dt;
 		ctx.renderer->SetWorldFrozen(true);
@@ -110,8 +112,8 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	if (ctx.input && b.phase != BattleStep::Over && b.phase != BattleStep::Craft) {
 		float y, x;
 		Controls::Look(dt, y, x);
-		yaw_ += ctx.input->GetMouseDeltaX() * .0025f + y;
-		pitch_ = std::clamp(pitch_ + ctx.input->GetMouseDeltaY() * .0025f + x, -.7f, .85f);
+		yaw_ += ctx.input->GetMouseDeltaX() * Controls::MouseLook() + y;
+		pitch_ = std::clamp(pitch_ + ctx.input->GetMouseDeltaY() * Controls::MouseLook() + x, -.7f, .85f);
 	}
 	// 始まりの演出
 	if (b.phase == BattleStep::Intro) {
@@ -282,7 +284,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 		if (WeaponsActive())
 			TickBattleWeapons(ctx, dt);
 		b.previousFire = fire;
-		// チャレンジ: 時間が来たら終わり (スコアを見せて結果画面へ)
+		// チャレンジ: 時間が来たら終わり (こわした数を見せて結果画面へ)
 		if (!b.matrix.active && b.clock >= b.time) {
 			b.phase = BattleStep::Over;
 			b.overAge = 0;
@@ -691,7 +693,7 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 				for (const auto& x : b.bag)
 					left += int(x.items.size());
 				log << "stage=" << stage.id << " challenge=" << ChallengeKindId(b.challenge) << " time=" << b.time
-				    << " score=" << b.score << " rank=" << b.rank << " clock=" << b.clock << " spent=" << b.spent
+				    << " rank=" << b.rank << " clock=" << b.clock << " spent=" << b.spent
 				    << " pattern=" << b.blockPattern << " broken=" << b.broken[0] << "/" << b.broken[1] << "/"
 				    << b.broken[2] << " cm=" << DevourSizeCm(stage, body.mass) << " items_left=" << left;
 				if (b.crafted)
@@ -708,11 +710,13 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 			}
 			if (b.impactCheck)
 				WriteImpactCheck();
-			// 自己ベストのスコアを残す
+			// (自己ベストを書きかえる前に記録する)
+			SaveChallengeLog(true);
+			// 自己ベスト (こわした積み木の数) を残す
 			if (!b.impactCheck) {
 				int& best = challengeBests_[ChallengeBestKey(stage.id, b.challenge)];
-				if (b.score > best) {
-					best = b.score;
+				if (BlocksPileCount() > best) {
+					best = BlocksPileCount();
 					b.newBest = true;
 					SaveSlimeLab();
 				}
@@ -732,6 +736,8 @@ void ChronoSystem::UpdateDevourBattle(entt::registry& r, Player& p, GameContext&
 	transform.scale = {size, size, size};
 	transform.rotate.y = std::atan2(body.forward.x, body.forward.z);
 	ink.fluidDirection = body.forward;
+	// (接地の印も毎フレーム決める。成長の最後に跳んでいると、空中の扱いのまま残ってしまう)
+	p.grounded = b.fallSpeed <= 0;
 	// (積み木の街: 体が乗っている傾いた面を流体の床にする。坂でも体の粒子が坂に沿って接地する)
 	if (BlocksStageActive() && b.fallSpeed <= 0) {
 		ink.groundHeight = body.at.y - ChallengeBodyGround;

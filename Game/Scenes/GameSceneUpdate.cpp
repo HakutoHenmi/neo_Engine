@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 #include "./GameScene.h"
+#include "../../Engine/Core/Audio.h"
 #include "../../Engine/Core/Input.h"
 #include "../../Engine/Core/JobSystem.h"
 #include "../../Engine/Scene/SceneManager.h"
@@ -12,6 +13,7 @@
 #include "../Systems/ChronoSystem.h"
 #include "../UI/GameUI.h"
 #include "../UI/GraphicsUI.h"
+#include "../UI/OptionsUI.h"
 #include <algorithm>
 
 namespace Game {
@@ -84,6 +86,20 @@ bool GameScene::HandlePlayInput(float dt, bool stageClear) {
 				graphicsSaveFailed_ = !renderer_->SaveGraphicsSettings();
 			return true;
 		}
+		// 設定画面 (音量・操作): 開いている間は BGM を元の大きさに戻し、音量を聞いて決められるようにする
+		if (!stageClear && isPaused_ && optionsOpen_) {
+			UI::Canvas ui(renderer_, ctx_.viewportSize.x, ctx_.viewportSize.y);
+			if (ctx_.useOverrideMouse)
+				ui.SetPointer(ctx_.overrideMouseX, ctx_.overrideMouseY);
+			const auto result = UI::UpdateOptions(ui, optionsRow_, true, optionsSaveFailed_);
+			if (result == UI::OptionsResult::Graphics)
+				graphicsOpen_ = true;
+			else if (result == UI::OptionsResult::Back)
+				optionsOpen_ = false;
+			if (auto* audio = Engine::Audio::GetInstance())
+				audio->SetBGMDucked(!optionsOpen_);
+			return true;
+		}
 		// ポーズメニューのボタン入力 (グラフィック設定 / タイトルへ / 再開)
 		if (!stageClear && isPaused_ && chronoSystem_ && chronoSystem_->DevourMode()) {
 			// 吸収モードのポーズ: 上下で選び、Enter / クリック / A で決定する
@@ -93,7 +109,7 @@ bool GameScene::HandlePlayInput(float dt, bool stageClear) {
 			auto* input = Engine::Input::GetInstance();
 			int chosen = UI::Scale::UpdatePause(ui, pauseMenu_);
 			if (UI::Pressed(DIK_G) || UI::PadPressed(XINPUT_GAMEPAD_BACK)) {
-				chosen = UI::Scale::kPauseGraphics;
+				chosen = UI::Scale::kPauseOptions;
 			}
 			if (input->Trigger(DIK_TAB)) {
 				chosen = UI::Scale::kPauseTitle;
@@ -101,8 +117,11 @@ bool GameScene::HandlePlayInput(float dt, bool stageClear) {
 			if (input->Trigger(DIK_ESCAPE) || input->PadTrigger(XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
 				chosen = UI::Scale::kPauseResume;
 			}
-			if (chosen == UI::Scale::kPauseGraphics) {
-				graphicsOpen_ = true;
+			if (chosen == UI::Scale::kPauseOptions) {
+				UI::PlayUISound(UI::UISound::Confirm);
+				optionsOpen_ = true;
+				optionsRow_ = 0;
+				Engine::Input::GetInstance()->LatchPad();
 				return true;
 			}
 			if (chosen == UI::Scale::kPauseTitle) {

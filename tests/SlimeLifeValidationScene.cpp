@@ -660,6 +660,9 @@ void SlimeLifeValidationScene::UpdateSlopeFestival() {
 		input.pitch = .35f;
 		input.attack = festClock_ < .05f;
 		input.move = {0, 0, festClock_ > 2 && festClock_ < 10 ? 1.f : 0.f};
+		// 押した直後の操作の札の反応 (吹き出し・下の札が光る)
+		shot(.12f, L"mikoshi-press");
+		shot(.4f, L"mikoshi-press-late");
 		shot(1.2f, L"mikoshi-form");
 		shot(3.f, L"mikoshi-walk");
 		shot(6.f, L"mikoshi-helpers");

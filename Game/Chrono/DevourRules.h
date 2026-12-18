@@ -22,6 +22,11 @@ inline bool DevourCanCover(float mass, float radius) {
 }
 // 半径 radius の物を覆うのに必要な量 (案内の表示に使う)
 float DevourMassToCover(float radius);
+// 物の地面に触れる丸 feet (x, z は物の中心からのずれ、y は半径) の間に、体 (中心のずれ x, z・止まる半径 reach) が閉じ込められたか:
+// 丸の中心を囲む多角形の中にいて、多角形のどの辺のすき間も体の幅より狭い。
+// 上から落ちて軽トラの車輪の間 (荷台の下) に入ると、車輪にどちら向きにも止められて出られなくなっていた。
+// 閉じ込められたら、その物の丸では止めずに外へ出す
+bool DevourTrappedAmongFeet(const std::vector<Vec>& feet, float x, float z, float reach);
 // 砕ける大きさ (覆える大きさの 1.5 倍まで)・欠片の数・欠片全部の成長の量 (元の物に対する割合)・砕ける溜め突進の強さ。
 // 育ってから丸のみするほうが得になるよう、砕くと量は減る
 inline constexpr float DevourShatterRatio = 1.5f, DevourShardShare = .6f, DevourTireSmashPower = .5f;

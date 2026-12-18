@@ -66,7 +66,7 @@ std::string FuseTraitEffect(FuseTrait t) {
 	case FuseTrait::Weaken:
 		return "当てた所にひびを入れ、次の当たりを 2 倍にする";
 	case FuseTrait::Return:
-		return "ブーメランのように戻ってくる";
+		return "当たっても消えず、ブーメランのように戻ってきて帰りにも当たる";
 	case FuseTrait::Momentum:
 		return "コンボが続くほど連射が速くなる (切れると元に戻る)";
 	case FuseTrait::Snowball:
@@ -313,7 +313,12 @@ std::vector<FusePhrase> FuseWeaponDescription(const FuseLevels& levels) {
 	append(FuseTrait::Chain, "次の物へ跳び移り");
 	append(FuseTrait::Spin, "回ってまとめて壊し");
 	append(FuseTrait::Magnet, "まわりの物を吸い寄せ");
-	append(FuseTrait::Return, "戻ってきて");
+	if (FuseRollHits(levels) > 1 && !level(FuseTrait::Snowball) && pattern != FusePattern::Lance)
+		append(FuseTrait::Roll, std::to_string(FuseRollHits(levels)) + "回まで当たりながら倒し");
+	append(
+	    FuseTrait::Return, level(FuseTrait::Return) > 1
+	                           ? std::to_string(level(FuseTrait::Return)) + "回行ったり来たりして"
+	                           : std::string("戻ってきて"));
 	// (長い句は説明の幅に収まらないので 2 つに分ける)
 	append(FuseTrait::Snowball, "積み木をくっつけて大きくなり");
 	if (!level(FuseTrait::Bounce) && !level(FuseTrait::Return))
@@ -322,6 +327,8 @@ std::vector<FusePhrase> FuseWeaponDescription(const FuseLevels& levels) {
 	append(FuseTrait::Split, "当たると分かれ");
 	append(FuseTrait::Stun, "当たった所のまわりを揺さぶって崩し");
 	append(FuseTrait::Weaken, "当てた所にひびを入れて次の当たりを 2 倍にし");
+	if (const int run = FuseCrackRun(level(FuseTrait::Weaken)); run > 0)
+		append(FuseTrait::Weaken, "ひびが走って隣も" + std::to_string(run) + "個割り");
 	append(FuseTrait::Burn, "当てた積み木を焦がして崩し");
 	append(FuseTrait::Explode, "爆発する");
 	append(FuseTrait::Momentum, "コンボが続くほど連射が速くなる");

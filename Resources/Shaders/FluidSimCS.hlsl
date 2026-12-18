@@ -494,7 +494,7 @@ void CalcForce(uint3 DTid : SV_DispatchThreadID) {
     // プレイヤーのスライムの床は自分の地面 (SlimeFloor) に従う: y=0 より下 (坂の街の川と
     // くぼみ) では、決まった 0.2 の床がサブステップごとに体とぶつかり合い、フレームが
     // 2.5 倍遅くなっていた。
-    float safetyFloor=SlimeFloor(pi.position,pi.type);
+    float safetyFloor=SlimeFloor(pi.position,pi.type,OriginalIndices[i]);
     if (!FluidIsWater(pi.type) && pi.position.y < safetyFloor) {
         groundContact=true;
         pi.position.y = safetyFloor;
@@ -717,8 +717,8 @@ void CalcDeltaP(uint3 id : SV_DispatchThreadID) {
     SolverOutput[i].position = correction*spacing;
 }
 
-float3 ProjectCollisions(float3 position, float particleType) {
-    if (!FluidIsWater(particleType)) position.y = max(position.y, SlimeFloor(position,particleType));
+float3 ProjectCollisions(float3 position, float particleType, uint original) {
+    if (!FluidIsWater(particleType)) position.y = max(position.y, SlimeFloor(position,particleType,original));
     // (坂の町の放水では地面の高さの表が床。平らな床 0.22 に持ち上げると川や窪みの上に水が浮く)
     if(particleType>1.05f&&particleType<1.25f&&emitColor.w<.5f)position.y=max(position.y,.22f);
     [loop] for (uint k=0; k<min(aabbCount,128U); ++k) {
@@ -749,7 +749,7 @@ void ApplyDeltaP(uint3 id : SV_DispatchThreadID) {
     if((pad7>.5f&&OriginalIndices[i]>=uint(pad6.z))||p.type>=4.0f){Particles[OriginalIndices[i]]=p;return;}
     float3 corrected = p.position+SolverOutput[i].position;
     if(pad8<.5f)corrected=ConstrainTether(corrected, OriginalIndices[i], p.pad);
-    p.position=ProjectCollisions(corrected,p.type);
+    p.position=ProjectCollisions(corrected,p.type,OriginalIndices[i]);
     // 坂の町の放水: 押し縮めない補正でも地面の高さの表の下へ潜らせない (CalcForce と同じく、大きな段は壁として横で止める)
     if(p.type>1.05f&&p.type<1.25f&&emitColor.w>.5f){float height,lower;float2 slope,lowerSlope;
         if(HydrantTerrain(p.position,height,slope)&&p.position.y<height+.22f){float3 before=PreviousPositions[OriginalIndices[i]].xyz;
@@ -774,7 +774,7 @@ void ApplyDeltaP(uint3 id : SV_DispatchThreadID) {
         // 空中では支えの平面が無くなるので、下側が丸くなり、
         // 個々の粒子は着地まで遅れたり伸びたりできる。
         local.y=max(local.y,dot(local.xz,emitDir.xz)*(1-air)-SlimeFieldRadii().y*air);
-        p.position=ProjectCollisions(origin+local,p.type);
+        p.position=ProjectCollisions(origin+local,p.type,OriginalIndices[i]);
     }
     Particles[OriginalIndices[i]]=p;
 }

@@ -44,6 +44,8 @@ constexpr float kWanderLevel = .3f;
 // おみこしとこまの輪: 平らか調べる半径と高さの差の上限・町の端と石段から離す幅・探す範囲 (1m ずつ外へ)・家を建てない半分の幅 (メートル)
 constexpr float kRideLevelReach = 3, kRideLevel = .5f, kRideEdge = 4, kRideKeep = 5;
 constexpr int kRideSearch = 10;
+// 武器づくりへの門のまわりに、ほかの物を置かない余白 (柱の外と、くぐる所の手前と奥。メートル)
+constexpr float kGateKeep = 3;
 // 道を歩く物: 道の両端から離す長さ・通る点の間隔 (メートル)
 constexpr float kWalkerEnd = 6, kWalkerStep = 2;
 // 電柱などを道のマスから外へずらす 1 回の量 (メートル)
@@ -503,6 +505,23 @@ void ChronoSystem::BuildSlopeTown(entt::registry& r, const StageTools& tools) {
 			for (const auto& p : *list)
 				landmarks.push_back(
 				    {p.x - kRideKeep * m, p.z - kRideKeep * m, p.x + kRideKeep * m, p.z + kRideKeep * m});
+	}
+	// 武器づくりへの門: 先に建てて、門の柱・口と、くぐる所の手前と奥 (台と近づく所) には、ほかの物を置かず家も建てない
+	{
+		std::vector<RoomExitGateSpot> spots;
+		for (const auto& s : d.gates)
+			spots.push_back({s.at, s.alongX});
+		BuildExitGates(r, spots, d.gateSize);
+		for (const auto& g : exitGates_) {
+			const Vec half =
+			    g.across * (g.Open() * .5f + g.Block() + kGateKeep * m) + g.through * (g.Mat() + kGateKeep * m);
+			const CityRect keep{
+			    g.at.x - std::abs(half.x), g.at.z - std::abs(half.z), g.at.x + std::abs(half.x),
+			    g.at.z + std::abs(half.z)};
+			occupied.push_back(keep);
+			big.push_back(keep);
+			landmarks.push_back(keep);
+		}
 	}
 	for (const auto& p : d.props) {
 		const float scale = p.fit > 0 ? LowScaleFor(p.id, p.fit) : cm * p.mult;

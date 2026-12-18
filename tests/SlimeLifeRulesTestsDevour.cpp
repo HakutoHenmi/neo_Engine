@@ -22,6 +22,14 @@ void TestDevour() {
 	CheckLife(
 	    DevourCanCover(DevourMassToCover(13) + 1, 13) && !DevourCanCover(DevourMassToCover(13) * .9f, 13),
 	    "mass needed to cover disagrees with the cover rule");
+	// 軽トラの 4 つの車輪の間: すき間より大きな体は閉じ込められる (外へ出す)。小さな体・外にいる体・2 本の柱の間は閉じ込めない
+	{
+		const std::vector<Vec> wheels{{-11, 2, -6}, {11, 2, -6}, {-11, 2, 6}, {11, 2, 6}};
+		CheckLife(DevourTrappedAmongFeet(wheels, 0, 0, 10), "big body between truck wheels is not trapped");
+		CheckLife(!DevourTrappedAmongFeet(wheels, 0, 0, 3), "small body between truck wheels can walk out");
+		CheckLife(!DevourTrappedAmongFeet(wheels, 0, 20, 10), "body outside the wheels is trapped");
+		CheckLife(!DevourTrappedAmongFeet({{-5, 1, 0}, {5, 1, 0}}, 0, 0, 10), "two posts cannot trap a body");
+	}
 	// 大きい物ほど増える。覆える一番大きな物でも、体が一度に倍にはならない
 	CheckLife(DevourReward(13) > DevourReward(1.7f) * 50, "growth does not scale with object size");
 	for (float mass : {100.f, 4000.f, 120000.f}) {
@@ -72,7 +80,7 @@ void TestDevour() {
 		CheckLife(stage.time > 0 && stage.itemTime > 0, "stage times are wrong");
 	}
 	CheckLife(
-	    DevourStages()[0].time == 180 && DevourStages()[0].start == 5 && DevourStages()[0].goals[0] == 15 &&
+	    DevourStages()[0].time == 150 && DevourStages()[0].start == 5 && DevourStages()[0].goals[0] == 15 &&
 	        DevourStages()[0].goals[1] == 20 && DevourStages()[0].gates[0] == 8 && DevourSizeText(15) == "15.0 cm" &&
 	        DevourSizeText(12600) == "126.00 m",
 	    "first stage rules are wrong");

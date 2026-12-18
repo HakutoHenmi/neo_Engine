@@ -150,6 +150,11 @@ LifeMovement ChronoSystem::UpdateLifeMovement(
 		else
 			Controls::Move(input.x, input.z);
 	}
+	// ステージの始まりのドーム型は、最初の移動かボタンの操作でゆっくり普段の形へ戻す
+	if (!cutscene && (Length(input) > .05f || frameInput.fire || frameInput.absorb))
+		devourWaiting_ = false;
+	if (!devourWaiting_)
+		body.dome *= std::exp(-5 * dt);
 	V wish{
 	    input.x * std::cos(yaw_) + input.z * std::sin(yaw_), 0, -input.x * std::sin(yaw_) + input.z * std::cos(yaw_)};
 	// 体の向きを更新する
@@ -666,8 +671,8 @@ void ChronoSystem::UpdateSlimeLife(entt::registry& r, Player& p, GameContext& ct
 	} else if (!cutscene && ctx.input) {
 		float y, x;
 		Controls::Look(dt, y, x);
-		yaw_ += ctx.input->GetMouseDeltaX() * .0025f + y;
-		pitch_ = std::clamp(pitch_ + ctx.input->GetMouseDeltaY() * .0025f + x, -.7f, .85f);
+		yaw_ += ctx.input->GetMouseDeltaX() * Controls::MouseLook() + y;
+		pitch_ = std::clamp(pitch_ + ctx.input->GetMouseDeltaY() * Controls::MouseLook() + x, -.7f, .85f);
 	}
 	if (devour_) {
 		TickDevourTutorial(r, dt, !control || control->intro);

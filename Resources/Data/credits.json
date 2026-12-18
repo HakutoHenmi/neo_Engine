@@ -30,7 +30,7 @@
       "note": "Kevin MacLeod (incompetech.com)"
     },
     {
-      "heading": "主題歌と効果音",
+      "heading": "主題歌",
       "rows": [
         {
           "title": "TITLE  /  Lamadio Tiado",
@@ -39,91 +39,21 @@
         {
           "title": "Samples in Lamadio Tiado",
           "detail": "borja, AIR_LOMEG, SmoJos - CC BY 3.0 / see Resources/Sound/BGM/CREDITS.md"
-        },
-        {
-          "title": "Pop sounds, Squish Sounds Effects",
-          "detail": "EZduzziteh / opengameart.org / CC0"
-        },
-        {
-          "title": "25 CC0 mud sfx, 80 CC0 creature SFX #2",
-          "detail": "rubberduck / opengameart.org / CC0"
-        },
-        {
-          "title": "Music Jingles",
-          "detail": "Kenney / www.kenney.nl / CC0 1.0"
         }
       ],
-      "tab": "主題歌と効果音",
+      "tab": "主題歌",
       "note": ""
     },
     {
-      "heading": "絵とUI",
-      "rows": [
-        {
-          "title": "UI Pack (2.0)",
-          "detail": "Kenney / www.kenney.nl / CC0 1.0"
-        },
-        {
-          "title": "Input Prompts (1.5A)",
-          "detail": "Kenney / www.kenney.nl / CC0 1.0"
-        },
-        {
-          "title": "Low poly models",
-          "detail": "Made for this game in Blender / scripts/lowpoly"
-        },
-        {
-          "title": "Slime effects & procedural sound effects",
-          "detail": "Generated for this game / GenerateSlimeMeshes, GenerateSlimeAudio, BuildDevourAudio"
-        },
-        {
-          "title": "Photogrammetry scenery / Poly Haven",
-          "detail": "CC0 / polyhaven.com / sources: Resources/Credits/MeadowRefresh.md"
-        }
-      ],
-      "tab": "絵とUI",
-      "note": ""
-    },
-    {
-      "heading": "フォント",
-      "rows": [
-        {
-          "title": "Anton",
-          "detail": "The Anton Project Authors - SIL OFL 1.1"
-        },
-        {
-          "title": "Zen Kaku Gothic New",
-          "detail": "The Zen Kaku Gothic Project Authors - SIL OFL 1.1"
-        },
-        {
-          "title": "Rajdhani  /  M PLUS Rounded 1c",
-          "detail": "Indian Type Foundry  /  The Rounded M+ Project Authors"
-        },
-        {
-          "title": "SIL Open Font License 1.1",
-          "detail": "openfontlicense.org"
-        },
-        {
-          "title": "Font licenses",
-          "detail": "OFL.txt is included with each font in Resources/Fonts."
-        }
-      ],
-      "tab": "フォント",
-      "note": "SIL Open Font License 1.1"
-    },
-    {
-      "heading": "ソフトウェア",
+      "heading": "ライブラリ",
       "rows": [
         {
           "title": "Dear ImGui / Omar Cornut",
           "detail": "Copyright (c) 2014-2023 / MIT License"
         },
         {
-          "title": "DirectXTex / Microsoft Corporation",
+          "title": "DirectXTex / Microsoft  -  JSON for Modern C++ / Niels Lohmann",
           "detail": "MIT License"
-        },
-        {
-          "title": "JSON for Modern C++ / Niels Lohmann",
-          "detail": "Copyright (c) 2013-2022 / MIT License"
         },
         {
           "title": "Assimp / assimp team  -  stb_truetype / Sean Barrett",
@@ -132,9 +62,13 @@
         {
           "title": "EnTT  /  ufbx  /  cpp-httplib",
           "detail": "Thanks to the projects and their contributors. See Resources/Credits."
+        },
+        {
+          "title": "NVIDIA DLSS (Streamline)  /  RTX Neural Texture Compression",
+          "detail": "NVIDIA Corporation / see the license files next to the game"
         }
       ],
-      "tab": "ソフトウェア",
+      "tab": "ライブラリ",
       "note": ""
     }
   ]

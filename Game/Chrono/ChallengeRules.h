@@ -4,7 +4,7 @@
 //  - チャレンジはステージを始める前にランダムで 1 つ決まり、成長の間も HUD に出る
 //  - 好きなときに長押しでチャレンジへ移れる。残り ChallengeAutoAt 秒になったら自動で移る
 //  - 物を使っても体は縮まない。大きさはチャレンジの力 (威力・硬い物を壊せるか) になる
-//  - チャレンジのスコアは自己ベストとして残すだけで、次のステージへはいつでも進める
+//  - こわした積み木の数を自己ベストとして残すだけで、次のステージへはいつでも進める
 #pragma once
 #include "DevourStageRules.h"
 #include "DevourBattleRules.h"
@@ -22,7 +22,6 @@ const char* ChallengeKindId(ChallengeKind kind);
 struct ChallengeInfo {
 	ChallengeKind kind = ChallengeKind::Blocks;
 	std::string id, name, tagline, goal;
-	std::vector<std::string> recommend;
 };
 const std::vector<ChallengeInfo>& Challenges();
 inline const ChallengeInfo& ChallengeOf(ChallengeKind kind) {
@@ -48,12 +47,9 @@ inline constexpr float ChallengeIntro = 2.5f;
 // 体の中心の床からの高さ (unit。DevourBattle の歩きと同じ)
 inline constexpr float ChallengeBodyGround = 1.25f;
 
-// ---- スコア ----
-// 続けて得点するとコンボ: この秒数のうちに次の得点が入れば続く。倍率は 1 回ごとに +0.1 で、上限 2 倍
-inline constexpr float ChallengeComboWindow = 3, ChallengeComboStep = .1f, ChallengeComboMax = 2;
-inline float ChallengeComboScale(int combo) {
-	return std::min(ChallengeComboMax, 1 + ChallengeComboStep * float(std::max(0, combo - 1)));
-}
+// ---- こわした数で競う ----
+// 続けてこわすとコンボ: この秒数のうちに次をこわせば続く (数には影響しない。続いていることを見せるのと、変形武器の「勢い」に使う)
+inline constexpr float ChallengeComboWindow = 3;
 // 自己ベストを覚えるキー (ステージとチャレンジの組ごと)
 inline std::string ChallengeBestKey(const std::string& stage, ChallengeKind kind) {
 	return stage + "/" + ChallengeKindId(kind);
@@ -68,7 +64,7 @@ inline bool ChallengeReady(ChallengeKind kind) {
 // ---- どのチャレンジでも同じ、自分に効く能力 ----
 // 回復 (ハート): 残り時間が増える・急須: 少し増える・リモコン: チャレンジの時計を止める (BattlePauseTime 秒)
 // 守る・だるま: 体が重く硬くなり、触れた物に当たる (ChallengeHeavyDamage。同じ物には ChallengeHeavyRehit 秒ごと)
-// ティッシュ: ふわふわの間はコンボが切れにくい (続けて得点できる秒が ChallengeFluffCombo 倍)
+// ティッシュ: ふわふわの間はコンボが切れにくい (続けてこわせる秒が ChallengeFluffCombo 倍)
 // (時間が増えるのは 1 回のチャレンジで合わせて ChallengeTimeBonusMax 秒まで。変形武器で回復を何度も使っても延びすぎないように)
 inline constexpr float ChallengeTimeBonusMax = 12;
 inline constexpr float ChallengeHealBonus = 3, ChallengeBrewBonus = 2, ChallengeHeavyDamage = 14,
@@ -117,7 +113,7 @@ const char* ChallengePileRank(int count);
 // 坂の傾きが同じなので、どの高さでも前の殻の外側) で、一番下の段は前の殻より積み木 1 個ぶん広い。中は見えないので外側の 1 個分だけ。
 // 積み木はどれもこわした積み木 (数は合う)。最後に殻 1 つぶんに足りない積み木は、次の殻の下の段から積む (積みかけの殻)
 // grow は、全部積んだ高さが、こわした数で決まる高さ (ChallengePileTargetMeters) になるように選ぶ
-// (ランクが上がる数 (360・1150・2650 個) で、空 (300m)・雲の上 (5km)・宇宙 (100km)。7000 個で 2300km を越えて、地球が丸く見える。
+// (ランクが上がる数 (360・1150・2650 個) で、空 (300m)・雲の上 (5km)・宇宙 (100km)。3000 個から先は地球が丸く見える。
 //  その先は殻ではなく、山のてっぺんから月へ伸びる塔 (PileSpire))
 struct PileShell {
 	float size = 1;
@@ -142,16 +138,17 @@ inline int ChallengePileShellRowBlocks(int side) {
 }
 // 少ないうち (ChallengePileGiantFrom 個まで) は殻を作らず、1 個 1 m の山だけ
 inline constexpr float ChallengePileGiantFrom = 120;
-inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 360, 1150, 2650, 7000},
+inline constexpr float ChallengePileTargetCount[] = {ChallengePileGiantFrom, 360, 1150, 2650, 3000},
                        ChallengePileTargetM[] = {16, 300, 5000, 100000, 2300000};
 // 殻 1 つで積み木が大きくなる倍率の上限 (急に大きくならないように)
 inline constexpr float ChallengePileGrowMax = 2.2f;
 inline constexpr float ChallengePileTargetMax = 2300000;
 // こわした数で決まる山の高さ (m): 目安の点を、数の対数と高さの対数でなめらかにつなぐ (最後の点より多いときは、最後の区間と同じ伸び方)
 float ChallengePileTargetMeters(int count);
-// 月へ伸びる塔: 地球がまるく見える高さ (ChallengePileSpireFrom 個) を越えた分の積み木は、山のてっぺんから 2 x 2 の柱にして真上へ積む。
-// 段ごとに積み木が grow 倍に大きくなり (どんどん伸びる)、ChallengePileMoonCount 個で月 (ChallengePileMoonM m 先) にとどく。それより多くても月で止まる
-inline constexpr int ChallengePileSpireFrom = 7000, ChallengePileMoonCount = 10000;
+// 月へ伸びる塔: 地球がまるく見える高さ (ChallengePileSpireFrom 個) を越えた分の積み木は、山のてっぺんから 1 個ずつの柱にして真上へ積む
+// (少ない数で月まで伸ばすので、1 段を 1 個にして段を増やし、細長い塔に見せる)。
+// 段ごとに積み木が grow 倍に大きくなり (どんどん伸びる)、ChallengePileMoonCount 個で月 (ChallengePileMoonM m 先) にとどく。それより多くても塔は月で止まる (結果の数には入れる)
+inline constexpr int ChallengePileSpireFrom = 3000, ChallengePileMoonCount = 4000;
 inline constexpr float ChallengePileMoonM = 3.8e8f, ChallengePileMoonRadiusM = 1.737e6f;
 // 積み木の山の上に立つ塔 (積み木の数・段ごとの大きさ)
 struct PileSpire {
@@ -160,7 +157,7 @@ struct PileSpire {
 	float base = 0, size = 1, grow = 1;
 	bool moon = false;
 	int Layers() const {
-		return (blocks + 3) / 4;
+		return blocks;
 	}
 	// 段 layer の下の高さと積み木の大きさ
 	float Bottom(int layer) const {
@@ -175,7 +172,7 @@ struct PileSpire {
 	}
 	// 積み木が landed 個着いたときのてっぺん
 	float Top(int landed) const {
-		return Bottom((std::min(landed, blocks) + 3) / 4);
+		return Bottom(std::min(landed, blocks));
 	}
 };
 // 結果の山の分け方: 始めの山の数 (core) と殻と、月へ伸びる塔
@@ -194,17 +191,16 @@ std::vector<PileSlot> ChallengePileShellLayout(const PileShell& s, uint32_t seed
 float ChallengePileShellTop(const PileShell& s, int landed);
 
 // ---- 積み木クラッシャー ----
-// 積み木は 3 種類: 普通 (小さくても壊せる)・硬い (当たりから armor を引いて削る。弱い当たりは効かない)・金色 (高得点。まわりを囲まれている)
+// 積み木は 3 種類: 普通 (小さくても壊せる)・硬い (当たりから armor を引いて削る。弱い当たりは効かない)・金色 (山の結果で別に数える。まわりを囲まれている)
 // 大きさの基準 unit (チャレンジを始めたときの体の半径) で 1 辺 ChallengeBlockSize の立方体。体が大きいほど威力 (BattlePower) が上がり、硬い積み木を壊しやすい
 enum class BlockType : uint8_t { Normal, Hard, Gold };
-inline constexpr int ChallengeBlockScore[] = {10, 30, 100};
 inline constexpr float ChallengeBlockHp[] = {10, 40, 20}, ChallengeBlockArmor[] = {0, 12, 6};
 inline constexpr float ChallengeBlockSize = 1;
 // 衝撃の相手としての番号 (この番号から積み木の並びの順)
 inline constexpr uint32_t ChallengeBlockIdBase = 0x40000000u;
-// ひび (消しゴム・まんが): 受ける当たりが ChallengeFragileTake 倍で、硬さを無視する。色ぬり: 塗った積み木は得点が ChallengePaintScore 倍
-// においの雲: 中の積み木を 1 秒に ChallengeSmellDps ずつ削る (硬さは引く)。吸い寄せた積み木は、引き寄せる中心から ChallengeSuckReach (積み木の大きさの倍率) で回収して得点
-inline constexpr float ChallengeFragileTake = 2, ChallengePaintScore = 1.5f, ChallengeSmellDps = 14,
+// ひび (消しゴム・まんが): 受ける当たりが ChallengeFragileTake 倍で、硬さを無視する。色ぬり: 塗った積み木は受ける当たりが ChallengePaintTake 倍
+// においの雲: 中の積み木を 1 秒に ChallengeSmellDps ずつ削る (硬さは引く)。吸い寄せた積み木は、引き寄せる中心から ChallengeSuckReach (積み木の大きさの倍率) で回収して、こわした数に入れる
+inline constexpr float ChallengeFragileTake = 2, ChallengePaintTake = 1.5f, ChallengeSmellDps = 14,
                        ChallengeSuckReach = 1.6f;
 // 配置: 体の位置 (戦う円の真ん中) から前 (+z) に並べる。pattern は 0 長い壁・1 円形・2 高い塔・3 硬い密集地
 // x・z は unit を単位にした位置、level は下から何段目

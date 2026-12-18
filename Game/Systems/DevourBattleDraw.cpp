@@ -333,7 +333,7 @@ void ChronoSystem::DrawDevourBattle(GameContext& ctx) {
 	}
 }
 
-// 戦闘の HUD (チリツモの巻尺のデザイン): 上の真ん中に今のフェーズの札とスコアとコンボ、左上に効き目、右上に残り時間、
+// 戦闘の HUD (チリツモの巻尺のデザイン): 上の真ん中に今のフェーズの札とこわした数とコンボ、左上に効き目、右上に残り時間、
 // 下の真ん中に変形武器のステッカー
 void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 	using namespace UI::Scale;
@@ -371,24 +371,29 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 			ui.TextMid(buffs, x + 12, top + 16, 18, Black, Jp);
 		}
 	}
-	// ---- 上の真ん中: スコアとコンボ、自己ベスト ----
+	// ---- 上の真ん中: こわした積み木の数とコンボ、自己ベスト ----
 	{
-		const std::string value = std::to_string(b.score);
-		const float vw = ui.Width(value, 52, Num), lw = ui.Width("スコア", 22, Jp), w = std::max(220.f, vw + lw + 48),
-		            x = 640 - w * .5f, top = LabActive() ? 24.f : 100.f;
+		const int broken = BlocksPileCount();
+		const std::string value = std::to_string(broken);
+		const std::string& label = UI::Str("pile.hudBroken");
+		const std::string& unit = UI::Str("pile.unit");
+		const float uw = ui.Width(unit, 22, Jp) + 6, vw = ui.Width(value, 52, Num) + uw, lw = ui.Width(label, 22, Jp),
+		            w = std::max(BlocksCountPlateWidth, vw + lw + 48), x = 640 - w * .5f,
+		            top = LabActive() ? 24.f : 100.f;
 		Plate(ui, {x, top, w, 70}, Yellow);
-		ui.TextMid("スコア", x + 16, top + 35, 22, Black, Jp);
+		ui.TextMid(label, x + 16, top + 35, 22, Black, Jp);
 		ui.TextMid(value, x + w - 16 - vw, top + 35, 52, Black, Num);
-		const bool beat = b.best > 0 && b.score > b.best;
+		ui.TextMid(unit, x + w - 10 - uw, top + 42, 22, Black, Jp);
+		const bool beat = b.best > 0 && broken > b.best;
 		const std::string best = beat         ? std::string("自己ベスト更新中！")
-		                         : b.best > 0 ? "自己ベスト " + std::to_string(b.best)
+		                         : b.best > 0 ? "自己ベスト " + std::to_string(b.best) + unit
 		                                      : std::string("初挑戦");
 		const float bw = ui.Width(best, 18, Jp) + 24;
 		Plate(ui, {640 - bw * .5f, top + 84, bw, 30}, beat ? Red : cream, 3, 4);
 		ui.TextMid(best, 640 - bw * .5f + 12, top + 99, 18, beat ? White : Black, Jp);
 		if (b.combo > 1) {
 			char text[32];
-			snprintf(text, sizeof(text), "%dコンボ ×%.1f", b.combo, ChallengeComboScale(b.combo));
+			snprintf(text, sizeof(text), "%dコンボ", b.combo);
 			const float kick = std::clamp((b.comboClock - (ChallengeComboWindow - .2f)) / .2f, 0.f, 1.f),
 			            size = 26 * (1 + .25f * kick);
 			const float cw = ui.Width(text, size, Jp) + 28;
@@ -410,7 +415,7 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 	// ---- 下の真ん中: 変形武器のステッカー ----
 	if (WeaponsActive())
 		DrawWeaponStickers(ctx);
-	// 得点や拾った物の文字 (その場所に浮かべる)
+	// こわした数や拾った物の文字 (その場所に浮かべる)
 	for (const auto& pop : b.pops) {
 		float x, y;
 		if (!GimmickScreen(ctx, pop.at, x, y))
@@ -439,8 +444,10 @@ void ChronoSystem::DrawDevourBattleUI(GameContext& ctx) {
 		DrawBlocksCoach(ctx);
 	if (b.phase == BattleStep::Over) {
 		banner("タイムアップ！", 56, 220, Yellow, Black, 1);
-		banner("スコア " + std::to_string(b.score), 40, 310, cream, Black, 1);
-		if (b.score > b.best && b.best > 0)
+		banner(
+		    UI::Str("pile.broken") + " " + std::to_string(BlocksPileCount()) + UI::Str("pile.unit"), 40, 310, cream,
+		    Black, 1);
+		if (BlocksPileCount() > b.best && b.best > 0)
 			banner("自己ベスト更新！", 26, 380, Red, White, 1);
 	}
 }
@@ -461,7 +468,8 @@ void ChronoSystem::DrawDevourBattleRecord(GameContext& ctx) {
 	};
 	{
 		text(ChallengeOf(b.challenge).name, panel.x + 16, panel.y + 10, 24, hazard);
-		text("スコア " + std::to_string(b.score), panel.x + 16, panel.y + 44, 28, white);
+		text(
+		    UI::Str("pile.hudBroken") + " " + std::to_string(BlocksPileCount()), panel.x + 16, panel.y + 44, 28, white);
 		if (b.newBest)
 			text("自己ベスト更新！", panel.x + 230, panel.y + 50, 20, red);
 		else {
@@ -506,7 +514,7 @@ void ChronoSystem::PickChallenge() {
 	                           : ready[size_t(std::uniform_int_distribution<int>(0, int(ready.size()) - 1)(random))];
 }
 
-// ---- 武器づくりへの門 (Chrono::RoomExitGates) ----
+// ---- 武器づくりへの門 (部屋は Chrono::RoomExitGates、坂の町は slope_town.json の exitGates) ----
 namespace {
 // 門の台に乗ってから流れ切るまでの秒・自動で移るときの秒・台から出たときに戻る速さ (1 秒あたり)
 constexpr float kGatePour = 1.6f, kGateAutoPour = 1.2f, kGatePourBack = 2.5f;
@@ -600,14 +608,15 @@ void ChronoSystem::TickExitGates(entt::registry& r, float dt) {
 				continue;
 			}
 			V at = g.from[i] + g.velocity[i] * age + V{0, -.5f * kGatePlugGravity * age * age, 0};
-			at.y = std::max(at.y, 0.f);
+			// (床は、部屋は 0、坂の町は門の足元)
+			at.y = std::max(at.y, g.at.y);
 			t->translate = Write(V{at.x, at.y, at.z});
 			t->rotate = Write(V{age * (3 + float(i % 3)), age * 2, age * (1.5f + float(i % 2))});
 		}
 		// くぐる所 (口の幅 × 奥行き) の中にいるか
 		const V d = body.at - g.at;
-		const bool in = std::abs(Dot(d, g.across)) < Chrono::RoomExitGateOpen * .5f &&
-		                std::abs(Dot(d, g.through)) < Chrono::RoomExitGateMat && body.at.y < 20;
+		const bool in = std::abs(Dot(d, g.across)) < g.Open() * .5f && std::abs(Dot(d, g.through)) < g.Mat() &&
+		                body.at.y - g.at.y < 20 * g.size;
 		if (in)
 			exitGateIn_ = int(k);
 	}
@@ -642,11 +651,12 @@ void ChronoSystem::DrawExitGateCurtains(GameContext& ctx) {
 	for (size_t k = 0; k < exitGates_.size(); ++k) {
 		const auto& g = exitGates_[k];
 		const bool in = int(k) == exitGateIn_;
-		const V half = g.across * (Chrono::RoomExitGateOpen * .5f) + g.through * Chrono::RoomExitGateMat;
+		// (横の面は柱の内側の面と同じ所に来るとちらつくので、少し内へ寄せる)
+		const V half = g.across * (g.Open() * .5f - .6f * g.size) + g.through * g.Mat();
 		Engine::Transform t;
 		t.translate = {g.at.x, g.at.y + .05f, g.at.z};
 		// (床の近くだけを光らせる。高くすると、門の口の中に囲いがあるように見える)
-		t.scale = {std::abs(half.x), Chrono::RoomExitGateHeight * (in ? .12f : .22f) * appear, std::abs(half.z)};
+		t.scale = {std::abs(half.x), g.Height() * (in ? .12f : .22f) * appear, std::abs(half.z)};
 		// (ギミックの膜は橙なので、門は青にして見分ける)
 		Engine::Vector4 color = in ? Engine::Vector4{.6f, .88f, 1, .75f} : Engine::Vector4{.2f, .55f, 1, .85f};
 		if (in)
@@ -657,10 +667,10 @@ void ChronoSystem::DrawExitGateCurtains(GameContext& ctx) {
 		if (!in) {
 			// (門の上の段から上へ伸ばす。口の中に立てると、門の中に囲いがあるように見える)
 			const float burst = std::max(0.f, 1 - exitGatesAge_ / 2.5f),
-			            grow = UI::Scale::EaseOut(std::min(1.f, exitGatesAge_ / .5f)), wide = 3 + 5 * burst;
+			            grow = UI::Scale::EaseOut(std::min(1.f, exitGatesAge_ / .5f)), wide = (3 + 5 * burst) * g.size;
 			Engine::Transform beam;
-			beam.translate = {g.at.x, g.at.y + Chrono::RoomExitGateHeight + Chrono::RoomExitGateBlock * 2, g.at.z};
-			beam.scale = {wide, 300 * grow, wide};
+			beam.translate = {g.at.x, g.at.y + g.Height() + g.Block() * 2, g.at.z};
+			beam.scale = {wide, 300 * g.size * grow, wide};
 			ctx.renderer->DrawMeshInstanced(
 			    exitCurtain_, white_, beam,
 			    {.35f, .72f, 1, (.4f + .5f * burst) * (.85f + .15f * std::sin(life_.age * 3))}, "GimmickCurtain");
@@ -675,7 +685,6 @@ void ChronoSystem::DrawExitGates(GameContext& ctx) {
 	if (!devour_ || finished_ || BattleActive() || LabGimmicks())
 		return;
 	UI::Coach::OnTop top(ctx.renderer);
-	const float B = Chrono::RoomExitGateBlock, H = Chrono::RoomExitGateHeight;
 	// (紹介のカメラの間は門だけを見せる)
 	const bool cutscene = DevourTutorialCutscene();
 	const auto camera = ctx.camera->GetPosition();
@@ -700,12 +709,12 @@ void ChronoSystem::DrawExitGates(GameContext& ctx) {
 					icons.push_back(index < 0 ? "" : Collection::ImagePath(Collection::Entries()[size_t(index)]));
 			}
 		}
-		const float slotsFade = exitGatesOpen_ ? std::max(0.f, 1 - exitGatesAge_ / 1.2f) : 1.f,
-		            reachMax = exitGatesOpen_ ? 900.f : 420.f;
+		const float slotsFade = exitGatesOpen_ ? std::max(0.f, 1 - exitGatesAge_ / 1.2f) : 1.f;
 		for (const auto& g : exitGates_) {
 			// (丸は門の上の端に置く。近くて門の上の端が画面の上の外へ出るときは、画面の中 (上のフェーズの印の下) へ下ろす)
-			const V head = g.at + V{0, H + B + 4, 0};
-			const float distance = Length(head - eye);
+			// (距離は門の大きさで割って測る: 大きな門 (坂の町) は、大きさに合わせて遠くから出す)
+			const V head = g.at + V{0, g.Height() + g.Block() + 4 * g.size, 0};
+			const float reachMax = exitGatesOpen_ ? 900.f : 420.f, distance = Length(head - eye) / g.size;
 			float x = 0, y = 0;
 			if (distance > reachMax || !DevourScreen(ctx, head, x, y) || x < -60 || x > 1340 || y < -200 || y > 780)
 				continue;
@@ -858,7 +867,7 @@ void ChronoSystem::DrawExitGateArrow(GameContext& ctx) {
 		if (!nearest || Length(g.at - body.at) < Length(nearest->at - body.at))
 			nearest = &g;
 	float x = 0, y = 0;
-	const V mark = nearest->at + V{0, 14, 0};
+	const V mark = nearest->at + V{0, 14 * nearest->size, 0};
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	ui.MultiplyAlpha(std::clamp(exitGatesAge_ * 3, 0.f, 1.f));
 	const float bob = std::abs(std::sin(exitGatesAge_ * 5.f)) * 12;
@@ -875,12 +884,14 @@ void ChronoSystem::DrawExitGateArrow(GameContext& ctx) {
 		return;
 	dx /= length;
 	dy /= length;
+	// (上へ向くときは、矢印の先 (揺れて押し出された分も入れて) が上の真ん中のフェーズの印 (下の端 y≈92) にかからない高さで止める)
+	// (ハンマーの丸は、矢印の三角の底 (先から 44 * k 内側) より、さらに少し内側に置く: 三角と重ならないように)
 	const float nag = exitGatesAge_ > kGateArrowNag ? std::abs(std::sin(life_.age * 5)) : 0.f, k = 1 + .18f * nag,
 	            reach = std::min(
 	                (640 - 40) / std::max(std::abs(dx), .001f),
-	                (dy < 0 ? 230.f : 220.f) / std::max(std::abs(dy), .001f)),
+	                (dy < 0 ? 185.f : 220.f) / std::max(std::abs(dy), .001f)),
 	            push = bob * .6f + 10 * nag, px = 640 + dx * (reach + push), py = 360 + dy * (reach + push), r = 25 * k,
-	            mx = px - dx * (r + 26), my = py - dy * (r + 26);
+	            gap = 44 * k + r + 6, mx = px - dx * gap, my = py - dy * gap;
 	PhaseMedal(ui, mx, my, r, S::Yellow, true);
 	HammerArt(ui, mx, my, r, {1, 1, 1, 1}, .3f * std::sin(life_.age * 6));
 	UI::Coach::Pointer(ui, px + dx * 5, py + dy * 5, dx, dy, 44 * k, S::White);
@@ -907,11 +918,15 @@ bool ChronoSystem::TickExitAsk(GameContext& ctx, float dt) {
 	if (decide >= 0)
 		Chrono::ExitAskOpen() = false;
 	if (decide == 0) {
+		++devourLog_.stays;
+		DevourLogEvent("gate_stay");
 		exitAsk_ = -1;
 		exitDeclined_ = true;
 		exitArrowQuiet_ = kAskStayQuiet;
 		UI::PlayUISound(UI::UISound::Back);
 	} else if (decide == 1) {
+		devourLog_.exitBy = exitGateIn_ >= 0 ? "gate" + std::to_string(exitGateIn_ + 1) : "hold";
+		DevourLogEvent("gate_go");
 		exitAsk_ = -1;
 		challengeMoved_ = true;
 		exitFade_ = 0;
@@ -953,7 +968,8 @@ void ChronoSystem::DrawExitAsk(GameContext& ctx) {
 	UI::Canvas ui(ctx.renderer, ctx.viewportSize.x, ctx.viewportSize.y);
 	DrawAskPanel(
 	    ui, exitAsk_, exitAskPick_, AskText("gateAskTitle"),
-	    AskText(exitGates_.empty() ? "gateAskTown" : "gateAskRoom"), AskText("gateAskStay"), AskText("gateAskGo"));
+	    AskText(CurrentDevourStage().map == "slope" ? "gateAskTown" : "gateAskRoom"), AskText("gateAskStay"),
+	    AskText("gateAskGo"));
 }
 void ChronoSystem::DrawAskPanel(
     UI::Canvas& ui, float age, int pick, const std::string& title, const std::string& note, const std::string& left,
@@ -1051,10 +1067,13 @@ bool ChronoSystem::TickChallengeMove(Player& p, float dt, bool held) {
 		// 自分で移るときは、もう戻れないことを確かめてから (確認の窓: TickExitAsk)。残り時間で自動で移るときはそのまま
 		if (autoMove) {
 			challengeMoved_ = false;
+			devourLog_.exitBy = "auto";
 			exitFade_ = 0;
 		} else {
 			exitAsk_ = 0;
 			exitAskPick_ = 1;
+			++devourLog_.asks;
+			DevourLogEvent("gate_ask");
 		}
 	}
 	return false;

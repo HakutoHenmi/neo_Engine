@@ -544,6 +544,10 @@ auto ChronoSystem::DevourMoverCounts() const -> std::pair<size_t, size_t> {
 	return {routes, dancing};
 }
 
+float ChronoSystem::DevourPauseTimeLeft() const {
+	return BattleActive() ? std::max(0.f, battle_.time - battle_.clock) : devourClock_.left;
+}
+
 void ChronoSystem::DevourTestForm(Chrono::LifeAction form) {
 	devourTestForm_ = int(form);
 	devourItemReady_ = true;

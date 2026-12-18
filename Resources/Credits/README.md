@@ -1,6 +1,7 @@
 # Third-party credits / 素材・ライブラリのクレジット
 
-タイトル右下の CREDITS ボタンから、音楽・素材・フォント・ソフトウェアを閲覧できます。
+タイトル右下の CREDITS ボタンから、音楽とライブラリを閲覧できます。
+効果音・絵・フォントの出典は、ゲーム内には出さず本書に記載します。
 
 ## Music
 Kevin MacLeod (https://incompetech.com/), CC BY 4.0、タイトル曲 "Lamadio Tiado" は SackJo22, CC BY 3.0。
@@ -12,17 +13,17 @@ Kevin MacLeod (https://incompetech.com/), CC BY 4.0、タイトル曲 "Lamadio T
 scripts/BuildDevourAudio.py で素材と合成音を組み合わせて作成。出典は ../Sound/Devour/CREDITS.md。
 
 ## Models / UI
-- Poly Haven: scenery, grass and PBR terrain — CC0. See MeadowRefresh.md,
-  MeadowRefreshSources.json, MeadowAssets.md and PBR-Materials.md for sources.
-- Poly Haven: city stage props, iron gate, cannon, rat and street/facade/roof
-  surfaces — CC0. See CityStage.md and CityStageSources.json.
-- Kenney: UI Pack (2.0), Input Prompts (1.5A). https://www.kenney.nl/ — CC0 1.0.
-  原文: ../Textures/UI/kenney_ui-pack/License.txt,
-  ../Textures/UI/kenney_input-prompts_1.5/License.txt.
-- Quaternius: Ultimate Platformer Pack. https://quaternius.com/ — CC0 1.0.
+- 部屋と町のモデル・絵・スライムの飛沫は、このゲームのために作ったものです (Blender: scripts/lowpoly、
+  生成スクリプト: tests/GenerateSlimeMeshes.ps1 など)。
+- Kenney: Input Prompts (1.5A)。キーとボタンの絵。https://www.kenney.nl/ — CC0 1.0.
+  原文: ../Textures/UI/kenney_input-prompts_1.5/License.txt.
+- Poly Haven: 空 "Kloppenheim 06 (Pure Sky)"。背景とスライムへの映り込み。CC0 1.0. See Skybox.md.
+
+Release に同梱しない、開発用シーンとテストだけで使う素材:
+- Quaternius: Ultimate Platformer Pack の Cube_Grass_Single.fbx (試験場の足場)。https://quaternius.com/ — CC0 1.0.
   原文: ../Models/Quaternius/License.txt.
-- スライム用のビーム・飛沫メッシュ、slime-pressure.wav / slime-recall.wav /
-  slime-acid.wav はこのプロジェクトの生成スクリプトで作成しています。
+- Poly Haven: boulder_01, grass_medium_02, asphalt_02, concrete_floor_worn_001。https://polyhaven.com/ — CC0 1.0.
+- ambientCG: Grass004。https://ambientcg.com/view?id=Grass004 — CC0 1.0.
 
 ## Fonts
 All fonts below are distributed under SIL Open Font License 1.1.
@@ -33,8 +34,6 @@ All fonts below are distributed under SIL Open Font License 1.1.
   ../Fonts/MPLUSRounded1c/OFL.txt.
 - Huninn (開発用ソースにのみ保持、Releaseには同梱しない): Copyright 2025 The Huninn Project Authors.
   ../Textures/fonts/Huninn/OFL.txt.
-- Kiwi Maru (開発用ソースにのみ保持、Releaseには同梱しない): Copyright 2020 The Kiwi Maru Project Authors.
-  ../Textures/fonts/Kiwi_Maru/OFL.txt.
 
 ## Software
 - Dear ImGui: Copyright (c) 2014-2023 Omar Cornut. MIT. See Dear-ImGui-LICENSE.txt.
@@ -45,6 +44,8 @@ All fonts below are distributed under SIL Open Font License 1.1.
 - cpp-httplib: Copyright (c) 2026 Yuji Hirose. MIT (httplib.h).
 - EnTT and ufbx: project contributors. Bundled source files do not contain a
   standalone license notice; confirm the matching upstream version's notice when packaging.
+
+- NVIDIA Streamline (DLSS) / RTX Neural Texture Compression: NVIDIA Corporation. 配布物に同梱のライセンスを参照。
 
 ## 出典確認が必要な既存素材
 今回の一覧は、リポジトリ内のライセンス原文・ソース・生成スクリプトで確認できた範囲です。

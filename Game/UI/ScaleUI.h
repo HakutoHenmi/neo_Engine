@@ -144,6 +144,8 @@ float LogoX(int index);
 void Focus(Canvas& ui, Rect b);
 // ゲーム中の札: 吹き出しと同じ、黒い線と右下の硬い影。画面の端からの余白はそろえる
 inline constexpr float HudMargin = 20;
+// 積み木を壊す間の「こわした数」の札の一番狭い幅 (数が大きくなると広がる)
+inline constexpr float BlocksCountPlateWidth = 240;
 inline constexpr Engine::Vector4 Cream{.99f, .97f, .925f, 1};
 void Plate(Canvas& ui, Rect b, Engine::Vector4 fill, float line = 3, float drop = 5);
 // ---- 操作の案内 (ゲーム全体で同じ見た目) ----
@@ -181,7 +183,13 @@ struct Prompt {
 	InputKey key;
 	std::string what, how, note;
 	bool locked = false;
+	// 押した直後の光 (1 で押した瞬間、0 で消える)。キーの台が光って少し沈み、押したことが見て分かる
+	float flash = 0;
 };
+// 同じキーか (キーボードとパッドの両方が同じ)
+inline bool SameKey(const InputKey& a, const InputKey& b) {
+	return a.key == b.key && a.pad == b.pad;
+}
 float PromptWidth(Canvas& ui, const Prompt& p, float size, bool pad);
 float DrawPrompt(Canvas& ui, const Prompt& p, float x, float y, float size, bool pad);
 // 操作の並び: クリーム色の札 1 枚に、操作を区切り線で並べる (cx を中央に)
@@ -222,10 +230,10 @@ struct PauseView {
 PauseView MakePauseView(const Chrono::DevourStage& stage, float mass, float timeLeft);
 // ポーズメニューの項目 (UpdatePause の戻り値)
 enum PauseChoice : int {
-	kPauseNone = -1,    // 何も選ばれていない
-	kPauseResume = 0,   // 再開
-	kPauseGraphics = 1, // 映像設定
-	kPauseTitle = 2,    // タイトルへ
+	kPauseNone = -1,   // 何も選ばれていない
+	kPauseResume = 0,  // 再開
+	kPauseOptions = 1, // 設定
+	kPauseTitle = 2,   // タイトルへ
 	kPauseItemCount = 3,
 };
 inline constexpr Rect PauseMenu[kPauseItemCount] = {{48, 196, 390, 70}, {48, 278, 300, 44}, {48, 326, 300, 44}};
@@ -273,6 +281,9 @@ inline constexpr float TimeDialCornerX = 1280 - HudMargin - 4 - TimeDialOuter,
 // 残り 1 分と 10 秒で一瞬大きくなって震え、10 秒からは汗を飛ばして赤くなる (alerts が false なら知らせない)
 // zone: 終わりの何秒を別の色にするか (成長の間は、残り 30 秒で武器づくりへ自動で進むので、その 30 秒を赤くする)
 void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age, bool alerts = true, float zone = 0);
+// ポーズできることの印: 時計の左に、縦棒 2 本の丸いアイコンと押すキー (ESC / メニューボタン) の絵を並べる (文字は書かない)
+// timer が false (時計が無い場面) なら、空いた右上の角まで寄せる
+void PauseMark(Canvas& ui, bool timer = true);
 // 文字を札に載せて中央に置く
 void Notice(
     Canvas& ui, const std::string& text, float cx, float y, float size = 26, Engine::Vector4 ink = Black,
@@ -313,11 +324,11 @@ void Result(Canvas& ui, const ResultView& view, float age);
 // ---- 積み木クラッシャーの結果: こわした積み木の山 (チリも積もれば山となる) ----
 // 山そのものはゲームの 3D の世界に積む (ChallengeBlocksPile.cpp の BlocksPile。こわした積み木が積み木の街の広場に降って山になり、
 // カメラはてっぺんと一緒に上空へ上る)。ここは、その上に重ねる結果の札: 大きさの結果と同じ部品 (終了の合図・記録の札・ランクの判・
-// 比べる物の写真・ボタン) で、山の高さ (段の数 x 4cm) と、こわした数・金・スコアを出す。積み終わると「チリも積もれば山となる」。
+// 比べる物の写真・ボタン) で、山の高さ (段の数 x 4cm) と、こわした数・金・自己ベストを出す。積み終わると「チリも積もれば山となる」。
 // 演出の途中は決定の操作で最後まで飛ばせる (PileEnd)。山の形とランクは Chrono/ChallengeRules.h
 struct PileView {
 	std::string stage;
-	int count = 0, golds = 0, score = 0;
+	int count = 0, golds = 0, best = 0;
 	bool newBest = false, hasNext = false, canRetryChallenge = false;
 };
 // こわした数 count のうち、始めの山 (1 個 1 m) に積む数 (残りは山を包む殻: Chrono::ChallengePilePlan)

@@ -335,6 +335,12 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 		DrawSlimePlayerDemoUI(ctx);
 		return;
 	}
+	// ポーズ中: 変形武器を作る画面だけは、止まった画面をポーズメニューの後ろに残す (ほかの HUD は出さない)
+	if (ctx.paused) {
+		if (BattleActive() && !finished_ && battle_.phase == BattleStep::Craft)
+			DrawWeaponCraft(ctx);
+		return;
+	}
 	// 変形の見せ場の間は HUD を隠し、見せ場の画面だけを描く
 	if (showcase_.active && !life_.lab) {
 		DrawMorphShowcase(ctx);
@@ -344,6 +350,8 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 	// 戦闘フェーズの HUD (DevourBattle.cpp)
 	if (BattleActive() && !finished_) {
 		DrawDevourBattleUI(ctx);
+		// (作る画面は時計が無いので、右上の角に置く)
+		UI::Scale::PauseMark(ui, battle_.phase != BattleStep::Craft);
 		DrawLabUI(ctx);
 		DrawExitFade(ctx);
 		return;
@@ -381,13 +389,19 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 			bool unlocked = LifeCanMorph(body, life_.form);
 			std::string attack = unlocked ? "変形" : "タックル";
 			std::vector<S::Prompt> keys;
+			// 変形した直後は、押した「変形」をそのまま残して光らせる (押したキーで変形したことが見て分かるように)
+			constexpr float morphEcho = .8f;
+			const bool morphEchoing = devour_ && morphPressAge_ < morphEcho;
 			const S::Prompt absorbHint{S::KeyAbsorb, "吸収"}, back{S::KeyBack, "戻る"}, jump{S::KeyJump, "ジャンプ"};
-			if (body.action == LifeAction::Hammer)
+			if (morphEchoing)
+				keys = {{S::KeyMorph, "変形"}};
+			else if (body.action == LifeAction::Hammer)
 				keys = {{S::KeyMorph, "叩きつけ"}, {S::KeyMorph, "連続", "長押し"}, absorbHint, jump, back};
 			else if (body.action == LifeAction::Hydrant)
 				keys = {{S::KeyMorph, "放水"}, {S::KeyAbsorb, "水の防御"}, back};
 			else if (body.action == LifeAction::Vacuum)
-				keys = {{S::KeyMorph, "吸い込む", "長押し"}, {S::KeyMove, "移動"}, absorbHint, back};
+				// (掃除機のギミックでは吸収 (L) を出さない: 掃除機の間は吸い込むのが吸収の代わり)
+				keys = {{S::KeyMorph, "吸い込む", "長押し"}, {S::KeyMove, "移動"}, back};
 			else if (body.action == LifeAction::Spring)
 				keys = {
 				    {S::KeyMorph, "溜める", "長押し"},
@@ -413,6 +427,12 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 				GimmickRidePrompts(keys);
 			else if (devourItemReady_)
 				keys = {{S::KeyMorph, "変形"}};
+			// 押したキーの台を光らせる (何を押して何が起きたかが、遊ぶ人にも動画を見る人にも分かるように)
+			for (auto& key : keys)
+				key.flash = morphEchoing                        ? 1 - morphPressAge_ / morphEcho
+				            : S::SameKey(key.key, S::KeyMorph)  ? morphKeyFlash_
+				            : S::SameKey(key.key, S::KeyAbsorb) ? absorbKeyFlash_
+				                                                : 0.f;
 			// 巻尺の上に出す
 			S::PromptBar(ui, keys, 640, 568.f, 20.f);
 		}
@@ -495,6 +515,9 @@ void ChronoSystem::DrawSlimeLifeUI(entt::registry& r, GameContext& ctx) {
 				}
 			}
 		}
+		// ポーズの印 (ステージの紹介のカットの間は、ほかの HUD と同じく出さない)
+		if (!(DevourTutorialCutscene() && devourTutorial_.step == 5))
+			UI::Scale::PauseMark(ui, !DevourTutorialGrowing());
 		// 最初のチュートリアルの課題と巻尺の説明 (他の表示の上に重ねる)
 		DrawDevourTutorial(ctx);
 	}

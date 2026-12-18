@@ -90,7 +90,7 @@ bool ChronoSystem::SaveSlimeLab() {
 		    {"clears", lifeClears_},
 		    {"devourBests", devourBests_},
 		    {"devourStage", devourStage_},
-		    {"challengeBests", challengeBests_},
+		    {"challengeBrokenBests", challengeBests_},
 		    {"tutorialSeen", tutorialSeen_}};
 		// 図鑑の記録 (Collection::Add が書く) は残す
 		try {
@@ -150,9 +150,10 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 							devourBests_[i] = std::max(0.f, data["devourBests"][i].get<float>());
 					// 一度だけ出す説明のうち、もう見たもの (TutorialHint の組み合わせ)
 					tutorialSeen_ = std::max(0, data.value("tutorialSeen", 0));
-					// 変形チャレンジの自己ベスト (ステージとチャレンジの組ごと)
-					if (data.contains("challengeBests") && data["challengeBests"].is_object())
-						for (const auto& [key, value] : data["challengeBests"].items())
+					// 変形チャレンジの自己ベスト (ステージとチャレンジの組ごとの、こわした積み木の数)。
+					// 以前の項目 challengeBests は点数なので読まない
+					if (data.contains("challengeBrokenBests") && data["challengeBrokenBests"].is_object())
+						for (const auto& [key, value] : data["challengeBrokenBests"].items())
 							if (value.is_number())
 								challengeBests_[key] = std::max(0, value.get<int>());
 					// 各レシピの配合と色 (新しい HSV・古い RGB・さらに古い番号の形式に対応)
@@ -287,9 +288,8 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 			continue;
 		for (const auto& gate : exitGates_) {
 			const Vec d = prop.at - gate.at;
-			if (std::abs(Dot(d, gate.across)) <
-			        Chrono::RoomExitGateOpen * .5f + Chrono::RoomExitGateBlock + prop.radius &&
-			    std::abs(Dot(d, gate.through)) < Chrono::RoomExitGateMat + 6 + prop.radius) {
+			if (std::abs(Dot(d, gate.across)) < gate.Open() * .5f + gate.Block() + prop.radius &&
+			    std::abs(Dot(d, gate.through)) < gate.Mat() + 6 * gate.size + prop.radius) {
 				DevourRemoveProp(r, i);
 				break;
 			}
@@ -321,6 +321,13 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 	devourRank_ = 0;
 	if (devour_)
 		devourClock_.left = CurrentDevourStage().time;
+	// プレイヤーが動かし始めるまでは、ドーム型に盛り上がった形で待つ (UpdateLifeMovement で普段の形へ戻す)
+	devourWaiting_ = devour_ && !life_.bodies.empty();
+	if (devourWaiting_) {
+		life_.bodies[0].dome = 1;
+		life_.bodies[0].aspect = LifeDomeAspect;
+		life_.bodies[0].aspectVelocity = 0;
+	}
 	StartDevourTutorial();
 	// 確認用 (Release でも使える): --devour-time=秒 で制限時間を差し替える
 	if (const wchar_t* arg = wcsstr(GetCommandLineW(), L"--devour-time="))
@@ -348,6 +355,8 @@ void ChronoSystem::BuildSlimeLife(entt::registry& r) {
 	devourMorphLeft_ = 0;
 	vacuumStation_.rest = 0;
 	vacuumStation_.inside = false;
+	morphKeyFlash_ = absorbKeyFlash_ = 0;
+	gimmickPressAge_ = morphPressAge_ = 1e9f;
 	// (設置型の掃除機は最初から使える形にしておく: 拾ったときの「手に入れた」の知らせは出さない)
 	if (vacuumStation_.active && !life_.bodies.empty())
 		life_.bodies[0].vacuumUnlocked = true;

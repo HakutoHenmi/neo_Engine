@@ -4,7 +4,7 @@
 //  - 準備フェーズで吸収した物は「袋」に入る。チャレンジが始まる前に、袋の物から変形武器を作って使う (WeaponCraft.cpp)
 //  - 物ごとに能力がある (collection.json の action。省略は battle の分類の動き)。投げる以外は変形する
 //  - 物を使っても体は縮まない。大きさは威力 (BattlePower) になる
-//  - 時間が来たら終わり。スコアは自己ベストとして残し、次のステージへはいつでも進める。結果画面の L / B でチャレンジだけやり直せる
+//  - 時間が来たら終わり。こわした数を自己ベストとして残し、次のステージへはいつでも進める。結果画面の L / B でチャレンジだけやり直せる
 // 操作: WASD / 左スティックで移動、マウス / 右スティックで向き、左クリック / RT で撃つ
 // 規則は Chrono/DevourBattleRules.h、物の能力は collection.json の battle / action、能力の形は Chrono/DevourGimmickRules.h
 #include "DevourBattleShared.h"
@@ -194,6 +194,7 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	body.coreVelocity = {};
 	body.aspect = 1;
 	body.aspectVelocity = 0;
+	body.dome = 0;
 	body.motion = 0;
 	// 飛びかかりの途中だった場合も止める (元のマップの目標へ体を引っぱり続けないように)
 	devourBiteAge_ = -1;
@@ -247,7 +248,7 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	b.overAge = 0;
 	b.cooldown = 0;
 	b.guard = 0;
-	b.score = b.combo = 0;
+	b.combo = 0;
 	b.comboClock = 0;
 	b.timeBonus = 0;
 	b.newBest = false;
@@ -273,6 +274,7 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	b.velocity = {};
 	b.previousFire = true;
 	b.shots.clear();
+	b.crackRuns.clear();
 	b.fx.clear();
 	b.placed.clear();
 	b.pops.clear();
@@ -287,6 +289,12 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	b.fallSpeed = 0;
 	if (BlocksStageActive()) {
 		body.at = ArenaPoint(0, ChallengeBlocksStartZ) + V{0, ChallengeBodyGround, 0};
+		// 確認用: --blocks-start-bowl で、すり鉢の真ん中の上 (縁と同じ場の床の高さ) から始め、くぼみの底へ落とす
+		// (変形の形が体と一緒にくぼみへ下りるかを見るため)
+		if (wcsstr(GetCommandLineW(), L"--blocks-start-bowl") && !Chrono::Land().bowls.empty()) {
+			body.at = ArenaPoint(Chrono::Land().bowls[0].x, Chrono::Land().bowls[0].z);
+			body.at.y = battle_.arenaAt.y + ChallengeBodyGround;
+		}
 		body.engulfPoint = body.grabOrigin = body.at;
 		if (auto* t = r.try_get<TransformComponent>(player_))
 			t->translate = Write(body.at);
@@ -301,6 +309,7 @@ void ChronoSystem::BeginBattleFight(entt::registry& r) {
 	else if (!b.crafted)
 		OpenWeaponCraft();
 	++b.tries;
+	StartChallengeLog();
 	lifeHitStop_ = 0;
 	V facing = body.forward;
 	facing.y = 0;
@@ -324,18 +333,14 @@ void ChronoSystem::RetryDevourBattle(entt::registry& r) {
 	BeginBattleFight(r);
 }
 
-// チャレンジの得点: コンボの倍率をかけて足し、その場所に文字を浮かべる。時間が終わったあとは数えない
-int ChronoSystem::AddChallengeScore(int points, V at, const std::string& label) {
+// 積み木を 1 個こわした: コンボをつなぎ、その場所に「+1」を浮かべる。時間が終わったあとは出さない
+void ChronoSystem::ShowBlockBroken(V at, const std::string& label) {
 	auto& b = battle_;
-	if (points <= 0 || b.phase != BattleStep::Fight)
-		return 0;
+	if (b.phase != BattleStep::Fight)
+		return;
 	b.combo = b.comboClock > 0 ? b.combo + 1 : 1;
 	b.comboClock = ChallengeComboWindow;
-	const int added = int(std::round(float(points) * ChallengeComboScale(b.combo)));
-	b.score += added;
-	b.pops.push_back(
-	    {at, (label.empty() ? std::string() : label + " ") + "+" + std::to_string(added), 0, {1, .85f, .3f, 1}});
-	return added;
+	b.pops.push_back({at, label.empty() ? std::string("+1") : label + " +1", 0, {1, .85f, .3f, 1}});
 }
 
 // ---- 衝撃 (能力の当たり) ----

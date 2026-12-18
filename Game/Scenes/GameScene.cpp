@@ -61,7 +61,7 @@ GameScene::~GameScene() {
 void GameScene::Initialize(Engine::WindowDX* dx, const Engine::SceneParameters& params) {
 	Engine::LoadProfile::Scope profile("phase", "GameScene::Initialize");
 	// グラフィック設定画面を閉じた状態から始める
-	graphicsOpen_ = false;
+	graphicsOpen_ = optionsOpen_ = optionsSaveFailed_ = false;
 	graphicsSaveFailed_ = false;
 	// ウィンドウを覚える
 	dx_ = dx;

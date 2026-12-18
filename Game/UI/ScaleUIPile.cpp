@@ -116,8 +116,12 @@ void PileLanded(int count, float age, int& landed, int& rows) {
 		landed += PileShellLanded(at, k, shells[size_t(k)].blocks, age);
 		at += PileShellTime(k) * .7f;
 	}
-	if (PileSpireOf(count).blocks > 0 && age >= PileSpireAt(count))
-		landed += PileSpireLanded(count, age);
+	if (PileSpireOf(count).blocks > 0 && age >= PileSpireAt(count)) {
+		// (月にとどく数より多いときは、塔は月で止まるが、数は本当にこわした数まで数える)
+		const int blocks = PileSpireOf(count).blocks;
+		landed += int(
+		    std::round(double(PileSpireLanded(count, age)) * double(count - landed) / double((std::max)(1, blocks))));
+	}
 }
 
 const PileReference* PilePick(float m) {
@@ -182,7 +186,7 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 	// 終了の合図 (大きさの結果と同じ)
 	if (age < 1.15f)
 		PileBand(ui, Str("scale.finish"), 640, 264, 84, EaseOut(age / .18f), 1 - Clamp01((age - .9f) / .25f));
-	// 記録の札 (左): ステージ・山の高さ (積もるにつれて増える)・こわした数と金・スコア・比べる物・ランクの判
+	// 記録の札 (左): ステージ・山の高さ (積もるにつれて増える)・こわした数と金・自己ベスト・比べる物・ランクの判
 	const float enter = EaseOut((age - .7f) / .32f), dx = -480 * (1 - enter);
 	if (age > .7f) {
 		Plate(ui, {24 + dx, 20, 420, 396}, Cream, 3, 6);
@@ -210,9 +214,7 @@ void PileResult(Canvas& ui, const PileView& view, float age) {
 		float x = stat(Str("pile.broken"), std::to_string(landed), Str("pile.unit"), 46 + dx);
 		stat(Str("pile.gold"), std::to_string(golds), Str("pile.unit"), x);
 		y += 50;
-		stat(
-		    Str("pile.score"),
-		    std::to_string(int(float(view.score) * Clamp01(float(landed) / float((std::max)(1, count))))), "", 46 + dx);
+		stat(Str("pile.best"), std::to_string(view.best), Str("pile.unit"), 46 + dx);
 		// 比べる物: 山が積み終わったら、最後の高さを越えた一番高い物 (写真のある物は写真も) と「〜より高い！」
 		const float compareShow = shells ? end - .2f : compareAt;
 		if (age > compareShow) {

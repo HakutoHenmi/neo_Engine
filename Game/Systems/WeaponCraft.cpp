@@ -118,6 +118,10 @@ BattleWeapon ChronoSystem::CraftedWeapon() const {
 	}
 	// 強化の点 = 割り振った cm
 	w.points = c.alloc;
+	// 確認用: --fuse-traits=番号,番号,番号 で、物に関係なく性質 (FuseTrait の順の番号) だけの武器にする。強化は --craft-boost の分だけ
+	const wchar_t* forcedTraits = wcsstr(GetCommandLineW(), L"--fuse-traits=");
+	if (forcedTraits)
+		w.points = {};
 	// 確認用: --craft-boost=弾数,威力,連射 の点を足す
 	if (const wchar_t* at = wcsstr(GetCommandLineW(), L"--craft-boost=")) {
 		at += 14;
@@ -140,6 +144,17 @@ BattleWeapon ChronoSystem::CraftedWeapon() const {
 	if (kitParts >= 3) {
 		++w.lv[size_t(Chrono::CraftKits[size_t(kit)].extra)];
 		w.special = kit + 1;
+	}
+	if (forcedTraits) {
+		w.lv = {};
+		w.special = 0;
+		for (const wchar_t* at = forcedTraits + 14; *at >= L'0' && *at <= L'9';) {
+			++w.lv[size_t(std::clamp(_wtoi(at), 0, FuseTraitCount - 1))];
+			while (*at >= L'0' && *at <= L'9')
+				++at;
+			if (*at == L',')
+				++at;
+		}
 	}
 	// ロボットの腕: 1 つだけでも少しパンチが付き、3 つそろうと強いパンチ
 	if (kit + 1 == KitRobot && (kitMask & 2))

@@ -204,6 +204,10 @@ private:
 	// ポーズメニューで選んでいる項目と、開いた時刻
 	int pauseMenu_ = 0;
 	float pauseOpenedAt_ = 0;
+	// 設定画面 (音量・操作) を開いているか・選んでいる行・保存に失敗したか。映像設定はこの中から開く
+	bool optionsOpen_ = false;
+	int optionsRow_ = 0;
+	bool optionsSaveFailed_ = false;
 	bool graphicsOpen_ = false;
 	bool graphicsSaveFailed_ = false;
 	// 生成・破棄の予約 (更新の途中で消すと反復処理が壊れるため、フレームの区切りでまとめて行う)
@@ -253,6 +257,7 @@ private:
 	PlayerDrawState GatherPlayerDrawState();                 // プレイヤーを探して状態をまとめる
 	void UploadFluidColliders();                             // 流体がぶつかる箱をレンダラーへ渡す
 	void UpdateFluidPreviewCore(PlayerDrawState& player);    // プレイヤーがいないときの流体の中心
+	void DrawPausedWorld(bool sceneView);                    // ポーズ中も、止まった世界の物を描く
 	void UpdateFluidEmitters(const PlayerDrawState& player); // 流体エミッターから粒子を出す
 	void UpdatePlayerSlimeFluid(PlayerDrawState& player);    // プレイヤーのスライムの流体
 	void DrawSceneMeshes();                                  // メッシュの描画 (不透明 → 半透明)

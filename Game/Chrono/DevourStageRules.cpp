@@ -37,6 +37,7 @@ const std::vector<DevourStage>& DevourStages() {
 			stage.growth = s.value("growth", 1.f);
 			stage.goals = s.at("goals").get<std::vector<float>>();
 			stage.gates = s.value("gates", std::vector<float>{});
+			stage.recommend = s.value("recommend", std::vector<std::string>{});
 			stage.itemAt = vec(s.at("itemAt"));
 			stage.spawn = vec(s.at("spawn"));
 			if (s.contains("battleColor"))

@@ -16,6 +16,9 @@ ChronoSystem::V
 		const float base = prop.at.y - std::min(1.2f, prop.height * .5f);
 		if (old.y > base + prop.height || old.y + tall < base)
 			continue;
+		// 脚の間に閉じ込められた (上から落ちて軽トラの車輪の間に入った) なら、この物では止めずに外へ出られるようにする
+		if (DevourTrappedAmongFeet(prop.feet, next.x - prop.at.x, next.z - prop.at.z, reach))
+			continue;
 		// 地面に触れる部分ごとの丸があれば、一番深く入った丸で止める (無ければ物全体の丸)
 		V center = prop.at;
 		float touch = reach + prop.foot, deepest = 0;
@@ -126,7 +129,7 @@ void ChronoSystem::DevourSplash(V at, float radius, int count, float strength) {
 // 吸収モードの体を毎フレーム進める: 大口の形・体の中の物・しずく・コンボの時間・ギミックなど
 void ChronoSystem::TickDevourBody(entt::registry& r, Player& p, GameContext& ctx, float dt) {
 	auto& body = life_.bodies[0];
-	TickDevourLog(dt);
+	TickDevourLog(dt, ctx.input ? ctx.input->FrameIndex() : 0);
 	DevourDigest(body, devourDigest_, dt);
 	devourGulp_.age += dt;
 	devourSizePulse_ = std::max(0.f, devourSizePulse_ - dt * 4);

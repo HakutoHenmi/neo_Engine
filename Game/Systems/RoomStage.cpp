@@ -598,7 +598,7 @@ bool ChronoSystem::GimmickClear(V at, float margin) const {
 			return true;
 	// 武器づくりへの門のまわり (くぐる所と台の上に物を置かない)
 	for (const auto& gate : exitGates_)
-		if (Length(flat(at - gate.at)) < Chrono::RoomExitGateOpen * .5f + Chrono::RoomExitGateBlock + 8 + margin)
+		if (Length(flat(at - gate.at)) < gate.Open() * .5f + gate.Block() + 8 * gate.size + margin)
 			return true;
 	// 輪の中と、種類ごとの範囲 (道・台・着地点など。DevourGimmickKinds.cpp の各ギミックの KeepsClear)
 	for (const auto& g : gimmicks_) {
@@ -616,7 +616,8 @@ void ChronoSystem::BuildRoomGround(CityBuilder& city) {
 	city.Polygon(CityWood, {{-h, -1, -h}, {h, -1, -h}, {h, -1, h}, {-h, -1, h}}, {0, 1, 0});
 }
 // 武器づくりへの門: 色とりどりの積み木で柱と横木と上の段を組み、口を白い積み木でふさぐ。柱と口は通れない敷地にする
-void ChronoSystem::BuildExitGates(entt::registry& r) {
+// (坂の町は敷地で体を止めないので、柱と口は飾り。門は平らな所に置き、柱は足元の一番低い地面から横木の下まで積む)
+void ChronoSystem::BuildExitGates(entt::registry& r, const std::vector<Chrono::RoomExitGateSpot>& spots, float size) {
 	using namespace Chrono;
 	exitGates_.clear();
 	exitGatesOpen_ = false;
@@ -630,21 +631,44 @@ void ChronoSystem::BuildExitGates(entt::registry& r) {
 	exitDeclined_ = false;
 	exitGateIn_ = -1;
 	const Engine::Vector4 colors[] = {kRed, kYellow, kGreen, kBlue};
-	const float B = RoomExitGateBlock, W = RoomExitGateOpen, H = RoomExitGateHeight, scale = LowScaleFor("tsumiki", B);
+	const float B = RoomExitGateBlock * size, W = RoomExitGateOpen * size, H = RoomExitGateHeight * size,
+	            scale = LowScaleFor("tsumiki", B);
+	const bool slope = CurrentDevourStage().map == "slope";
+	// 地面の高さ (部屋は床の 0。坂の町は積み木の 1 辺の四角の中で一番低い所)
+	auto ground = [&](V p, float half) {
+		if (!slope)
+			return 0.f;
+		float low = 1e9f;
+		for (int i = -1; i <= 1; ++i)
+			for (int k = -1; k <= 1; ++k)
+				low = std::min(low, SlopeGround(p + V{half * float(i), 0, half * float(k)}));
+		return low;
+	};
 	int color = 0;
-	for (const auto& spot : RoomExitGates) {
+	for (const auto& spot : spots) {
 		ExitGate g;
+		g.size = size;
 		g.at = spot.at;
 		g.across = spot.alongX ? V{0, 0, 1} : V{1, 0, 0};
 		g.through = spot.alongX ? V{1, 0, 0} : V{0, 0, 1};
+		// (くぐる所の四角 (口の幅 × 奥行き) の中で一番高い地面に立てる。外の一段低い地面を拾うと、門と光の膜が埋まる)
+		g.at.y = slope ? SlopeGround(g.at) : 0;
+		for (int i = -4; slope && i <= 4; ++i)
+			for (int k = -2; k <= 2; ++k)
+				g.at.y = std::max(
+				    g.at.y,
+				    SlopeGround(g.at + g.across * (W * .5f * float(i) / 4) + g.through * (g.Mat() * float(k) / 2)));
 		auto block = [&](float u, float y, Engine::Vector4 tint) {
 			return LowProp(r, "tsumiki", g.at + g.across * u + V{0, y, 0}, scale, 0, 0, tint);
 		};
-		// 柱 (H / B 段ずつ)・柱から柱までの横木 (7 個)・上の段 (3 個)
+		// 柱 (H / B 段ずつ。足元が口より低ければ、その分だけ下へ足す)・柱から柱までの横木 (7 個)・上の段 (3 個)
 		const int rows = int(std::round(H / B));
-		for (int side = -1; side <= 1; side += 2)
-			for (int i = 0; i < rows; ++i)
-				block(float(side) * (W + B) * .5f, B * float(i), colors[size_t(color++) % 4]);
+		for (int side = -1; side <= 1; side += 2) {
+			const float u = float(side) * (W + B) * .5f,
+			            below = std::max(0.f, g.at.y - ground(g.at + g.across * u, B * .5f));
+			for (int i = -int(std::ceil(below / B - .01f)); i < rows; ++i)
+				block(u, B * float(i), colors[size_t(color++) % 4]);
+		}
 		for (int i = 0; i < 7; ++i)
 			block(-(W + B) * .5f + (W + B) * float(i) / 6, H, colors[size_t(color++) % 4]);
 		for (int i = -1; i <= 1; ++i)
@@ -666,8 +690,8 @@ void ChronoSystem::BuildExitGates(entt::registry& r) {
 			    center.z + std::abs(half.z)};
 		};
 		for (int side = -1; side <= 1; side += 2)
-			stageLots_.push_back({rect(g.at + g.across * (float(side) * (W + B) * .5f), B * .5f, B * .5f), H});
-		stageLots_.push_back({rect(g.at, W * .5f, 3), H});
+			stageLots_.push_back({rect(g.at + g.across * (float(side) * (W + B) * .5f), B * .5f, B * .5f), g.at.y + H});
+		stageLots_.push_back({rect(g.at, W * .5f, 3 * size), g.at.y + H});
 		g.plugLot = stageLots_.size() - 1;
 		exitGates_.push_back(std::move(g));
 	}
@@ -849,7 +873,7 @@ void ChronoSystem::BuildRoomStage(entt::registry& r, const StageTools& tools) {
 		roomGateFade_ = 1;
 	}
 	// 武器づくりへの門 (積み木のアーチ)
-	BuildExitGates(r);
+	BuildExitGates(r, {std::begin(RoomExitGates), std::end(RoomExitGates)}, 1);
 	// 本棚とおもちゃ箱は上に乗れる (こぼれた液体をつたって登る)
 	stageLots_[0].top = Chrono::RoomToyboxTop;
 	stageLots_[2].top = Chrono::RoomShelfTop;

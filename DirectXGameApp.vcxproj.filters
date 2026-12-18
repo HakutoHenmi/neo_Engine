@@ -424,6 +424,9 @@
     <ClCompile Include="Game\Data\GameConfig.cpp">
       <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
     </ClCompile>
+    <ClCompile Include="Game\Data\PlayerOptions.cpp">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClCompile>
     <ClCompile Include="Game\Data\GameData.cpp">
       <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
     </ClCompile>
@@ -476,6 +479,9 @@
       <Filter>7. UI（画面表示）</Filter>
     </ClCompile>
     <ClCompile Include="Game\UI\GraphicsUI.cpp">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\UI\OptionsUI.cpp">
       <Filter>7. UI（画面表示）</Filter>
     </ClCompile>
     <ClCompile Include="Game\UI\LoadingUI.cpp">
@@ -629,6 +635,9 @@
       <Filter>1. Main（入口・共通定義）\Components（コンポーネント）</Filter>
     </ClInclude>
     <ClInclude Include="Game\Data\GameConfig.h">
+      <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Data\PlayerOptions.h">
       <Filter>1. Main（入口・共通定義）\Data（JSON の読み込み）</Filter>
     </ClInclude>
     <ClInclude Include="Game\Data\GameData.h">
@@ -830,6 +839,9 @@
       <Filter>7. UI（画面表示）</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\GraphicsUI.h">
+      <Filter>7. UI（画面表示）</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\UI\OptionsUI.h">
       <Filter>7. UI（画面表示）</Filter>
     </ClInclude>
     <ClInclude Include="Game\UI\LoadingUI.h">

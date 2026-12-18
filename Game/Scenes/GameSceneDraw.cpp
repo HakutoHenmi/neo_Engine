@@ -13,6 +13,9 @@
 // プレイヤー向けの UI (共通部品・グラフィック設定)
 #include "../UI/GameUI.h"
 #include "../UI/GraphicsUI.h"
+#include "../UI/OptionsUI.h"
+#include "../UI/CoachUI.h"
+#include "../Chrono/WeaponCraftRules.h"
 // 流体の放出と時間の管理 (エンジン側)
 #include "../../Engine/Fluid/FluidEmission.h"
 #include "../../Engine/Time/TimeManager.h"
@@ -149,9 +152,12 @@ void GameScene::Draw() {
 	const bool sceneView = editorView_ == EditorView::Scene;
 	// ポーズ中: グラフィック設定画面またはポーズメニューを描く
 	if (isPlaying_ && isPaused_) {
+		DrawPausedWorld(sceneView);
 		// Scene ビューでは何も重ねない
 		if (sceneView)
 			return;
+		// メニューは、後ろに残した画面の文字よりも上に重ねる
+		UI::Coach::OnTop top(renderer_);
 		// UI の描画先 (エディタの Game ビューならマウス座標を上書きする)
 		UI::Canvas ui(renderer_, ctx_.viewportSize.x, ctx_.viewportSize.y);
 		if (ctx_.useOverrideMouse)
@@ -165,11 +171,18 @@ void GameScene::Draw() {
 				    UI::Scale::Red, UI::Scale::Jp);
 			return;
 		}
+		if (optionsOpen_) {
+			UI::DrawOptions(ui, optionsRow_, true, optionsSaveFailed_);
+			return;
+		}
 		// 吸収モードのポーズ: 止まったゲームの上に物差しのメニューを出す
 		if (chronoSystem_ && chronoSystem_->DevourMode()) {
+			// 変形武器を作る画面は同じ黄色なので、暗くしてメニューと見分けられるようにする
+			if (Chrono::CraftScreenOpen())
+				ui.Fill({-200, -200, 1680, 1120}, {0, 0, 0, .55f});
 			const auto view = UI::Scale::MakePauseView(
 			    chronoSystem_->DevourStageInfo(), chronoSystem_->LifeState().bodies[0].mass,
-			    chronoSystem_->DevourClockState().left);
+			    chronoSystem_->DevourPauseTimeLeft());
 			UI::Scale::Pause(ui, view, pauseMenu_, UI::Seconds() - pauseOpenedAt_);
 			return;
 		}
@@ -188,6 +201,22 @@ void GameScene::Draw() {
 		if (chronoMode_ && isPlaying_ && !sceneView)
 			system->DrawUI(registry_, ctx_);
 	}
+}
+
+// ポーズ中の世界: 各システムの物 (体の中の物・積み木・作る画面の背景など) を、時間を進めずに描く。
+// 描かないと、ポーズした瞬間にそれらだけが消えて見える
+void GameScene::DrawPausedWorld(bool sceneView) {
+	const float dt = ctx_.dt;
+	ctx_.dt = 0;
+	ctx_.paused = true;
+	for (auto& system : systems_) {
+		system->Draw(registry_, ctx_);
+		// (画面いっぱいの設定画面を開いている間は、後ろの UI は要らない)
+		if (chronoMode_ && !sceneView && !graphicsOpen_ && !optionsOpen_)
+			system->DrawUI(registry_, ctx_);
+	}
+	ctx_.paused = false;
+	ctx_.dt = dt;
 }
 
 // ゲーム内 UI の描画 (旧アクションゲームのシステムが使う)

@@ -2,6 +2,7 @@
 // タイトル画面の初期化・入力処理・描画。
 #include "../UI/SceneMusic.h"
 #include "../UI/CreditsUI.h"
+#include "../UI/OptionsUI.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -35,7 +36,7 @@ void TitleScene::Initialize(Engine::WindowDX* dx, const Engine::SceneParameters&
 	LogFileMain("    TitleScene::Initialize 1");
 	// 初期状態に戻す (クレジットを閉じた状態から始める)
 	dx_ = dx;
-	creditsOpen_ = false;
+	creditsOpen_ = optionsOpen_ = optionsSaveFailed_ = false;
 	creditsPage_ = 0;
 	collectionOpen_ = false;
 	// タイトルに戻ったら、チャレンジ直行は解ける
@@ -99,8 +100,9 @@ inline float LandAt(int index) {
 }
 constexpr float kTapeTime = .45f, kIntroEnd = 1.9f, kLeaveTime = 1.7f;
 // メニューの当たり判定
-constexpr int kMenuCount = 4;
-constexpr UI::Rect kMenu[kMenuCount] = {{48, 38, 330, 66}, {48, 110, 260, 38}, {48, 152, 260, 38}, {48, 194, 260, 38}};
+constexpr int kMenuCount = 5;
+constexpr UI::Rect kMenu[kMenuCount] = {
+    {48, 38, 330, 66}, {48, 110, 260, 38}, {48, 152, 260, 38}, {48, 194, 260, 38}, {48, 236, 260, 38}};
 // 出発のときのスライム: 右へ転がりながら大きくなり、最後は画面全体を覆う
 float LeaveWidth(float t) {
 	return 60 + 4600 * std::pow(S::Clamp01(t / kLeaveTime), 3.f);
@@ -153,7 +155,7 @@ std::array<float, 2> ItemPoint(int index) {
 		const auto& b = kMenu[index - kMenuItem];
 		return {b.x + b.w * .4f, b.y + b.h * .5f};
 	}
-	return index == kHintItem ? std::array<float, 2>{110, 262} : std::array<float, 2>{1120, 20};
+	return index == kHintItem ? std::array<float, 2>{110, 304} : std::array<float, 2>{1120, 20};
 }
 // スライムの体に入ったか: 体を床に乗った半楕円として調べる
 bool InsideSlime(float x, float y, float t) {
@@ -213,6 +215,12 @@ void TitleScene::Update() {
 	if (creditsOpen_) {
 		if (UI::UpdateCredits(ui, creditsPage_))
 			creditsOpen_ = false;
+		return;
+	}
+	// 設定画面の表示中は設定の操作だけを受け付ける (映像設定は 3D の準備が要るので、ゲーム中のポーズから開く)
+	if (optionsOpen_) {
+		if (UI::UpdateOptions(ui, optionsRow_, false, optionsSaveFailed_) == UI::OptionsResult::Back)
+			optionsOpen_ = false;
 		return;
 	}
 	// ずかん表示中はずかんの操作だけを受け付ける
@@ -314,9 +322,14 @@ void TitleScene::Update() {
 		collectionOpen_ = true;
 		UI::OpenCollection(collection_);
 	} else if (chosen == 2) {
+		UI::PlayUISound(UI::UISound::Confirm);
+		optionsOpen_ = true;
+		optionsRow_ = 0;
+		input->LatchPad();
+	} else if (chosen == 3) {
 		creditsOpen_ = true;
 		creditsPage_ = 0;
-	} else if (chosen == 3)
+	} else if (chosen == 4)
 		PostQuitMessage(0);
 }
 
@@ -330,6 +343,11 @@ void TitleScene::Draw() {
 	if (creditsOpen_) {
 		UI::Canvas ui(renderer_);
 		UI::DrawCredits(ui, creditsPage_);
+		return;
+	}
+	if (optionsOpen_) {
+		UI::Canvas ui(renderer_);
+		UI::DrawOptions(ui, optionsRow_, false, optionsSaveFailed_);
 		return;
 	}
 	if (collectionOpen_) {
@@ -374,7 +392,8 @@ void TitleScene::Draw() {
 	const float menuAlpha = S::Clamp01((t - .2f) / .3f);
 	const auto ink = UI::WithAlpha(S::Black, menuAlpha);
 	const std::string labels[kMenuCount] = {
-	    UI::Str("title.start"), UI::Str("title.collection"), UI::Str("title.credits"), UI::Str("title.exit")};
+	    UI::Str("title.start"), UI::Str("title.collection"), UI::Str("title.options"), UI::Str("title.credits"),
+	    UI::Str("title.exit")};
 	float y = 34;
 	for (int i = 0; i < kMenuCount; ++i) {
 		const bool on = i == menu_;
@@ -398,7 +417,7 @@ void TitleScene::Draw() {
 		const auto s = swallow(kHintItem);
 		S::Hint(ui, "keyboard_enter", "xbox_button_a", UI::Str("title.confirm"), s.x - 60, s.y, ink, 18 * s.scale);
 	} else
-		S::Hint(ui, "keyboard_enter", "xbox_button_a", UI::Str("title.confirm"), 48, 244, ink, 18);
+		S::Hint(ui, "keyboard_enter", "xbox_button_a", UI::Str("title.confirm"), 48, 286, ink, 18);
 	const std::string& music = UI::Str("title.music");
 	if (eaten(kMusicItem)) {
 		const auto s = swallow(kMusicItem);

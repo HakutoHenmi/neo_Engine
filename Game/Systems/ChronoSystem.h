@@ -111,6 +111,8 @@ public:
 	bool TutorialHoldingForCheck() const {
 		return DevourTutorialHolding();
 	}
+	// ポーズ画面に出す残り時間 (武器を作る間と積み木の間はチャレンジの時計、それ以外は吸収の時計)
+	float DevourPauseTimeLeft() const;
 	bool BattleActiveForCheck() const {
 		return BattleActive();
 	}
@@ -255,6 +257,8 @@ private:
 	Chrono::Vec DevourSuckAt(const DevourSuck&) const;
 	// 大きい物を飲み込んでいる間の、足が重くなる残り時間と、大きさの文字が弾む残り
 	float devourChew_ = 0, devourSizePulse_ = 0;
+	// ステージが始まってから、まだ操作していないか (その間、体はドーム型で待つ)
+	bool devourWaiting_ = false;
 	// 弾かれて動けない残り時間・次に弾かれるまでの時間・大物を飲んで遅い残り時間
 	float devourStun_ = 0, devourBumpCool_ = 0, devourHeavy_ = 0, devourBumpMemory_ = 0;
 	std::vector<DevourMover> devourMovers_;
@@ -272,6 +276,13 @@ private:
 	std::vector<uint32_t> gimmickCurtains_;
 	GimmickRide gimmickRide_;
 	int gimmickNear_ = -1;
+	// 押した操作の光 (変形キー・吸収キー。押すと 1 になり 0 へ減る): 下の操作の札と吹き出しのキーを光らせる
+	float morphKeyFlash_ = 0, absorbKeyFlash_ = 0;
+	// ギミックを動かした直後に、押した吹き出しを光らせて少し残す (名前と、押してから経った秒)
+	std::string gimmickPressName_;
+	float gimmickPressAge_ = 1e9f;
+	// 変形アイテム・設置型の掃除機で変形した直後: 下の操作の札に、押した「変形」を光らせて少し残す (押してから経った秒)
+	float morphPressAge_ = 1e9f;
 	// 作動範囲の縁から立つ光の膜 (半径 1・高さ 1 の円筒の側面)
 	uint32_t gimmickCurtain_ = 0;
 	void DrawGimmickCurtains(GameContext&);
@@ -566,8 +577,8 @@ private:
 	float ShotGround(Chrono::Vec) const;
 	void EndFusedShot(GameContext&, BattleShot&);
 	void BurstFusedShot(GameContext&, BattleShot&, bool landed);
-	// チャレンジの得点を足す (コンボの倍率をかけ、at の位置に label と点数を浮かべる)。足した点数を返す
-	int AddChallengeScore(int points, Chrono::Vec at, const std::string& label);
+	// 積み木を 1 個こわしたことを見せる (コンボをつなぎ、at の位置に label と「+1」を浮かべる)
+	void ShowBlockBroken(Chrono::Vec at, const std::string& label);
 	// 衝撃を出す: 形に入った相手に効き目を与え、当たった数を返す (touched に当たった相手を足す。exclude の相手には当てない)
 	int EmitBattleImpact(
 	    GameContext&, const Chrono::BattleImpact&, std::vector<BattleTarget>* touched = nullptr,
@@ -627,6 +638,8 @@ private:
 	uint32_t earthMesh_ = 0, earthTex_ = 0, moonTex_ = 0;
 	// (スノードームの村の地球: 同じ絵の陸に雪を積もらせた物。そのステージを始めたときに作る) と、今のステージの地球の絵
 	uint32_t earthSnowTex_ = 0;
+	// 地球の裏側 (下の半球。月へ伸びる塔の結果で、地球の全体を映すときだけ作る): 形・絵・雪の絵
+	uint32_t earthBackMesh_ = 0, earthBackTex_ = 0, earthBackSnowTex_ = 0;
 	// 月へ伸びる塔の途中に見える惑星の絵 (火星・木星・土星・金星) と、土星の輪の形
 	std::array<uint32_t, 4> planetTex_{};
 	uint32_t ringMesh_ = 0, moonMesh_ = 0;
@@ -664,7 +677,8 @@ private:
 	void TickWeaponCheck(GameContext&, float dt, Chrono::Vec& input);
 	// 変形武器の性質の、積み木への効き目 (WeaponFusedShot.cpp): 揺らす (まわりの積み木にも当たる)・ひび (まわりにもひびを入れる)
 	void ShakeAround(GameContext&, const BattleTarget& target, float damage, int level);
-	void CrackAround(GameContext&, const BattleTarget& target);
+	void CrackAround(GameContext&, const BattleTarget& target, int level);
+	void TickCrackRuns(GameContext&, float dt);
 	void WriteChallengeMatrix() const;
 	// どのチャレンジでも同じ、自分に効く能力 (回復・急須・リモコン・守る・だるま)
 	void ApplyChallengeSelf(Chrono::BattleAction);
@@ -684,7 +698,7 @@ private:
 	bool devourStageLoaded_ = false;
 	std::array<float, 8> devourBests_{};
 	// 変形チャレンジ: このステージで挑むチャレンジ (ステージを始めるときに決める)・チャレンジへ移る長押しの秒・自分で移ったか・
-	// チャレンジごとの自己ベストのスコア (キーは ChallengeBestKey)
+	// チャレンジごとの自己ベスト (こわした積み木の数。キーは ChallengeBestKey)
 	Chrono::ChallengeKind challenge_ = Chrono::ChallengeKind::Blocks;
 	float challengeHold_ = 0;
 	bool challengeMoved_ = false;
@@ -723,7 +737,8 @@ private:
 	int exitGateIn_ = -1;
 	// 開いた門の口を示す光の膜 (縁の長さ 2×2 の四角の側面。GimmickCurtain で描く)
 	uint32_t exitCurtain_ = 0;
-	void BuildExitGates(entt::registry&);
+	// 武器づくりへの門を spots に建てる (size は部屋の門に対する大きさの倍率。坂の町は柱ごとに地面の高さから立てる)
+	void BuildExitGates(entt::registry&, const std::vector<Chrono::RoomExitGateSpot>& spots, float size);
 	void TickExitGates(entt::registry&, float dt);
 	void DrawExitGateCurtains(GameContext&);
 	void DrawExitGates(GameContext&);
@@ -763,10 +778,14 @@ private:
 	int devourEatBy_ = 0;
 	std::filesystem::path DevourLogFolder() const;
 	void StartDevourLog();
-	void TickDevourLog(float dt);
+	void TickDevourLog(float dt, uint64_t frame);
 	void DevourLogEvent(const std::string&);
 	void DevourLogEat(const Chrono::LifeCollectible&, float gain);
 	void SaveDevourLog(const char* result);
+	// チャレンジ (吸収の後) の記録: 1 回を始める・毎フレーム・終わったら吸収の記録に足して書き直し、challenge.csv に 1 行足す
+	void StartChallengeLog();
+	void TickChallengeLog(float dt, uint64_t frame);
+	void SaveChallengeLog(bool done);
 	int DevourAreaAt(Chrono::Vec) const;
 	Chrono::Vec DevourHopStep(float dt);
 	void DevourSpringLand(entt::registry&, GameContext&);

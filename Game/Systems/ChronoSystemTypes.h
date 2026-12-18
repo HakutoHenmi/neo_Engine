@@ -11,6 +11,7 @@
 #include "../Chrono/MotifRules.h"
 #include "../Chrono/DevourGimmickRules.h"
 #include "../Chrono/DevourSpillRules.h"
+#include "../Chrono/RoomRules.h"
 
 namespace Game {
 // 坂の町のギミックの様子 (確認用): 種類 (6 こいのぼり・7 電線)・輪の中心・付いている物の見た目・その柱の生きている電線の数・使えなくなったか
@@ -133,10 +134,25 @@ struct GimmickRide {
 	Chrono::Vec aim{};
 };
 
-// 武器づくりへの門 (Chrono::RoomExitGates): くぐる向き (through) と口の横の向き (across)、
-// 口をふさぐ白い積み木 (開くと崩れて飛ぶ: from は置いた所、velocity は飛ぶ速さ)、口をふさぐ敷地の番号
+// 武器づくりへの門 (部屋は Chrono::RoomExitGates、坂の町は slope_town.json の exitGates): くぐる向き (through) と口の横の向き (across)、
+// 口をふさぐ白い積み木 (開くと崩れて飛ぶ: from は置いた所、velocity は飛ぶ速さ)、口をふさぐ敷地の番号。
+// size は部屋の門 (Chrono::RoomExitGateOpen など) に対する大きさの倍率 (部屋は 1。坂の町はスライムが大きいので大きくする)
 struct ExitGate {
 	Chrono::Vec at{}, across{}, through{};
+	float size = 1;
+	// 口の幅・積み木の 1 辺・柱の高さ・くぐる所の奥行きの半分 (size 倍した値)
+	float Open() const {
+		return Chrono::RoomExitGateOpen * size;
+	}
+	float Block() const {
+		return Chrono::RoomExitGateBlock * size;
+	}
+	float Height() const {
+		return Chrono::RoomExitGateHeight * size;
+	}
+	float Mat() const {
+		return Chrono::RoomExitGateMat * size;
+	}
 	std::vector<entt::entity> plugs;
 	std::vector<Chrono::Vec> from, velocity;
 	size_t plugLot = SIZE_MAX;
@@ -352,6 +368,8 @@ struct BattleShot {
 	// 変形武器の弾 (WeaponFusedShot.cpp の TickFusedShot で進める): 性質のレベル・床を転がっているか・分かれたか・残りの跳ねる数と跳び移る数・
 	// 吸い寄せの時計・威力の倍率・戻り始めたか
 	bool fused = false, rolling = false, split = false, returning = false;
+	// 戻る: 今の往復のあと、もう一度飛んでいく回数
+	int trips = 0;
 	Chrono::FuseLevels lv{};
 	int bounces = 0, chain = 0;
 	float pulse = 0, power = 1;
@@ -369,6 +387,13 @@ struct BattleShot {
 	std::vector<Engine::Vector4> stuckColors;
 	// 完全版 飛行機の拡散弾: 重力なしで撃った向き (下向きも) へまっすぐ飛び、地面に着いたら終わる
 	bool aerial = false;
+};
+
+// 重ねたひび: 当てた所から隣の積み木へ走るひび (今の所・あと割る数・次へ走るまでの秒・当たり)
+struct CrackRun {
+	Chrono::Vec at{};
+	int left = 0;
+	float wait = 0, damage = 0;
 };
 
 // 完全版 消防車の放水の粒 (流体ではなく、軽い粒を球で描く): 位置・速さ・経った秒・残る秒・大きさ・地面で弾けたしぶきか
@@ -421,7 +446,7 @@ struct ChallengeBlock {
 
 // 全部の能力 x チャレンジの効き方の実測 (--challenge-matrix。ChallengeMatrix.cpp)。trial は今の試し (場面 x (何もしない + 44 能力))
 struct MatrixResult {
-	int scenario = 0, action = -1, score = 0, a = 0, b = 0, c = 0;
+	int scenario = 0, action = -1, a = 0, b = 0, c = 0;
 	float time = 0;
 	bool self = false;
 };
@@ -563,7 +588,7 @@ struct DevourBattle {
 	// 今の袋
 	std::vector<BattleBag> bag;
 	float finalCm = 0, clock = 0, intro = 0, overAge = 0, cooldown = 0, guard = 0;
-	// チャレンジ: 種類・スコア・コンボ (続いている数と、切れるまでの秒)・このチャレンジの時間 (移ったときの残り)・自己ベスト (始めたとき) と更新したか
+	// チャレンジ: 種類・コンボ (続いている数と、切れるまでの秒)・このチャレンジの時間 (移ったときの残り)・自己ベスト (始めたとき) と更新したか
 	// 衝撃: 次に配る source の番号・今の能力の source・同じ相手に続けて当てないための記録・能力ごとの数 (確認用)
 	uint32_t impactSerial = 1, abilitySource = 0;
 	std::vector<BattleImpactMemo> impactMemo;
@@ -617,7 +642,7 @@ struct DevourBattle {
 	uint32_t heavySource = 0;
 	Chrono::BattleAction heavyBy = Chrono::BattleAction::Guard;
 	Chrono::ChallengeKind challenge = Chrono::ChallengeKind::Blocks;
-	int score = 0, combo = 0, best = 0;
+	int combo = 0, best = 0;
 	float comboClock = 0, challengeTime = Chrono::BattleTime;
 	bool newBest = false;
 	// 自分を強くする効き目の残り秒: 急須・ティッシュ (HUD に出す)
@@ -626,6 +651,7 @@ struct DevourBattle {
 	uint32_t nextId = 1;
 	bool previousFire = false;
 	std::vector<BattleShot> shots;
+	std::vector<CrackRun> crackRuns;
 	std::vector<BattleFx> fx;
 	std::vector<BattlePop> pops;
 	int spent = 0;
@@ -733,13 +759,41 @@ struct WeaponCheckState {
 
 // プレイ記録 (DevourPlayLog.cpp)。飲み方は 0 触れる・1 掃除機・2 飛びかかり・3 バネ・4 ハンマー・5 タイヤ
 struct DevourPlayLog {
+	// 本当のフレームの長さ (ゲームの dt は 50ms で切られるので、時計で測る)。HitchMs 以上を引っかかりとして時刻と一緒に残す
+	struct Frames {
+		static constexpr float HitchMs = 100;
+		static constexpr size_t HitchKeep = 200;
+		double last = 0;
+		// 前に測ったフレームの番号 (続いていないとき (ポーズ・確認の窓の間) は空いた時間を数えない)
+		uint64_t frame = 0;
+		float sum = 0, worst = 0;
+		int count = 0, over50 = 0, over100 = 0, over250 = 0;
+		// 引っかかり (記録の時刻・長さ ms)
+		std::vector<std::array<float, 2>> hitches;
+	};
 	// プレイの記録の 1 回分の計測 (時刻・大きさ・食べた数・位置・FPS など)
+	// (y は体の高さ、left は時計の残り、form は変形の形 (0 液体))
 	struct Sample {
 		float t, cm, mass;
 		int eaten, area;
 		float x, z, speed;
 		int combo;
-		float fps;
+		float fps, y, left;
+		int form;
+	};
+	// チャレンジ (吸収の後) の 5 秒ごとの計測: 時計・こわした数・コンボ・位置・FPS
+	struct ChallengeSample {
+		float t;
+		int broken, combo;
+		float x, z, fps;
+	};
+	// チャレンジ 1 回 (やり直すと増える) の記録
+	struct ChallengeTry {
+		bool active = false;
+		float elapsed = 0, nextSample = 0, nextSave = 15, craft = 0;
+		int maxCombo = 0;
+		Frames frames;
+		std::vector<ChallengeSample> samples;
 	};
 	// プレイの記録に残す出来事 1 つ (時刻・名前・大きさ)
 	struct Event {
@@ -761,6 +815,19 @@ struct DevourPlayLog {
 	std::vector<float> goalTimes, gateSizeTimes, gateOpenTimes;
 	std::vector<Sample> samples;
 	std::vector<Event> events;
+	// 起動ごとの番号 (session は起動した時刻、play は起動してから何回目か)
+	std::string session;
+	int play = 0;
+	// 本当のフレームの長さ・時計が止まっていた秒 (説明・案内・カット)・時計が動き出した時刻
+	Frames real;
+	float paused = 0, lastLeft = -1, clockStart = -1;
+	// 門: 材料がそろった時刻・最後に入った門・確認の窓を出した数と「まだ集める」の数・どうやって移ったか
+	float materialsReady = -1;
+	int materialsLastEaten = -1, gateIn = -1, asks = 0, stays = 0;
+	std::string exitBy;
+	// 吸収の記録の JSON (チャレンジの結果を足して書き直す)
+	std::string doc;
+	ChallengeTry challenge;
 };
 
 // 取り込むときに周りへ体の流体をばらまく (本体と同じ流体シミュレーションの粒子)。

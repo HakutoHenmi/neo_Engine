@@ -3,7 +3,7 @@
 //  - 積み木は能力の衝撃 (BattleImpact) を受けて壊れる。効き目ごとに反応が違うので、44 種のどの能力でも何かが起きる
 //      当てる: 削る (硬い積み木は弱い当たりが効かない)・引き寄せる: 吸い寄せて回収 (硬い積み木は動かない)・押し出す (においの雲): 少しずつ削る
 //      止める: 当たりがあれば削る。無ければひび (まんが)・弱らせる: ひび・やけど: 硬さを無視して少しずつ削る・閉じ込める: そのまま回収
-//      場所に置く: 色ぬりの床の上の積み木は得点が上がる
+//      場所に置く: 色ぬりの床の上の積み木はこわれやすくなる
 //  - 下の積み木が無くなると、上の積み木は落ちて次の支えに乗る
 //  - どのチャレンジでも同じ、自分に効く能力 (ApplyChallengeSelf): 回復で時間が増える・リモコンで時計が止まる・守る/だるまで体当たり
 //  - 専用の立体ステージ「積み木の街」(形と配置は Chrono/BlocksLandRules.h、見た目と体の止め方は ChallengeBlocksLand.cpp)。
@@ -213,6 +213,8 @@ void ChronoSystem::DamageBlock(GameContext& ctx, ChallengeBlock& blk, float amou
 		amount *= ChallengeFragileTake;
 		ignoreArmor = true;
 	}
+	if (blk.painted)
+		amount *= ChallengePaintTake;
 	if (!ignoreArmor) {
 		amount -= ChallengeBlockArmor[int(blk.type)];
 		if (amount <= 0) {
@@ -230,21 +232,21 @@ void ChronoSystem::DamageBlock(GameContext& ctx, ChallengeBlock& blk, float amou
 		BreakBlock(ctx, blk, push, nullptr);
 }
 
-// 積み木が壊れた: 得点 (色ぬりなら増える)・かけらを飛ばす・上の積み木を落とす
+// 積み木が壊れた: 数える・かけらを飛ばす・上の積み木を落とす
 void ChronoSystem::BreakBlock(GameContext& ctx, ChallengeBlock& blk, V push, const char* how) {
 	auto& b = battle_;
 	if (!blk.alive)
 		return;
 	blk.alive = false;
 	const int type = int(blk.type);
-	++b.broken[size_t(type)];
-	const float points = float(ChallengeBlockScore[type]) * (blk.painted ? ChallengePaintScore : 1.f);
-	AddChallengeScore(
-	    int(std::round(points)), blk.at + V{0, blk.size * .6f, 0},
-	    how                           ? how
-	    : blk.type == BlockType::Gold ? "金！"
-	    : blk.type == BlockType::Hard ? "硬い！"
-	                                  : "");
+	// (時間が終わったあとにこわれた分は数えない)
+	if (b.phase == BattleStep::Fight)
+		++b.broken[size_t(type)];
+	ShowBlockBroken(
+	    blk.at + V{0, blk.size * .6f, 0}, how                           ? how
+	                                      : blk.type == BlockType::Gold ? "金！"
+	                                      : blk.type == BlockType::Hard ? "硬い！"
+	                                                                    : "");
 	const Engine::Vector4 color = BlockColor(blk.type, blk.id, blk.color);
 	for (int k = 0; k < 4; ++k) {
 		ChallengeDebris d;
@@ -393,6 +395,7 @@ void ChronoSystem::TickChallenge(GameContext& ctx, float dt) {
 	}
 	if (b.blocks.empty() && b.debris.empty())
 		return;
+	TickCrackRuns(ctx, dt);
 	const float g = b.unit * 30;
 	// 落ちている積み木があれば、積み木を横 (x・z) の升目に分けておく (落ちる積み木の支えを、近くの積み木だけから探す。
 	// お菓子の城には 19000 個ほどあり、落ちる積み木ごとに全部を調べると重い)

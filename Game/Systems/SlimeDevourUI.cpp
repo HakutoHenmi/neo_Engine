@@ -36,7 +36,7 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 		view.stage = stage.name;
 		view.count = BlocksPileCount();
 		view.golds = battle_.broken[2];
-		view.score = battle_.score;
+		view.best = (std::max)(battle_.best, view.count);
 		view.newBest = battle_.newBest;
 		view.hasNext = devourStage_ + 1 < int(DevourStages().size());
 		view.canRetryChallenge = battle_.tries > 0;
@@ -270,9 +270,19 @@ void ChronoSystem::DrawDevourUI(GameContext& ctx) {
 	{
 		UI::Scale::Prompt prompt;
 		float x, y;
-		if (!life_.lab && !DevourTutorialPaused() && GimmickNearPrompt(prompt) &&
-		    DevourScreen(ctx, body.at + V{0, DevourBodyRadius(body.mass) * .9f + 1, 0}, x, y) && y > 90)
+		const bool onScreen =
+		    DevourScreen(ctx, body.at + V{0, DevourBodyRadius(body.mass) * .9f + 1, 0}, x, y) && y > 90;
+		// (押してギミックが動き出した直後は、押した吹き出しを光らせて跳ねさせ、少し残してから消す)
+		constexpr float pressEcho = .8f;
+		if (!life_.lab && !DevourTutorialPaused() && GimmickNearPrompt(prompt) && onScreen)
 			UI::Scale::PromptBubble(ui, prompt, x, std::min(y, 540.f), prompt.locked ? 0.f : std::sin(life_.age * 6));
+		else if (!life_.lab && gimmickPressAge_ < pressEcho && onScreen) {
+			const float u = gimmickPressAge_ / pressEcho;
+			prompt = {UI::Scale::KeyMorph, gimmickPressName_};
+			prompt.flash = 1 - u;
+			ui.MultiplyAlpha(u < .6f ? 1.f : 1 - (u - .6f) / .4f);
+			UI::Scale::PromptBubble(ui, prompt, x, std::min(y, 540.f), 4 * std::sin(std::min(1.f, u * 3) * 3.1415927f));
+		}
 	}
 }
 

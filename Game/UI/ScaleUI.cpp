@@ -239,8 +239,10 @@ float PromptWidth(Canvas& ui, const Prompt& p, float size, bool pad) {
 }
 
 float DrawPrompt(Canvas& ui, const Prompt& p, float x, float y, float size, bool pad) {
-	const float chip = size * 1.55f, alpha = p.locked ? .4f : 1.f;
-	x = KeyChip(ui, p.key, x, y, chip, pad, alpha) + 8;
+	const float chip = size * 1.55f, alpha = p.locked ? .4f : 1.f, f = std::clamp(p.flash, 0.f, 1.f);
+	const float chipX = x, chipW = KeyChipWidth(ui, p.key, chip, pad);
+	// 押した直後のキーの台は、最後に上から大きく描き直す (ここでは場所だけ空けておく)
+	x = f > 0 ? x + chipW + 8 : KeyChip(ui, p.key, x, y, chip, pad, alpha) + 8;
 	// (文字は、キーの台の上下の真ん中にそろえる)
 	const float mid = y + chip * .5f;
 	if (!p.how.empty()) {
@@ -253,6 +255,41 @@ float DrawPrompt(Canvas& ui, const Prompt& p, float x, float y, float size, bool
 		x += 8;
 		ui.TextMid(p.note, x, mid, size * .72f, Red, Jp);
 		x += ui.Width(p.note, size * .72f, Jp);
+	}
+	// 押した直後 (極端なくらい目立たせる): 黄色く大きく光り、衝撃の輪が広がり、光の線が飛び、
+	// キーの台がドンと大きくなってから戻り、上に「ポチッ！」が跳ねる
+	if (f > 0) {
+		const float cx = chipX + chipW * .5f, cy = y + chip * .5f, u = 1 - f;
+		const float pop = 1 + .9f * f * f + .25f * std::sin(u * 3.1415927f);
+		ui.Halo(cx, cy, (chipW + chip) * (.9f + .8f * u), {1, .85f, .1f, .95f * f});
+		ui.Halo(cx, cy, (chipW + chip) * .55f, {1, 1, 1, .9f * f});
+		// 衝撃の輪 (太さを出すため 3 重に描く)
+		for (int k = 0; k < 3; ++k) {
+			const float grow = 6 + 70 * u + float(k) * 2;
+			ui.RoundedRing(
+			    {chipX - grow, y - grow, chipW + grow * 2, chip + grow * 2}, {1, .55f, .05f, f},
+			    chip * .35f + grow * .5f);
+		}
+		// 光の線
+		for (int i = 0; i < 12; ++i) {
+			const float a = float(i) * .5235988f + .26f, inner = chip * (.8f + 1.4f * u), outer = inner + chip * .9f;
+			for (int s = 0; s < 7; ++s) {
+				const float t = inner + (outer - inner) * float(s) / 6, d = 3.5f * f + 1;
+				ui.Fill({cx + std::cos(a) * t - d, cy + std::sin(a) * t * .75f - d, d * 2, d * 2}, {1, .95f, .4f, f});
+			}
+		}
+		// 大きくなったキーの台 (白い太い縁つき)
+		const float big = chip * pop, bigW = chipW * pop, edge = 4 + 4 * f;
+		ui.Rounded({cx - bigW * .5f - edge, cy - big * .5f - edge, bigW + edge * 2, big + edge * 2}, White, big * .3f);
+		KeyChip(ui, p.key, cx - bigW * .5f, cy - big * .5f, big, pad, alpha);
+		// 「ポチッ！」
+		const std::string word = "ポチッ！";
+		const float ws = size * (1.1f + .4f * f), wx = cx - ui.Width(word, ws, Jp) * .5f,
+		            wy = cy - big * .5f - ws * .9f - 18 * u;
+		for (int dx = -2; dx <= 2; dx += 2)
+			for (int dy = -2; dy <= 2; dy += 2)
+				ui.TextMid(word, wx + float(dx), wy + float(dy), ws, {0, 0, 0, std::min(1.f, f * 2)}, Jp);
+		ui.TextMid(word, wx, wy, ws, {1, .25f, .15f, std::min(1.f, f * 2)}, Jp);
 	}
 	return x;
 }
@@ -267,7 +304,15 @@ void PromptBar(Canvas& ui, const std::vector<Prompt>& prompts, float cx, float y
 		total += PromptWidth(ui, p, size, pad);
 	total += gap * float(prompts.size() - 1);
 	const float h = size * 1.55f + 12, x0 = cx - total * .5f;
-	Plate(ui, {x0 - 14, y, total + 28, h}, Cream, 3, 4);
+	// どれかのキーを押した直後は、札ごと黄色く光らせる
+	float lit = 0;
+	for (const auto& p : prompts)
+		lit = std::max(lit, std::clamp(p.flash, 0.f, 1.f));
+	Plate(
+	    ui, {x0 - 14, y, total + 28, h},
+	    {Cream.x + (Yellow.x - Cream.x) * lit, Cream.y + (Yellow.y - Cream.y) * lit,
+	     Cream.z + (Yellow.z - Cream.z) * lit, 1},
+	    3, 4);
 	float x = x0;
 	for (size_t i = 0; i < prompts.size(); ++i) {
 		if (i) {
@@ -282,7 +327,24 @@ void PromptBubble(Canvas& ui, const Prompt& p, float cx, float bottom, float pul
 	const bool pad = UsingPad();
 	const float size = 26, w = PromptWidth(ui, p, size, pad) + 32, h = size * 1.55f + 20,
 	            x = std::clamp(cx - w * .5f, HudMargin, 1280 - HudMargin - w), y = bottom - h - 14 - 3 * pulse;
-	Plate(ui, {x, y, w, h}, p.locked ? Cream : Yellow, 3, 4);
+	// 押した直後は札が白く光り、まわりに光の点線が飛ぶ
+	const float f = std::clamp(p.flash, 0.f, 1.f);
+	if (f > 0) {
+		const float mx = x + w * .5f, my = y + h * .5f, spread = 1 - f;
+		ui.Halo(mx, my, w * (.7f + .5f * spread), {1, .95f, .5f, .6f * f});
+		for (int i = 0; i < 10; ++i) {
+			const float a = float(i) * .6283185f + .3f, inner = .55f + .35f * spread, outer = inner + .22f;
+			for (int s = 0; s < 6; ++s) {
+				const float t = inner + (outer - inner) * float(s) / 5;
+				ui.Fill(
+				    {mx + std::cos(a) * w * t - 2.5f, my + std::sin(a) * (h + 30) * t - 2.5f, 5, 5},
+				    {1, 1, 1, .9f * f});
+			}
+		}
+	}
+	const auto base = p.locked ? Cream : Yellow;
+	const auto lit = [&](float c) { return c + (1 - c) * f * .8f; };
+	Plate(ui, {x, y, w, h}, {lit(base.x), lit(base.y), lit(base.z), 1}, 3, 4);
 	const float tx = std::clamp(cx, x + 18, x + w - 18);
 	for (int i = 0; i < 12; ++i) {
 		const float k = float(i) / 12;
@@ -417,6 +479,22 @@ int UpdatePause(Canvas& ui, int& menu) {
 			chosen = i;
 	}
 	return chosen;
+}
+
+void PauseMark(Canvas& ui, bool timer) {
+	static const InputKey key{"keyboard_escape", "xbox_button_menu"};
+	constexpr float size = 36, radius = size * .5f, gap = 10, y = 28;
+	const float right = timer ? TimeDialCornerX - TimeDialOuter - 20 : 1280 - HudMargin;
+	const float chipX = right - size, cx = chipX - gap - radius, cy = y + radius;
+	// 丸い札: 影・墨の縁・クリーム色
+	ui.Dot(cx + 2, cy + 4, radius + 3, {0, 0, 0, .3f});
+	ui.Dot(cx, cy, radius + 3, Black);
+	ui.Dot(cx, cy, radius, Cream);
+	// 縦棒 2 本 (一時停止)
+	constexpr float barW = 6, barH = 18, barGap = 5;
+	for (const float side : {-1.f, 1.f})
+		ui.Rounded({cx + side * (barGap + barW) * .5f - barW * .5f, cy - barH * .5f, barW, barH}, Black, 2);
+	KeyChip(ui, key, chipX, y, size, UsingPad());
 }
 
 void Pause(Canvas& ui, const PauseView& view, int menu, float age) {
@@ -564,18 +642,26 @@ void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age
 		}
 	}
 	// 輪は短い線をつないで描く (丸の画像は縁がぼけて小さく見え、弧と縁がずれるので使わない)
-	auto stroke = [&](float from, float to, float rr, float w, Engine::Vector4 tint) {
+	// (cap が false なら始まりの端を、capEnd が false なら終わりの端を丸めない:
+	//  赤い終わりの区間の丸い端が、手前の緑の弧や 12 時の先の灰色へはみ出さないように)
+	auto stroke = [&](float from, float to, float rr, float w, Engine::Vector4 tint, bool cap = true,
+	                  bool capEnd = true) {
 		constexpr int segments = 96;
 		if (to <= from)
 			return;
 		float px = cx + std::sin(from) * rr, py = cy - std::cos(from) * rr;
-		ui.Dot(px, py, w * .5f, tint);
+		if (cap)
+			ui.Dot(px, py, w * .5f, tint);
 		const int count = std::max(1, int(std::ceil(float(segments) * (to - from) / full)));
 		for (int i = 1; i <= count; ++i) {
 			const float a = from + (to - from) * float(i) / float(count);
 			const float nx = cx + std::sin(a) * rr, ny = cy - std::cos(a) * rr;
 			ui.Line(px, py, nx, ny, w, tint);
-			ui.Dot(nx, ny, w * .5f, tint);
+			// (つなぎ目の丸も、丸めない端から線の太さの半分以内にあると端の先へはみ出すので描かない。
+			//  1 区切りは丸の半径より短い)
+			const bool nearStart = !cap && (a - from) * rr < w * .5f, nearEnd = !capEnd && (to - a) * rr < w * .5f;
+			if (!nearStart && !nearEnd)
+				ui.Dot(nx, ny, w * .5f, tint);
 			px = nx;
 			py = ny;
 		}
@@ -587,13 +673,15 @@ void TimeDial(Canvas& ui, float cx, float cy, float left, float total, float age
 	// 下地と残りの弧、外と内の墨の縁。終わりの zone 秒は、下地を薄い赤・残りの弧を赤にして、境目に墨の線を引く
 	const float zoneAt = total > 0 && zone > 0 ? full * (1 - Clamp01(zone / total)) : full, from = full * (1 - share);
 	stroke(0, zoneAt, radius, width, {.84f, .82f, .77f, 1});
-	stroke(zoneAt, full, radius, width, {.94f, .74f, .7f, 1});
+	stroke(zoneAt, full, radius, width, {.94f, .74f, .7f, 1}, false, false);
 	stroke(from, std::max(from, zoneAt), radius, width, color);
-	stroke(std::max(from, zoneAt), full, radius, width, {.86f, .22f, .18f, 1});
+	stroke(std::max(from, zoneAt), full, radius, width, {.86f, .22f, .18f, 1}, from >= zoneAt, false);
+	// 赤い区間の両端 (始まりと 12 時) に墨の線を引く
 	if (zoneAt < full)
-		ui.Line(
-		    cx + std::sin(zoneAt) * (inner - line), cy - std::cos(zoneAt) * (inner - line),
-		    cx + std::sin(zoneAt) * (outer + line), cy - std::cos(zoneAt) * (outer + line), 3.5f * scale, Black);
+		for (const float a : {zoneAt, full})
+			ui.Line(
+			    cx + std::sin(a) * (inner - line), cy - std::cos(a) * (inner - line), cx + std::sin(a) * (outer + line),
+			    cy - std::cos(a) * (outer + line), 3.5f * scale, Black);
 	stroke(0, full, outer + line * .5f, line, Black);
 	stroke(0, full, inner - line * .5f, line, Black);
 	// 残り 1 分: 円の下に「のこり1分！」の札を少しの間出す (出入りは大きさで見せる)

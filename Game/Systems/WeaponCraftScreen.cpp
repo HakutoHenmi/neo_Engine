@@ -1327,6 +1327,9 @@ void ChronoSystem::DrawWeaponCraft(GameContext& ctx) {
 	if (c.step == 1)
 		return;
 	DrawWeaponCraftButtons(ui, weapon);
+	// (ポーズ中は、一番上の重ね順をポーズメニューに譲る)
+	if (ctx.paused)
+		return;
 	// 選んでいる升の拡大は、一番上に重ねる。その上に cm が残っている確認の窓
 	{
 		UI::Coach::OnTop top(ctx.renderer);

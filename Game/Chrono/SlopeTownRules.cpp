@@ -261,6 +261,15 @@ const SlopeTownData& SlopeData() {
 			for (const auto& p : rides.value("hydrant", nlohmann::json::array()))
 				out.hydrants.push_back(point(p));
 		}
+		// 武器づくりへの門 ({"size": 倍率, "spots": [{"at": [x, z], "alongX": bool}, ...]}、m)
+		if (json.contains("exitGates")) {
+			const auto& gates = json.at("exitGates");
+			out.gateSize = gates.at("size").get<float>();
+			if (out.gateSize <= 0)
+				throw std::runtime_error(std::string(file) + ": exitGates size must be positive");
+			for (const auto& s : gates.at("spots"))
+				out.gates.push_back({point(s.at("at")), s.value("alongX", false)});
+		}
 		// 回って歩く物は {id: [輪の半径 (m), 速さ (m/秒), 回る割合, 正面が +z なら 1]}
 		for (const auto& w : Data::Require(json, "wander", file).items()) {
 			auto a = Data::ReadArray<float, 4>(w.value(), file);

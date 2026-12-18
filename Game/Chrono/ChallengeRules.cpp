@@ -28,7 +28,6 @@ const std::vector<ChallengeInfo>& Challenges() {
 			info.name = c.at("name").get<std::string>();
 			info.tagline = c.value("tagline", std::string());
 			info.goal = c.at("goal").get<std::string>();
-			info.recommend = c.value("recommend", std::vector<std::string>{});
 			out[size_t(index)] = std::move(info);
 			seen[size_t(index)] = true;
 		}
@@ -184,13 +183,13 @@ const PilePlan& ChallengePilePlan(int count) {
 		height = s.Height();
 		plan.shells.push_back(s);
 	}
-	// 月へ伸びる塔: 残りの積み木 (月にとどく数まで) を 2 x 2 の段にする。一番下の段の 2 個ぶんの幅は、てっぺんの積み木 1 個の幅。
+	// 月へ伸びる塔: 残りの積み木 (月にとどく数まで) を 1 個ずつ真上へ積む。一番下の積み木は、山のてっぺんの積み木と同じ大きさ。
 	// 段ごとの倍率は、塔のてっぺんが、こわした数で決まる高さ (地球がまるく見える高さから月まで、数に合わせて対数で伸びる) になるように選ぶ
 	if (count > ChallengePileSpireFrom && used < std::min(count, ChallengePileMoonCount)) {
 		auto& sp = plan.spire;
 		sp.blocks = std::min(count, ChallengePileMoonCount) - used;
 		sp.base = height;
-		sp.size = size * .5f;
+		sp.size = size;
 		sp.moon = count >= ChallengePileMoonCount;
 		const float from = height * ChallengePileBlockCm / 100,
 		            f = std::clamp(float(sp.blocks) / float(ChallengePileMoonCount - used), 0.f, 1.f),

@@ -57,7 +57,8 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	// (強化の大きさで、弾の半径がそのまま大きくなる)
 	const float grow = CraftSize(w.points[1], w.caps[1], w.special);
 	const float radius = unit * FuseRadius * BattleItemScale(unit, w.items[0].radius) * grow *
-	                     (1 + FuseHeavyGrow * float(L(FuseTrait::Heavy)));
+	                     (1 + FuseHeavyGrow * float(L(FuseTrait::Heavy))) *
+	                     (1 + FuseReturnGrow * float(std::max(0, L(FuseTrait::Return) - 1)));
 	const V dir = Forward(yaw, 0);
 	BattleShot s;
 	s.fused = true;
@@ -86,10 +87,18 @@ BattleShot ChronoSystem::MakeFusedShot(float yaw) const {
 	}
 	s.damage = BattleThrowDamage * ChallengePowerNow() * power * (1 + FuseDamageHeavy * float(L(FuseTrait::Heavy)));
 	s.hits = 1 + FusePierceHits * L(FuseTrait::Pierce) + L(FuseTrait::Heavy);
+	// (転がる弾は倒しながら進み、戻る弾は当たっても消えずに往復する)
+	if (roll)
+		s.hits += std::max(0, FuseRollHits(w.lv) - 1);
+	if (L(FuseTrait::Return) > 0) {
+		s.hits = std::max(s.hits, FuseReturnHits);
+		s.trips = L(FuseTrait::Return) - 1;
+	}
 	s.bounces = FuseBounces * L(FuseTrait::Bounce);
 	s.chain = FuseChainHops * L(FuseTrait::Chain);
 	s.life = FuseLife + FuseFloatLife * float(L(FuseTrait::Float)) + FuseBounceLife * float(L(FuseTrait::Bounce)) +
-	         FuseReturnLife * float(L(FuseTrait::Return)) + (roll ? 1.f : 0.f);
+	         FuseReturnLife * float(L(FuseTrait::Return)) + (roll ? 1.f : 0.f) +
+	         FuseRollLife * float(std::max(0, L(FuseTrait::Roll) - 1));
 	s.push = 3 * (1 + float(L(FuseTrait::Heavy)));
 	s.baseRadius = radius;
 	// 雪だるま: 積み木に当たっても消えずに転がり続け (壁に当たるか、残る秒が切れると崩れる)、長く残る
@@ -702,6 +711,7 @@ void ChronoSystem::BurstFusedShot(GameContext& ctx, BattleShot& s, bool landed) 
 				break;
 			BattleShot c = s;
 			c.split = true;
+			c.trips = 0;
 			c.lv[size_t(FuseTrait::Split)] = 0;
 			c.radius *= FuseSplitScale;
 			c.size *= FuseSplitScale;
@@ -738,15 +748,60 @@ void ChronoSystem::ShakeAround(GameContext& ctx, const BattleTarget& target, flo
 	}
 }
 // ひび: 当たった積み木とそのまわりの積み木にひびを入れる (ひびの間は、受ける当たりが ChallengeFragileTake 倍で、硬さを無視する)
-void ChronoSystem::CrackAround(GameContext& ctx, const BattleTarget& target) {
+// 重ねたひび (レベル 2 から) は、当てた所から隣の積み木へ走って割っていく (TickCrackRuns)
+void ChronoSystem::CrackAround(GameContext& ctx, const BattleTarget& target, int level) {
 	BattleImpact i;
 	i.action = BattleAction::Throw;
 	i.effect = ImpactEffect::Weaken;
 	i.at = target.at;
-	i.reach = target.radius + battle_.unit * FuseCrackReach;
+	i.reach = target.radius + battle_.unit * FuseCrackReach * (1 + FuseCrackGrow * float(level - 1));
 	i.seconds = BattleWeakTime;
 	if (EmitBattleImpact(ctx, i) > 0)
 		battle_.pops.push_back({target.at + V{0, target.radius, 0}, "ピシッ", 0, {.85f, .9f, 1, 1}});
+}
+
+// 走るひび: 少しずつ間を空けて、今の所から一番近い積み木を割り、その先へ進む (割る数は決まっているので、広がり続けない)
+void ChronoSystem::TickCrackRuns(GameContext& ctx, float dt) {
+	auto& b = battle_;
+	const float unit = b.unit;
+	std::vector<int> close;
+	for (size_t n = 0; n < b.crackRuns.size(); ++n) {
+		auto& run = b.crackRuns[n];
+		run.wait -= dt;
+		if (run.wait > 0)
+			continue;
+		run.wait = FuseCrackRunGap;
+		const float reach = unit * FuseCrackRunReach;
+		const auto& targets = CollectBattleTargets();
+		BattleTargetsNear(run.at.x - reach, run.at.z - reach, run.at.x + reach, run.at.z + reach, close);
+		const BattleTarget* next = nullptr;
+		float best = 1e9f;
+		for (int index : close) {
+			const auto& t = targets[size_t(index)];
+			const size_t k = size_t(t.id - ChallengeBlockIdBase);
+			const float d = Length(t.at - run.at);
+			if (k < b.blocks.size() && b.blocks[k].alive && d < best && d < reach + t.radius) {
+				best = d;
+				next = &t;
+			}
+		}
+		if (!next) {
+			run.left = 0;
+			continue;
+		}
+		const BattleTarget hit = *next;
+		// (ひびの走った跡を、白い光の点でつなぐ)
+		for (int k = 0; k < 4; ++k)
+			b.fx.push_back({Lerp(run.at, hit.at, float(k) / 3), unit * .22f, 0, .3f, {.9f, .96f, 1, .95f}});
+		auto& blk = b.blocks[size_t(hit.id - ChallengeBlockIdBase)];
+		blk.fragile = std::max(blk.fragile, BattleWeakTime);
+		DamageBlock(ctx, blk, run.damage, V{}, true);
+		run.at = hit.at;
+		--run.left;
+	}
+	b.crackRuns.erase(
+	    std::remove_if(b.crackRuns.begin(), b.crackRuns.end(), [](const CrackRun& r) { return r.left <= 0; }),
+	    b.crackRuns.end());
 }
 
 // 弾が終わる: 爆発・分裂。雪だるまは崩れて、くっつけた積み木をまわりへ飛ばす (大きいほど広く強く当たる)
@@ -863,20 +918,44 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 			steer(target.at - s.at, FuseHomingTurn * float(L(FuseTrait::Homing)));
 	}
 	// 戻ってくる: 体から FuseReturnReach 離れたら (遅い弾は時間の 7 割を過ぎたら) 体へ戻る (戻ったら消える。行きに当てた相手にもまた当たれる)
-	if (L(FuseTrait::Return) > 0 && !stays && !s.returning &&
-	    (Length(V{s.at.x - body.at.x, 0, s.at.z - body.at.z}) > unit * FuseReturnReach || s.age > s.life * .7f)) {
+	// (何かに当たって当たれる数が無くなったときと、壁に当たったときも、消えずに戻り始める)
+	const bool comesBack = L(FuseTrait::Return) > 0 && !stays && !falls && !s.aerial;
+	auto turnBack = [&] {
 		s.returning = true;
+		s.curve = 0;
 		s.hit.clear();
-		s.hits = std::max(s.hits, 1);
-	}
+		s.hits = std::max(s.hits, FuseReturnHits);
+	};
+	if (L(FuseTrait::Return) > 0 && !stays && !s.returning &&
+	    (Length(V{s.at.x - body.at.x, 0, s.at.z - body.at.z}) >
+	         unit * (FuseReturnReach + FuseReturnReachStep * float(L(FuseTrait::Return) - 1)) ||
+	     s.age > s.life * .7f))
+		turnBack();
 	if (s.returning) {
 		V to = body.at - s.at;
 		to.y = 0;
 		if (Length(to) < R * 1.2f) {
-			s.age = 99;
-			return;
-		}
-		steer(to, 8);
+			if (s.trips <= 0) {
+				s.age = 99;
+				return;
+			}
+			// 重ねた戻る: 体まで戻ったら、今の体の向きへもう一度飛んでいく
+			--s.trips;
+			s.returning = false;
+			s.age = 0;
+			s.hit.clear();
+			s.hits = std::max(s.hits, FuseReturnHits);
+			flat = Forward(FusedAimYaw(), 0) * speed;
+			s.velocity = {flat.x, s.velocity.y, flat.z};
+		} else
+			steer(to, 8);
+	}
+	// 重ねた転がる: 転がるほど速くなる
+	if (s.rolling && L(FuseTrait::Roll) > 1 && speed > .01f && speed < unit * FuseSpeed * FuseRollRushMax) {
+		const float rush = std::exp(FuseRollRush * float(L(FuseTrait::Roll) - 1) * dt);
+		s.velocity = {s.velocity.x * rush, s.velocity.y, s.velocity.z * rush};
+		flat = {s.velocity.x, 0, s.velocity.z};
+		speed *= rush;
 	}
 	// 上下: 転がる・浮く・放物線 (衛星と罠は動きを上で決めた)
 	if (stays || s.aerial) {
@@ -937,6 +1016,9 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 					s.velocity = s.velocity - side * (2 * into);
 					s.hit.clear();
 				}
+			} else if (comesBack) {
+				s.at = hit;
+				turnBack();
 			} else {
 				s.at = hit;
 				EndFusedShot(ctx, s);
@@ -1022,7 +1104,9 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 					s.velocity = s.velocity - n * (2 * into);
 					s.hit.clear();
 				}
-			} else {
+			} else if (comesBack)
+				turnBack();
+			else {
 				EndFusedShot(ctx, s);
 				return;
 			}
@@ -1091,7 +1175,7 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 				if (L(FuseTrait::Stun) > 0)
 					ShakeAround(ctx, t, s.damage * FuseShakeShare, L(FuseTrait::Stun));
 				if (L(FuseTrait::Weaken) > 0)
-					CrackAround(ctx, t);
+					CrackAround(ctx, t, L(FuseTrait::Weaken));
 				if (L(FuseTrait::Burn) > 0)
 					extra(
 					    ImpactEffect::Burn, BattleBurnTime, BattleBurnDps * s.power * float(L(FuseTrait::Burn)),
@@ -1112,6 +1196,9 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 					}
 				}
 			}
+			// 重ねたひび: 当てた所から隣の積み木へ走る (1 回の当たりで 1 本)
+			if (const int run = FuseCrackRun(L(FuseTrait::Weaken)); run > 0)
+				b.crackRuns.push_back({touched.front().at, run, FuseCrackRunGap, s.damage});
 			b.fx.push_back({s.at, reach * 1.4f, 0, .18f, {1, .85f, .4f, .8f}});
 			s.hitCool = .08f;
 			// (雪だるまは当たっても消えず、跳び移る・跳ねるもしない: 転がり続けて、触れた積み木を巻き込む)
@@ -1133,7 +1220,11 @@ void ChronoSystem::TickFusedShot(GameContext& ctx, BattleShot& s, float dt) {
 					away = Length(away) > .01f ? Unit(away) : V{0, 0, 1};
 					s.velocity = V{away.x * speed, flying || s.rolling ? 0.f : unit * 6, away.z * speed};
 				}
-				if (s.hits <= 0) {
+				if (s.hits <= 0 && comesBack) {
+					// (行きで当たりきったら戻り始める。帰りで当たりきったら、もう当たらずに戻る)
+					if (!s.returning)
+						turnBack();
+				} else if (s.hits <= 0) {
 					EndFusedShot(ctx, s);
 					return;
 				}

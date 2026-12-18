@@ -284,6 +284,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClCompile Include="Game\Components\CoreComponents.cpp" />
     <ClCompile Include="Game\Data\Collection.cpp" />
     <ClCompile Include="Game\Data\GameConfig.cpp" />
+    <ClCompile Include="Game\Data\PlayerOptions.cpp" />
     <ClCompile Include="Game\Data\GameData.cpp" />
     <ClCompile Include="Game\Data\SlimeTuning.cpp" />
     <ClCompile Include="Game\Editor\EditorCommandTypes.cpp" />
@@ -302,6 +303,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClCompile Include="Game\UI\CollectionUI.cpp" />
     <ClCompile Include="Game\UI\CreditsUI.cpp" />
     <ClCompile Include="Game\UI\GraphicsUI.cpp" />
+    <ClCompile Include="Game\UI\OptionsUI.cpp" />
     <ClCompile Include="Game\UI\LoadingUI.cpp" />
     <ClCompile Include="Game\UI\SceneMusic.cpp" />
     <ClCompile Include="Game\UI\UISound.cpp" />
@@ -355,6 +357,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClInclude Include="Game\Components\RenderComponents.h" />
     <ClInclude Include="Game\Components\UIComponents.h" />
     <ClInclude Include="Game\Data\GameConfig.h" />
+    <ClInclude Include="Game\Data\PlayerOptions.h" />
     <ClInclude Include="Game\Data\GameData.h" />
     <ClInclude Include="Game\Data\SlimeTuning.h" />
     <ClInclude Include="Game\Editor\SlimeTuningUI.h" />
@@ -428,6 +431,7 @@ exit /b %ERRORLEVEL%</Command>
     <ClInclude Include="Game\UI\ScaleUI.h" />
     <ClInclude Include="Game\UI\CoachUI.h" />
     <ClInclude Include="Game\UI\GraphicsUI.h" />
+    <ClInclude Include="Game\UI\OptionsUI.h" />
     <ClInclude Include="Game\UI\LoadingUI.h" />
     <ClInclude Include="Game\UI\SceneMusic.h" />
     <ClInclude Include="Game\UI\UISound.h" />

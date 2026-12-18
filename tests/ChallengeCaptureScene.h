@@ -19,6 +19,10 @@ class ChallengeCaptureScene final : public Game::GameScene {
 	int frameSecond_ = -1, frameCount_ = 0;
 	float frameSum_ = 0, frameMax_ = 0;
 	std::string frameLog_;
+	// (--challenge-capture-floor で、0.5 秒ごとに体の床の高さと流体の粒子の低い所の高さを tests/out/challenge-floor.txt に書く。
+	//  形の粒子が体と一緒にくぼみへ下りるかの確認)
+	int floorTick_ = -1;
+	std::string floorLog_;
 	void Capture(const wchar_t* path);
 
 public:

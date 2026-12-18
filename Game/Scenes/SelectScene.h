@@ -37,6 +37,10 @@ private:
 	void PreloadStageMusic(int stage);
 	// 部屋の始め方を選ぶ札 (チュートリアルあり / なし): 入力と描画
 	void UpdateStartChoice();
+	// ステージを選び直す (音を鳴らす。もう選んでいれば何もしない)
+	void Select(int stage);
+	// マウスが動いたか (止まっているマウスが、キーやコントローラーの選択を上書きしないように)
+	void TrackMouse(const UI::Canvas& ui);
 	void DrawStartChoice(UI::Canvas&);
 
 	// ウィンドウ・描画のエンジン側オブジェクト
@@ -57,6 +61,10 @@ private:
 	float choiceAge_ = 0;
 	int choiceShown_ = -1;
 	bool startChosen_ = false;
+	// 前のフレームのマウスの位置 (負ならまだ無い)・今のフレームで動いたか・始め方の札の「もどる」の案内の場所 (クリックできる)
+	float mouseX_ = -1, mouseY_ = -1;
+	bool mouseMoved_ = false;
+	UI::Rect startBack_{};
 	std::chrono::steady_clock::time_point lastTime_{};
 };
 
