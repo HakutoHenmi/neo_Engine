@@ -32,6 +32,19 @@ UI::Rect BarOf(const S::StageView& stage) {
 	const float x = S::TapeX(stage.startCm);
 	return {x, kBarTop, S::TapeX(stage.lastCm) - x, kBarHeight};
 }
+// マウスが指しているステージ (帯か、その上に並べた物の写真。どちらでもなければ -1)。重なる所は、上に描く後ろの番号の物を先に見る
+int StageAt(const UI::Canvas& ui, const std::vector<S::StageView>& stages) {
+	for (int i = int(stages.size()) - 1; i >= 0; --i) {
+		if (ui.Hover(BarOf(stages[size_t(i)])))
+			return i;
+		for (const auto& prop : PropsOf(i)) {
+			const float w = prop.height * prop.sprite->aspect;
+			if (ui.Hover({prop.cx - w * .5f, kBarTop - prop.height, w, prop.height}))
+				return i;
+		}
+	}
+	return -1;
+}
 // 部屋の始め方の札 (0 チュートリアルあり・1 なし) の場所と、開いてから入力を受けるまでの秒
 UI::Rect StartCard(int i) {
 	return {640 - 440 + float(i) * 460, 262, 420, 262};
@@ -136,6 +149,21 @@ void SelectScene::Confirm() {
 	Leave();
 }
 
+void SelectScene::Select(int stage) {
+	if (stage == selected_)
+		return;
+	selected_ = stage;
+	UI::PlayUISound(UI::UISound::Move);
+}
+
+void SelectScene::TrackMouse(const UI::Canvas& ui) {
+	const auto pointer = ui.Pointer();
+	mouseMoved_ =
+	    !UI::UsingPad() && mouseX_ >= 0 && std::abs(pointer[0] - mouseX_) + std::abs(pointer[1] - mouseY_) > .5f;
+	mouseX_ = pointer[0];
+	mouseY_ = pointer[1];
+}
+
 void SelectScene::Leave() {
 	UI::PlayUISound(UI::UISound::Confirm);
 	Engine::Input::GetInstance()->LatchPad();
@@ -149,7 +177,7 @@ void SelectScene::UpdateStartChoice() {
 	if (startAge_ < kStartInputDelay)
 		return;
 	UI::Canvas ui(renderer_);
-	if (UI::BackPressed()) {
+	if (UI::BackPressed() || ui.MouseClick(startBack_)) {
 		startChoice_ = -1;
 		Engine::Input::GetInstance()->LatchPad();
 		return;
@@ -170,7 +198,7 @@ void SelectScene::UpdateStartChoice() {
 		Leave();
 	};
 	for (int i = 0; i < 2; ++i) {
-		if (!UI::UsingPad() && ui.Hover(StartCard(i)) && startChoice_ != i) {
+		if (mouseMoved_ && ui.Hover(StartCard(i)) && startChoice_ != i) {
 			startChoice_ = i;
 			UI::PlayUISound(UI::UISound::Move);
 		}
@@ -223,11 +251,12 @@ void SelectScene::Update() {
 		return;
 	}
 #endif
+	UI::Canvas ui(renderer_);
+	TrackMouse(ui);
 	if (startChoice_ >= 0) {
 		UpdateStartChoice();
 		return;
 	}
-	UI::Canvas ui(renderer_);
 	if (UI::BackPressed() || ui.MouseClick(kBack)) {
 		Engine::SceneManager::GetInstance()->RequestInstantChange("Title");
 		return;
@@ -242,19 +271,19 @@ void SelectScene::Update() {
 	                    UI::PadPressed(XINPUT_GAMEPAD_DPAD_LEFT | Engine::Input::kPadLsLeft)
 	                ? 1
 	                : 0);
-	if (step) {
-		selected_ = (selected_ + step + count) % count;
-		UI::PlayUISound(UI::UISound::Move);
-	}
-	// 帯のクリック: 選んでいない帯は選ぶだけ、選んでいる帯は出発
-	for (int i = 0; i < count; ++i)
-		if (ui.MouseClick(BarOf(stages_[size_t(i)]))) {
-			if (i == selected_)
-				Confirm();
-			else
-				selected_ = i;
+	if (step)
+		Select((selected_ + step + count) % count);
+	// マウス: ステージの帯か物に乗せて選び、押して決める (始め方の札・タイトル・設定と同じ)
+	const int pointed = StageAt(ui, stages_);
+	if (pointed >= 0) {
+		const bool click = ui.MouseClick({0, 0, 1280, 720});
+		if (mouseMoved_ || click)
+			Select(pointed);
+		if (click) {
+			Confirm();
 			return;
 		}
+	}
 	if (UI::Pressed(DIK_RETURN) || UI::PadPressed(XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_A) || ui.MouseClick(kDeploy))
 		Confirm();
 }
@@ -418,7 +447,9 @@ void SelectScene::DrawStartChoice(UI::Canvas&) {
 		float x = 640 - 270;
 		x = S::Hint(ui, "keyboard_enter", "xbox_button_a", UI::Str("select.startGo"), x, 590, S::White) + 40;
 		x = S::Hint(ui, "keyboard_arrows_horizontal", "xbox_dpad", UI::Str("select.startPick"), x, 590, S::White) + 40;
-		S::Hint(ui, "keyboard_escape", "xbox_button_b", UI::Str("select.startBack"), x, 590, S::White);
+		const float end =
+		    S::Hint(ui, "keyboard_escape", "xbox_button_b", UI::Str("select.startBack"), x, 590, S::White);
+		startBack_ = {x, 586, end - x, 40};
 	}
 }
 // エディタ用 (この画面では追加の項目なし)

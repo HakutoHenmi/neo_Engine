@@ -1,6 +1,7 @@
 // GameControls.cpp
 // キーボード・マウスとコントローラーの入力を、移動と視点の量にまとめる。
 #include "GameControls.h"
+#include "../Data/PlayerOptions.h"
 
 namespace Game::Controls {
 
@@ -32,6 +33,14 @@ void Look(float dt, float& yaw, float& pitch) {
 	float rx = input->PadRX(), ry = input->PadRY();
 	yaw = rx * std::abs(rx) * 3.2f * dt;
 	pitch = -ry * std::abs(ry) * 2.0f * dt;
+	// 設定: カメラの速さと、コントローラーの上下反転
+	const auto& options = Data::Options();
+	yaw *= options.camera;
+	pitch *= options.invertY ? -options.camera : options.camera;
+}
+
+float MouseLook() {
+	return .0025f * Data::Options().camera;
 }
 
 } // namespace Game::Controls

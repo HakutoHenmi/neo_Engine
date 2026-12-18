@@ -911,6 +911,10 @@ void SlimeLifeValidationScene::Update() {
 		UpdateRoomSizes();
 		return;
 	}
+	if (wcsstr(GetCommandLineW(), L"--slime-life-slope-gates")) {
+		UpdateSlopeGates();
+		return;
+	}
 	if (wcsstr(GetCommandLineW(), L"--slime-life-slope-rings")) {
 		UpdateSlopeRings();
 		return;

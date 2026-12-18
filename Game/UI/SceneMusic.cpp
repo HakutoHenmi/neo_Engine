@@ -1,6 +1,7 @@
 // SceneMusic.cpp
 // シーンの BGM の読み込みと再生。
 #include "SceneMusic.h"
+#include "../Data/PlayerOptions.h"
 
 namespace Game::Music {
 
@@ -30,6 +31,8 @@ void Preload(Track track) {
 }
 
 void Play(Track track) {
+	// 保存した音量を反映してから鳴らす (どのシーンも最初にここを通る)
+	Data::ApplyOptions();
 	if (auto* audio = Engine::Audio::GetInstance())
 		audio->PlayBGM(Path(track), Tracks()[size_t(track)].volume);
 }

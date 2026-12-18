@@ -41,13 +41,17 @@ public:
 private:
 	// クレジット画面を開いているかと、表示中のページ
 	bool creditsOpen_ = false;
+	// 設定画面を開いているか・選んでいる行・保存に失敗したか
+	bool optionsOpen_ = false;
+	int optionsRow_ = 0;
+	bool optionsSaveFailed_ = false;
 	int creditsPage_ = 0;
 	// ずかんを開いているかと、その状態
 	bool collectionOpen_ = false;
 	UI::CollectionState collection_;
 	// 経過時間・登場の経過時間・出発の経過時間 (負なら出発前)
 	float totalTime_ = 0.0f, intro_ = 0.0f, leaving_ = -1.0f;
-	// 選んでいる項目 (0: はじめる / 1: ずかん / 2: クレジット / 3: やめる) と、前フレームのマウスの位置
+	// 選んでいる項目 (0: はじめる / 1: ずかん / 2: 設定 / 3: クレジット / 4: やめる) と、前フレームのマウスの位置
 	int menu_ = 0;
 	float pointerX_ = 0.0f, pointerY_ = 0.0f;
 	bool pointerReady_ = false;

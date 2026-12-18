@@ -162,6 +162,11 @@ struct SlopeBorder {
 	float height = 0, thick = 0, step = 1, post = 0;
 	std::string color, cap;
 };
+// 武器づくりへの門の置き場所: 口のまん中 (y は使わない) と、くぐる向きが x か (false なら z)
+struct SlopeGateSpot {
+	Vec at{};
+	bool alongX = false;
+};
 // slope_town.json と地形のファイルから読んだ坂の町のデータ全体
 struct SlopeTownData {
 	float unit = 6, cell = 6, halfX = 0, halfZ = 0, outside = 0;
@@ -194,6 +199,9 @@ struct SlopeTownData {
 	std::vector<SlopeWander> wanders;
 	// 町の乗り物の輪の場所 (おみこし・こま)。近くの平らな所へ寄せて置く
 	std::vector<Vec> mikoshi, koma, hydrants;
+	// 武器づくりへの門 (置き場所と、部屋の門に対する大きさの倍率)
+	std::vector<SlopeGateSpot> gates;
+	float gateSize = 1;
 	const SlopeWander* Wander(const std::string& id) const;
 	const SlopeMotion* Motion(const std::string& id) const;
 	const SlopeSet& Set(const std::string& name) const;

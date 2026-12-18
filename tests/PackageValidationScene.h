@@ -4,6 +4,8 @@
 #include "../Game/Scenes/GameScene.h"
 #include "../Game/UI/CreditsUI.h"
 #include "../Game/UI/GraphicsUI.h"
+#include "../Game/UI/OptionsUI.h"
+#include "../Game/Data/PlayerOptions.h"
 #include "../Game/Chrono/InkRules.h"
 #include "../externals/DirectXTex/DirectXTex.h"
 #include <filesystem>

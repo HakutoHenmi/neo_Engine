@@ -42,6 +42,8 @@ struct DevourStage {
 	std::string id, name, map, music = "Battle";
 	float time = 240, start = 5, itemTime = 15, half = 0, smallFood = 0, growth = 1;
 	std::vector<float> goals, gates;
+	// 始まりの札に出すおすすめの物 (collection.json の id。そのステージに置いてある物)
+	std::vector<std::string> recommend;
 	// 変形武器の強化の上限の点 (弾数・威力・連射。Chrono/WeaponCraftRules.h の CraftCaps)
 	std::array<int, 3> craftMax{215, 215, 215};
 	LifeMorphItem item = LifeMorphItem::None;

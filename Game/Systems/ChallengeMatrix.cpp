@@ -42,6 +42,7 @@ void ChronoSystem::StartMatrixTrial() {
 	BuildChallenge();
 	b.placed.clear();
 	b.shots.clear();
+	b.crackRuns.clear();
 	b.fx.clear();
 	b.pops.clear();
 	b.impactMemo.clear();
@@ -52,7 +53,6 @@ void ChronoSystem::StartMatrixTrial() {
 	b.toolLeft = 0;
 	b.cooldown = 0;
 	b.guard = b.regen = b.fluff = b.heavy = b.timeStop = 0;
-	b.score = 0;
 	b.combo = 0;
 	b.comboClock = 0;
 	b.time = kBaseTime;
@@ -121,7 +121,6 @@ void ChronoSystem::TickChallengeMatrix(GameContext& ctx, float dt, V& input) {
 	const bool done = m.used && m.clock >= TrialLength(sc.kind, action);
 	if (!done || !row)
 		return;
-	row->score = b.score;
 	row->time = b.time - kBaseTime;
 	row->a = b.broken[0] + b.broken[1] + b.broken[2];
 	row->c = b.broken[1] + b.broken[2];
@@ -149,7 +148,7 @@ void ChronoSystem::WriteChallengeMatrix() const {
 	const auto& m = battle_.matrix;
 	std::filesystem::create_directories("tests/out");
 	std::ofstream out("tests/out/challenge-matrix.txt");
-	out << "scenario\taction\tname\tverdict\tscore\ta\tb\tc\ttime\tself\n";
+	out << "scenario\taction\tname\tverdict\ta\tb\tc\ttime\tself\n";
 	// 何もしない 1 回 (場面ごと)
 	std::vector<const MatrixResult*> base(std::size(kScenarios), nullptr);
 	for (const auto& r : m.results)
@@ -180,7 +179,7 @@ void ChronoSystem::WriteChallengeMatrix() const {
 			verdict = "なし";
 		out << sc.name << '\t' << (r.action < 0 ? "(none)" : kKeys[r.action]) << '\t'
 		    << (r.action < 0 ? "何もしない" : BattleActionName(BattleAction(r.action))) << '\t' << verdict << '\t'
-		    << r.score << '\t' << r.a << '\t' << r.b << '\t' << r.c << '\t' << r.time << '\t' << r.self << '\n';
+		    << r.a << '\t' << r.b << '\t' << r.c << '\t' << r.time << '\t' << r.self << '\n';
 		if (r.action >= 0) {
 			auto& bst = best[size_t(r.action)];
 			if (level > bst)

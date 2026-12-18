@@ -9,6 +9,45 @@ float DevourMassToCover(float radius) {
 	return LifeStartMass * scale * scale;
 }
 
+bool DevourTrappedAmongFeet(const std::vector<Vec>& feet, float x, float z, float reach) {
+	if (feet.size() < 3)
+		return false;
+	// 丸の中心を囲む凸の多角形 (上から見て反時計回り。Andrew の方法)
+	std::vector<Vec> points = feet;
+	std::sort(points.begin(), points.end(), [](const Vec& a, const Vec& b) {
+		return a.x < b.x || (a.x == b.x && a.z < b.z);
+	});
+	const auto cross = [](const Vec& o, const Vec& a, const Vec& b) {
+		return (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+	};
+	std::vector<Vec> hull(points.size() * 2);
+	size_t k = 0;
+	for (size_t i = 0; i < points.size(); ++i) {
+		while (k >= 2 && cross(hull[k - 2], hull[k - 1], points[i]) <= 0)
+			--k;
+		hull[k++] = points[i];
+	}
+	for (size_t i = points.size() - 1, lower = k + 1; i-- > 0;) {
+		while (k >= lower && cross(hull[k - 2], hull[k - 1], points[i]) <= 0)
+			--k;
+		hull[k++] = points[i];
+	}
+	hull.resize(k - 1);
+	if (hull.size() < 3)
+		return false;
+	// 多角形の中にいるか・一番広いすき間 (となりの丸の縁と縁の間)
+	const Vec at{x, 0, z};
+	float widest = 0;
+	for (size_t i = 0; i < hull.size(); ++i) {
+		const Vec& a = hull[i];
+		const Vec& b = hull[(i + 1) % hull.size()];
+		if (cross(a, b, at) < 0)
+			return false;
+		widest = std::max(widest, std::hypot(b.x - a.x, b.z - a.z) - a.y - b.y);
+	}
+	return widest < reach * 2;
+}
+
 float DevourReward(float radius) {
 	float k = radius / DevourStartRadius;
 	return DevourGrowth * k * k;

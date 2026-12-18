@@ -57,4 +57,6 @@ void Move(float& x, float& y);
 
 // 右スティックによるこのフレームのカメラの回転量 (ラジアン。ヨーは右が +、ピッチは下が +)
 void Look(float dt, float& yaw, float& pitch);
+// マウスの 1 目盛りで回る角度 (設定のカメラの速さを掛けたもの)
+float MouseLook();
 } // namespace Game::Controls

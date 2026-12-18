@@ -25,6 +25,8 @@ struct GameContext {
 	Engine::EventSystem* eventSystem = nullptr; // スクリプト間のイベント通知
 	// PLAY 中か
 	bool isPlaying = false;
+	// ポーズ中の描画か (世界は止めたまま描き、操作の案内などの UI は出さない)
+	bool paused = false;
 	entt::registry* pendingSpawns = nullptr; // 生成を後から反映するためのレジストリ (現在は未使用)
 
 	// エディタの Game ビューに表示しているときの座標補正 (マウス座標の上書き・ビューの位置と大きさ)

@@ -14,14 +14,15 @@ JSON を書き換えて起動し直すだけで反映され、コードを直す
 | `game.json` | 最初のシーン、本編のシーンファイル、予備のシーン、ログのファイル名、コマンドライン引数とシーンの対応 | [`Game/Data/GameConfig.h`](../Game/Data/GameConfig.h), [`Game/main.cpp`](../Game/main.cpp) |
 | `city_stage.json` | 街の床の配置、門の体力、敵 8 種の能力と名前、8 段階の題名・目標・出現位置 | [`Game/Chrono/CityStageRules.h`](../Game/Chrono/CityStageRules.h) |
 | `room_stage.json` | 部屋 (ステージ 1) の家具・1 つずつ置く小物・転がったみかん・床の間の置物・明かり ([ExternalDataReview.md](ExternalDataReview.md)) | [`Game/Chrono/RoomStageData.h`](../Game/Chrono/RoomStageData.h) |
-| `roguelite.json` | 強化カード 18 枚、系統と相乗効果、経験値の曲線、希少度ごとの出やすさ | [`Game/Chrono/RogueliteRules.h`](../Game/Chrono/RogueliteRules.h) |
 | `ui_text.json` | タイトル・セレクト・結果・ポーズ・グラフィック設定・強化画面の文字 | [`Game/UI/GameUI.h`](../Game/UI/GameUI.h) の `UI::Str("区切り.項目")` |
 | `loading.json` | ロード画面のチュートリアル 6 ページ、読み込み中の文、起動画面の説明文 | [`Game/UI/LoadingUI.h`](../Game/UI/LoadingUI.h) |
+| `collection.json` | 図鑑と物の一覧。`action` が武器づくりの性質のもと | [`Game/Data/Collection.h`](../Game/Data/Collection.h), [`Game/Chrono/WeaponCraftRules.cpp`](../Game/Chrono/WeaponCraftRules.cpp) |
+| `devour_stages.json` | ステージの時間・目標の大きさ・始まりの札に出すおすすめの物 (`recommend`) | [`Game/Chrono/DevourStageRules.h`](../Game/Chrono/DevourStageRules.h) |
+| `slope_town.json` | 坂の町 (ステージ 2) の地形と配置 | [`Game/Chrono/SlopeTownRules.h`](../Game/Chrono/SlopeTownRules.h) |
 | `credits.json` | クレジット画面のページと行 | [`Game/UI/CreditsUI.h`](../Game/UI/CreditsUI.h) |
 | `music.json` | シーンごとの BGM のファイルと音量（`City` は街のステージ） | [`Game/UI/SceneMusic.h`](../Game/UI/SceneMusic.h) |
 | `graphics.json` | 映像効果の既定の強さ、LOW / BALANCED / HIGH のプリセット、露出の範囲 | [`Game/UI/GraphicsUI.h`](../Game/UI/GraphicsUI.h) |
 | `editor.json` | エディタのシーンランチャー、エディタで包むシーン、Slime Dev Tools のワープ先 | [`Game/Editor/EditorShell.cpp`](../Game/Editor/EditorShell.cpp), [`Game/Editor/SlimeDevTools.cpp`](../Game/Editor/SlimeDevTools.cpp) |
-| `loadout.json` | 旧アクションゲームの缶の初期装備と表示名 | [`Game/CanLoadout.h`](../Game/CanLoadout.h) |
 | `assignment.json` | 評価課題デモの素材・パーティクルの発生源・戦闘の値 | [`Game/Scenes/AssignmentScene.cpp`](../Game/Scenes/AssignmentScene.cpp) |
 | `slime_tuning.json` | 調合による移動・ジャンプ・吸収・分裂・子の攻撃・液体の見た目、武器の攻撃時間・ダメージ・当たりの時間、タイヤ、カメラ | [`Game/Data/SlimeTuning.h`](../Game/Data/SlimeTuning.h), [`Game/Chrono/SlimeLifeRules.h`](../Game/Chrono/SlimeLifeRules.h), [`Game/Chrono/SlimeWeaponRules.h`](../Game/Chrono/SlimeWeaponRules.h) |
 

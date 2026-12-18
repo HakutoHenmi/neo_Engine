@@ -1,4 +1,4 @@
-# スライム、跡で本気出す。の配布
+# チリツモの配布
 
 Release|x64をビルドすると、`scripts/SlimeResources.json`に列挙した素材だけを
 `../Generated/Outputs/Release/Resources`に配置します。以前の別ゲームの素材など、

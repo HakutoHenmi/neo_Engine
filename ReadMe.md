@@ -1,29 +1,35 @@
-# neo_Engine / チリツモ
+# チリツモ (neo_Engine)
 
-DirectX 12 で作った自作ゲームエンジン **neo_Engine** と、その上で動く 3D アクションゲーム
-**「チリツモ」** のリポジトリです。
+DirectX 12 の自作ゲームエンジン **neo_Engine** で作った 3D アクションゲーム **「チリツモ」** のリポジトリです。
 
-スライムを操作して街の小物や敵を取り込みながら大きくなり、ハンマー・剣・飛行機などに体を変形させて戦います。
-スライムの体は GPU の流体シミュレーションで動いています。
+小さなスライムで身の回りの物を飲み込んで大きくなり、飲み込んだ物を 3 つ合わせて武器を作り、積み木を壊します。
 
-![エディタで動かしているゲーム画面 (スライム本体と街ステージ)](Docs/images/editor-slime.png)
+![ぼくの部屋](Docs/images/chiritsumo-room.png)
 
-## 主な特徴
+## 遊び方
 
-### ゲーム
-- **成長と変形**:取り込むほど本体が大きくなり、質量に応じてハンマー・剣・飛行機・タイヤ・消火栓に変形できます。
-- **子スライム**:攻撃を受けると体が分かれ、子スライムが自動で戦います。
-- **街ステージ**:路地裏 → 大通り → 大交差点の 8 段階で、最後は城砦ゴーレムとの戦いです。
-- **強化カードと調合**:ローグライトの強化カードと、出撃前にスライムを作る調合画面があります。
+1. **飲み込む**: 自分より小さい物を飲み込んで大きくなります。ステージは「ぼくの部屋」と「坂の町」です。
+2. **武器づくり**: 飲み込んだ物から 3 つ選びます。物ごとの性質と形が、武器の撃ち方と見た目になります。
+3. **こわす**: 作った武器で積み木を壊して点を取ります。続けて壊すとコンボになります。
 
-### エンジン
-- **描画**:DirectX 12 の描画、HDR ブルーム、GTAO、PBR、ポストエフェクト。対応 GPU では DLSS と RT の影も使えます。
-- **GPU 流体**:粒子シミュレーションと、表面の 3D 再構成でスライムを表現します。
-- **ECS**:EnTT を使ったエンティティ・コンポーネント・システムと、C++ のスクリプト。
-- **エディタ**:Unity 風のエディタ (ImGui)。Hierarchy・Inspector・Scene / Game ビュー・Undo、シーンの JSON 保存があります。
-- **データの JSON 化**:調整値・表・画面の文字は JSON で、コードを直さずに変えられます ([Docs/GameData.md](Docs/GameData.md))。
+![積み木を壊す](Docs/images/chiritsumo-blocks.png)
 
-![ハンマーに変形したスライムと Slime Dev Tools](Docs/images/editor-hammer.png)
+| 操作 | キーボード・マウス | Xbox コントローラー |
+| --- | --- | --- |
+| 移動 / カメラ | WASD / マウス | 左スティック / 右スティック |
+| ジャンプ | Space | A |
+| 飲み込む | 右クリック長押し | LT / X 長押し |
+| 武器を撃つ | 左クリック長押し | RT 長押し |
+| ポーズ (設定もここから) | Esc | メニューボタン |
+
+設定では BGM と効果音の音量・カメラの速さ・コントローラーの上下反転と振動・映像を変えられます。
+
+## エンジンの特徴
+
+- **描画**: HDR ブルーム、GTAO、PBR、ポストエフェクト。対応 GPU では DLSS とレイトレーシングも使えます。
+- **GPU 流体**: 粒子シミュレーションと表面の 3D 再構成で、スライムの体を表現します。
+- **ECS とエディタ**: EnTT の ECS と、ImGui のエディタ (Hierarchy・Inspector・Scene / Game ビュー・Undo)。Ctrl+P で再生と停止。
+- **データの JSON 化**: 配置・調整値・画面の文字はコードを直さずに変えられます ([Docs/GameData.md](Docs/GameData.md))。
 
 ## 動かすには
 
@@ -57,59 +63,25 @@ DLSS を使う場合は、NVIDIA Streamline SDK を [`scripts/Setup-Streamline.p
 
 配布用のパッケージの作り方は [Docs/ReleasePackaging.md](Docs/ReleasePackaging.md) を参照してください。
 
-## 操作
-
-| 行動 | キーボード・マウス | Xbox コントローラー |
-| --- | --- | --- |
-| 移動 | WASD | 左スティック |
-| カメラ | マウス | 右スティック |
-| 取り込み | 右クリック長押し | X 長押し |
-| タックル / 変形中の攻撃 | 左クリック | RT |
-| 変形の選択 | 1 ハンマー / 2 剣 / 3 飛行機 / 4 タイヤ / 5 消火栓 | 十字キー左右 |
-| スライムに戻る | R | B |
-| ジャンプ / 空中で踏みつけ | Space (空中でもう一度) | A (空中でもう一度) |
-| 調合画面 | Tab | BACK |
-| ポーズ / グラフィック設定 | Esc / F7 | メニューボタン |
-
-エディタの操作 (Ctrl+P で再生と停止など) は [Docs/DevelopmentLog.md](Docs/DevelopmentLog.md) にまとめています。
-
-スライムの移動と変形だけを試す場合は **Scenes → Demos → Slime Player Demo** を開きます。5種類の変形を解放した専用フィールドです。操作と検証方法は [Docs/SlimePlayerDemo.md](Docs/SlimePlayerDemo.md) にまとめています。
-
 ## フォルダー構成
 
 ```
 neo_Engine/
-├─ Engine/            エンジン本体 (描画・GPU 流体・入力・音・シーン管理・ECS)
-├─ Game/              ゲーム
-│  ├─ main.cpp        入口 (シーンの登録と起動)
-│  ├─ ObjectTypes.h   コンポーネントをまとめて読み込むヘッダー
-│  ├─ Components/     ECS のコンポーネント (基本・描画・物理・音・UI・旧アクションゲーム)
-│  ├─ Scenes/         タイトル・セレクト・ゲーム・ゲームオーバー・評価課題デモ
-│  ├─ Systems/        毎フレームの処理 (ChronoSystem がスライム本編の中心。実装の分担は ChronoSystemInternal.h)
-│  ├─ Chrono/         スライム本編のルール (成長・変形・敵・街ステージ・強化カード)
-│  ├─ States/         State パターンの状態 (旧アクションゲーム)
-│  ├─ Scripts/        C++ のスクリプト
-│  ├─ UI/             画面表示 (タイトル・ロード画面・HUD・設定)
-│  ├─ Editor/         エディタ (ImGui) と Slime Dev Tools。ウィンドウごとに Editor*.cpp に分割 (一覧は EditorInternal.h)
-│  └─ Data/           JSON データの読み込み
-├─ Resources/         素材
-│  ├─ Data/           調整値・表・画面の文字 (JSON)
-│  ├─ Scenes/         シーンファイル (chrono.json が本編)
-│  ├─ shaders/        シェーダー (HLSL。起動時にコンパイル)
-│  └─ Models/ Textures/ Sound/ Fonts/ Credits/
-├─ tests/             単体テストと、ゲームを起動して確かめるスモークテスト
-├─ scripts/           素材の取得・配布の作成・DLSS の準備などのスクリプト
-├─ externals/         外部ライブラリ (EnTT, ImGui, DirectXTex, nlohmann/json, ufbx, stb など)
-└─ Docs/              仕様と設計の資料 (目次は Docs/README.md)
+├─ Engine/       エンジン本体 (描画・GPU 流体・入力・音・シーン管理・ECS)
+├─ Game/         ゲーム
+│  ├─ Boot/      起動の準備
+│  ├─ Scenes/    タイトル・セレクト・ゲーム
+│  ├─ Systems/   毎フレームの処理 (ChronoSystem がチリツモ本編の中心)
+│  ├─ Chrono/    ゲームのルール (エンジンに依存しない)
+│  ├─ UI/        画面表示
+│  ├─ Data/      JSON と設定の読み書き
+│  └─ Editor/    エディタ
+├─ Resources/    素材 (Data/ に JSON、Shaders/ に HLSL)
+├─ tests/        単体テストと、ゲームを起動して確かめるテスト
+├─ scripts/      素材の生成・配布の作成・品質チェック
+├─ externals/    外部ライブラリ
+└─ Docs/         資料 (目次は Docs/README.md)
 ```
-
-### 処理の流れ
-`Game/main.cpp` でシーンを登録して `Engine::App` を起動します。
-`SceneManager` がタイトル → セレクト → `GameScene` と切り替えます。
-`GameScene` は `Resources/Scenes/chrono.json` を読み込み、登録した System を毎フレーム順に動かします。
-`GameScene` の実装は、更新 (`GameScene.cpp`)・描画 (`GameSceneDraw.cpp`)・エディタ用の表示 (`GameSceneGizmos.cpp`)・
-エンティティの管理 (`GameSceneEntities.cpp`) に分かれています。
-スライム本編の処理は `Game/Systems/ChronoSystem.cpp` から始まり、ルールは `Game/Chrono/` にあります。
 
 ## テスト
 
@@ -136,11 +108,7 @@ PowerShell で、リポジトリのフォルダーから実行します。
 
 ## ドキュメント
 
-詳しい資料は [Docs/README.md](Docs/README.md) に目次があります。まずは次の 3 つがおすすめです。
-
-- [Docs/SlimeLife.md](Docs/SlimeLife.md):現在のゲーム仕様
-- [Docs/TDEngine_Technical_Manual.md](Docs/TDEngine_Technical_Manual.md):エンジンの内部構造
-- [Docs/GameData.md](Docs/GameData.md):JSON データの一覧と編集方法
+資料の目次は [Docs/README.md](Docs/README.md) です。
 
 ## クラスコメント
 
@@ -170,5 +138,6 @@ UML クラス図にしました (継承・コンポジション・集約・依�
 
 ## クレジット
 
-音楽は Kevin MacLeod (incompetech.com, CC BY 4.0)、素材は Kenney・Quaternius・Poly Haven (CC0) などを使っています。
-素材と外部ライブラリのライセンスは [Resources/Credits/](Resources/Credits/README.md) と、ゲーム内のクレジット画面にまとめています。
+音楽は Kevin MacLeod (incompetech.com, CC BY 4.0) と SackJo22 (CC BY 3.0) です。
+効果音の素材・キーとボタンの絵・空の画像・フォント・外部ライブラリの出典とライセンスは
+[Resources/Credits/](Resources/Credits/README.md) と、ゲーム内のクレジット画面にまとめています。

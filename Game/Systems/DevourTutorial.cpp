@@ -10,7 +10,7 @@
 //   3. 出る: 8cm になったらすぐ、収納ケースの上に三角を出す (越えるまで消さない)。
 //      ケースの前で 8 秒越えられなければ、移動のキーの絵を出す
 // ベッドの下を出たら、操作を止めて
-//   目標の発表: このあとのチャレンジと、壊しやすいおすすめの能力の物 (クリック / A で次へ)
+//   目標の発表: そのステージのおすすめの物の絵と名前だけ (クリック / A で次へ)
 //   ステージの紹介: 子ども部屋・奥の和室・スタートの収納ケースをカメラで見せる (クリック / A でとばせる)
 // その後、収納ケースの上から「スタート！」で時間が動き出す。しばらく自由に吸収させてから (目標の大きさに届いたか、30 秒たったら)
 //   時間のヒント (フェーズの札の説明): スタートの少し後にゲームを止め、上の真ん中の今のフェーズの札だけを明るくして伝える (一度だけ)
@@ -95,16 +95,15 @@ int DebugTutorialPage() {
 	const wchar_t* at = wcsstr(GetCommandLineW(), L"--tutorial-page=");
 	return at ? std::max(0, _wtoi(at + 16)) : 0;
 }
-// おすすめの能力の物の絵: 能力ごとに、その能力を持つ図鑑の最初の物 (部屋の物が先に並んでいる)
-std::vector<UI::Coach::Icon> RecommendIcons(const Chrono::ChallengeInfo& info) {
+// おすすめの物の絵と名前 (devour_stages.json の recommend の順)
+std::vector<UI::Coach::Icon> RecommendIcons(const Chrono::DevourStage& stage) {
 	std::vector<UI::Coach::Icon> out;
-	for (const auto& key : info.recommend) {
-		const BattleAction want = BattleActionOf(key, "");
-		for (const auto& entry : Collection::Entries())
-			if (BattleActionOf(entry.action, entry.battle) == want) {
-				out.push_back({Collection::ImagePath(entry), BattleActionName(want)});
-				break;
-			}
+	for (const auto& id : stage.recommend) {
+		const int index = Collection::IndexOf(id);
+		if (index < 0)
+			continue;
+		const auto& entry = Collection::Entries()[size_t(index)];
+		out.push_back({Collection::ImagePath(entry), entry.name});
 	}
 	return out;
 }
@@ -157,7 +156,7 @@ bool ChronoSystem::TickCoach(float dt, int pages, bool pressed) {
 	return true;
 }
 
-// 積み木クラッシャーの最初の説明: 上の真ん中のスコアへ窓を縮め、遊び方と撃ち方を札で伝える
+// 積み木クラッシャーの最初の説明: 上の真ん中のこわした数へ窓を縮め、遊び方と撃ち方を札で伝える
 void ChronoSystem::DrawBlocksCoach(GameContext& ctx) const {
 	namespace S = UI::Scale;
 	namespace C = UI::Coach;
@@ -169,14 +168,14 @@ void ChronoSystem::DrawBlocksCoach(GameContext& ctx) const {
 	C::Card card;
 	card.head = ChallengeOf(b.challenge).name;
 	card.body = Tx("blocks");
-	card.subs = {Tx("blocksCombo"), Tx("blocksGold"), Tx("blocksFall")};
+	card.subs = {Tx("blocksCombo"), Tx("blocksFall")};
 	card.keys = {{S::KeyMorph, Tx("blocksFire")}};
 	card.foot = {C::Put(Tx("blocksTime"), "time", "*" + S::Clock(std::max(0.f, b.time - b.clock)) + "*")};
 	card.next = Tx("begin");
 	C::Page page;
 	page.focused = true;
-	// (スコアの札とその下の自己ベスト: DrawDevourBattleUI と同じ所。スコアが 0 の間は一番狭い幅)
-	page.to = {640 - 110, 24, 220, 122};
+	// (こわした数の札とその下の自己ベスト: DrawDevourBattleUI と同じ所。数が少ない間は一番狭い幅)
+	page.to = {640 - S::BlocksCountPlateWidth * .5f, 24, S::BlocksCountPlateWidth, 122};
 	page.age = coach_.age;
 	page.total = coach_.total;
 	C::Present(ui, card, page, UI::UsingPad());
@@ -590,11 +589,12 @@ bool ChronoSystem::TickExitGateCut(entt::registry& r, GameContext& ctx, float dt
 	}
 	TickExitGates(r, dt);
 	const auto& g = exitGates_[std::min(exitCutGate_, exitGates_.size() - 1)];
-	const V center{0, 0, -100};
+	// (部屋は部屋のまん中の側から。坂の町は体のいる側から写す)
+	const V center = CurrentDevourStage().map == "slope" ? life_.bodies[0].at : V{0, 0, -100};
 	const V through = Dot(center - g.at, g.through) < 0 ? g.through * -1.f : g.through;
 	const float u = ShotEase(exitCut_ / kGateCutLength, 0, 1);
 	const auto pose = Chrono::AimShot(
-	    g.at + through * (105 - 25 * u) + V{0, 34 - 6 * u, 0}, g.at + V{0, Chrono::RoomExitGateHeight * .6f, 0}, .9f);
+	    g.at + (through * (105 - 25 * u) + V{0, 34 - 6 * u, 0}) * g.size, g.at + V{0, g.Height() * .6f, 0}, .9f);
 	ctx.camera->StopShake();
 	ctx.camera->SetHandheld(0);
 	ctx.camera->SetPosition(Write(pose.at));
@@ -649,20 +649,11 @@ void ChronoSystem::DrawDevourTutorial(GameContext& ctx) {
 	const Engine::Vector4 black = S::Black, yellow = S::Yellow, red = S::Red, white = S::White;
 	const auto& info = ChallengeOf(challenge_);
 	if (t.step == kStepBriefing) {
-		// 目標の発表: このあとのチャレンジと遊び方、壊しやすいおすすめの能力の物を、中央の札で伝える
+		// ステージのおすすめの物だけを、中央の札で見せる (文は見出しだけ)
 		C::Card card;
 		card.head = "ステージ  " + stage.name;
-		card.lead = Tx(TownStage(stage) ? "briefLeadTown" : "briefLeadRoom");
-		// (「このあと」だけだと、すぐチャレンジが始まると読めるので、今は飲み込む段だと流れの札で見せる)
-		card.body = Tx("briefMain");
-		card.bodySize = 38;
-		card.flow = {Tx("flowEat"), Tx("flowCraft"), info.name};
-		card.flowNow = 0;
-		card.flowNowLabel = Tx("flowNow");
-		card.subs = {C::Put(C::Put(Tx("briefLast"), "name", "*" + info.name + "*"), "goal", info.goal)};
-		card.iconTitle = Tx("briefRecommend");
-		card.icons = RecommendIcons(info);
-		card.foot = {Tx("briefNote")};
+		card.body = Tx("briefRecommend");
+		card.icons = RecommendIcons(stage);
 		card.next = Tx("next");
 		C::Page page;
 		page.age = page.total = t.age;

@@ -193,7 +193,9 @@ void LifeTickMotion(
 	if (landed)
 		b.aspectVelocity -= 6 * recipe.Slosh();
 	// 移動は横に伸ばし、上から潰すのは衝撃だけ
-	float target = grounded ? 1 : 1 + std::min(.45f, std::abs(velocity.y) * .028f) * recipe.Slosh();
+	// (操作を待っている間は、ドーム型に盛り上がった形を保つ)
+	float target = grounded ? 1 + (LifeDomeAspect - 1) * b.dome
+	                        : 1 + std::min(.45f, std::abs(velocity.y) * .028f) * recipe.Slosh();
 	// 1/120 秒刻みでばねの揺れを計算する
 	int steps = std::max(1, int(std::ceil(dt * 120)));
 	float h = dt / steps;

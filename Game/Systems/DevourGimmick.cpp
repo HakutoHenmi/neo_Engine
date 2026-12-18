@@ -306,6 +306,8 @@ bool ChronoSystem::TickGimmickInput(entt::registry& r, Player& p, GameContext& c
 	GimmickBehaviorFor(g.kind).Begin(*this, g, ride, body, floorY);
 	ride.from = body.at;
 	++life_.revision;
+	gimmickPressName_ = g.name;
+	gimmickPressAge_ = 0;
 	PlayDevourSound(devourSounds_.morph, .55f);
 	LifeImpact(ctx, ImpactDevour, body.at, {0, 1, 0}, .5f);
 	return true;
@@ -337,6 +339,10 @@ void ChronoSystem::EndGimmickRide(bool) {
 // 毎フレームの仕掛けの動き: だるま落としの輪・ドミノの連鎖・バケツ・水鉄砲の水・絵の具の光
 void ChronoSystem::TickDevourGimmicks(entt::registry& r, GameContext& ctx, float dt) {
 	devourPaintFlash_ = std::max(0.f, devourPaintFlash_ - dt * 1.5f);
+	morphKeyFlash_ = std::max(0.f, morphKeyFlash_ - dt * 1.6f);
+	absorbKeyFlash_ = std::max(0.f, absorbKeyFlash_ - dt * 1.6f);
+	gimmickPressAge_ += dt;
+	morphPressAge_ += dt;
 	gimmickMatchCool_ = std::max(0.f, gimmickMatchCool_ - dt);
 	// 設置型の掃除機の休み時間 (掃除機になっている間は減らさない: 変形が終わってから数える)
 	if (vacuumStation_.active && life_.bodies[0].action != Chrono::LifeAction::Vacuum)
@@ -532,13 +538,18 @@ bool ChronoSystem::GimmickNearPrompt(UI::Scale::Prompt& out) const {
 			return false;
 		const bool resting = st.rest > 0;
 		out = {
-		    UI::Scale::KeyMorph, "掃除機", "",
-		    resting ? "休み あと " + std::to_string(int(std::ceil(st.rest))) + " 秒" : "", resting};
+		    UI::Scale::KeyMorph,
+		    "掃除機",
+		    "",
+		    resting ? "休み あと " + std::to_string(int(std::ceil(st.rest))) + " 秒" : "",
+		    resting,
+		    morphKeyFlash_};
 		return true;
 	}
 	const auto& g = gimmicks_[size_t(gimmickNear_)];
 	const bool tooSmall = DevourSizeCm(CurrentDevourStage(), life_.bodies[0].mass) + 1e-3f < g.minCm;
-	out = {UI::Scale::KeyMorph, g.name, "", tooSmall ? DevourSizeText(g.minCm) + " から" : "", tooSmall};
+	out = {UI::Scale::KeyMorph, g.name, "", tooSmall ? DevourSizeText(g.minCm) + " から" : "", tooSmall,
+	       morphKeyFlash_};
 	return true;
 }
 // 乗っている間の画面の印 (だるま落としの照準など)

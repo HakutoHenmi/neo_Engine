@@ -61,13 +61,21 @@ double PileEarthFar() {
 // どの大きさで見ても模様があるように、その大きさまでのノイズを重ねる: 大陸と海・森と草原と乾いた土地と山・畑のつぎはぎとあぜ・川・町
 Vec PileEarthColor(double r, double x, double z, double t) {
 	const double fine = std::max(3 * t, 1.);
+	// 裏側: 真ん中から広げた位置のままだと、反対の極で模様が引き伸ばされるので、極から測った位置 (bx・bz) の模様へ赤道のあたりで混ぜながら移る
+	const double back = std::max(PileEarthRadius * 3.1415927 - r, 0.), turn = back / std::max(r, 1.),
+	             bx = x * turn + 3.1e7, bz = z * turn - 1.7e7;
+	const float beyond = PileSmooth(1.2f, 1.9f, float(r / PileEarthRadius));
+	auto noise = [&](double longest, double shortest, uint32_t seed) {
+		const float a = beyond < 1 ? PileFbm(x, z, longest, shortest, seed) : 0.f,
+		            b = beyond > 0 ? PileFbm(bx, bz, longest, shortest, seed) : 0.f;
+		return a + (b - a) * beyond;
+	};
 	// 海 (近くは陸。遠くは大陸の形のノイズ。海岸は細かい所まで入り組む)
 	bool water = false;
 	float coast = 1;
 	// (山のまわりの大陸は、遠くへ行くほどなめらかに海へ変わる。境目の丸が見えないように、近くでも同じノイズを使う)
 	{
-		const float m =
-		    PileFbm(x, z, 5e6, std::max(fine, 200.), 11) + 2.4f * float(std::exp(-std::pow(r / 1.1e6, 2))) - .1f;
+		const float m = noise(5e6, std::max(fine, 200.), 11) + 2.4f * float(std::exp(-std::pow(r / 1.1e6, 2))) - .1f;
 		water = m < 0;
 		coast = std::abs(m);
 	}
@@ -76,25 +84,25 @@ Vec PileEarthColor(double r, double x, double z, double t) {
 		return PileMix(shallow, deep, PileSmooth(0, .35f, coast));
 	}
 	// 湖 (真ん中のすぐそばには作らない)
-	if (r > 900 && PileFbm(x, z, 24000, std::max(fine, 30.), 23) > .78f)
+	if (r > 900 && noise(24000, std::max(fine, 30.), 23) > .78f)
 		return {.22f, .48f, .7f};
 	// 川 (ノイズの尾根。陸の上を細く曲がる)
-	if (r > 600 && std::abs(PileFbm(x, z, 300000, std::max(fine, 30.), 37)) < .012f)
+	if (r > 600 && std::abs(noise(300000, std::max(fine, 30.), 37)) < .012f)
 		return {.26f, .5f, .72f};
 	// 地方の色: 草原・森・乾いた土地・砂漠・山 (雪)
 	const Vec meadow{.44f, .64f, .3f}, forest{.2f, .42f, .2f}, dry{.7f, .64f, .4f}, sand{.86f, .75f, .52f},
 	    rock{.52f, .47f, .41f}, snow{.94f, .95f, .97f};
-	const float wet = PileFbm(x, z, 3e6, std::max(fine, 5000.), 41) + .8f * float(std::exp(-std::pow(r / 2e6, 2))),
-	            wood = PileFbm(x, z, 250000, std::max(fine, 8.), 43);
+	const float wet = noise(3e6, std::max(fine, 5000.), 41) + .8f * float(std::exp(-std::pow(r / 2e6, 2))),
+	            wood = noise(250000, std::max(fine, 8.), 43);
 	Vec c = PileMix(meadow, forest, PileSmooth(-.1f, .45f, wood));
 	c = PileMix(c, dry, PileSmooth(-.2f, -.55f, wet));
 	c = PileMix(c, sand, PileSmooth(-.55f, -.85f, wet));
-	const float ridge = 1 - std::abs(PileFbm(x, z, 800000, std::max(fine, 400.), 47));
+	const float ridge = 1 - std::abs(noise(800000, std::max(fine, 400.), 47));
 	c = PileMix(c, rock, PileSmooth(.82f, .93f, ridge) * (r > 30000 ? 1.f : 0.f));
 	c = PileMix(c, snow, PileSmooth(.95f, .99f, ridge) * (r > 30000 ? 1.f : 0.f));
 	// 畑のつぎはぎ (近いほど多い)。区切りの大きさごとに、見える大きさ (絵のマスの 4 倍) 以上なら描く。区切りの境目はあぜ (濃い緑)
 	const float farm = PileSmooth(120, 400, float(r)) *
-	                   std::clamp(1.1f - float(r) / 40000.f + PileFbm(x, z, 60000, 15000, 53) * .5f, 0.f, 1.f) *
+	                   std::clamp(1.1f - float(r) / 40000.f + noise(60000, 15000, 53) * .5f, 0.f, 1.f) *
 	                   (1 - PileSmooth(.2f, .5f, wood)) * (1 - PileSmooth(-.3f, -.6f, wet));
 	if (farm > 0) {
 		static const Vec crops[] = {{.82f, .76f, .42f}, {.58f, .76f, .36f}, {.36f, .58f, .27f},
@@ -137,8 +145,30 @@ Vec PileEarthColor(double r, double x, double z, double t) {
 	if (r > 8000)
 		town(60000, .3f, 7000, 67);
 	// 細かいむら (近くの草)
-	const float grain = PileFbm(x, z, 30, std::max(fine, .3), 71);
+	const float grain = noise(30, std::max(fine, .3), 71);
 	return c * (1 + grain * .08f);
+}
+// 地球の絵の 1 マス (絵は色をそのまま読むので、明るさの線形の値で入れる)
+void PileEarthPixel(uint8_t* px, Vec c) {
+	px[0] = uint8_t(std::clamp(std::pow(c.x, 2.2f), 0.f, 1.f) * 255 + .5f);
+	px[1] = uint8_t(std::clamp(std::pow(c.y, 2.2f), 0.f, 1.f) * 255 + .5f);
+	px[2] = uint8_t(std::clamp(std::pow(c.z, 2.2f), 0.f, 1.f) * 255 + .5f);
+	px[3] = 255;
+}
+// 地球の裏側 (下の半球) の絵: 遠くからしか見ないので、縦は赤道から反対の極までを同じ間隔で分ける。横は表側と同じ向き
+constexpr int PileEarthBackW = 1024, PileEarthBackH = 512;
+std::vector<uint8_t> PileEarthBackPaint() {
+	std::vector<uint8_t> pixels(size_t(PileEarthBackW) * PileEarthBackH * 4);
+	for (int j = 0; j < PileEarthBackH; ++j) {
+		const double r = PileEarthFar() * (1 + (double(j) + .5) / PileEarthBackH), t = PileEarthFar() / PileEarthBackH;
+		for (int i = 0; i < PileEarthBackW; ++i) {
+			const double ph = 6.2831853 * (double(i) + .5) / PileEarthBackW;
+			PileEarthPixel(
+			    &pixels[(size_t(j) * PileEarthBackW + size_t(i)) * 4],
+			    PileEarthColor(r, r * std::cos(ph), r * std::sin(ph), t));
+		}
+	}
+	return pixels;
 }
 // 地球の絵を描く (重いので、結果が始まったときに別の糸で。描き終わるまでは野原の色だけ)
 std::vector<uint8_t> PileEarthPaint() {
@@ -156,13 +186,9 @@ std::vector<uint8_t> PileEarthPaint() {
 				const double t = std::max(r * 6.2831853 / PileEarthW, r * span / PileEarthH);
 				for (int i = 0; i < PileEarthW; ++i) {
 					const double ph = 6.2831853 * (double(i) + .5) / PileEarthW;
-					const Vec c = PileEarthColor(r, r * std::cos(ph), r * std::sin(ph), t);
-					uint8_t* px = &pixels[(size_t(j) * PileEarthW + size_t(i)) * 4];
-					// (絵は色をそのまま読むので、明るさの線形の値で入れる)
-					px[0] = uint8_t(std::clamp(std::pow(c.x, 2.2f), 0.f, 1.f) * 255 + .5f);
-					px[1] = uint8_t(std::clamp(std::pow(c.y, 2.2f), 0.f, 1.f) * 255 + .5f);
-					px[2] = uint8_t(std::clamp(std::pow(c.z, 2.2f), 0.f, 1.f) * 255 + .5f);
-					px[3] = 255;
+					PileEarthPixel(
+					    &pixels[(size_t(j) * PileEarthW + size_t(i)) * 4],
+					    PileEarthColor(r, r * std::cos(ph), r * std::sin(ph), t));
 				}
 			}
 		});
@@ -257,23 +283,28 @@ struct PileEarthShape {
 	std::vector<Engine::VertexData> vertices;
 	std::vector<uint32_t> indices;
 };
-PileEarthShape PileEarthBuild() {
+// back なら下の半球 (赤道から反対の極まで、同じ間隔の輪。上の半球と輪の頂点をそろえて、つなぎ目にすき間を作らない)
+PileEarthShape PileEarthBuild(bool back) {
 	PileEarthShape out;
 	auto& vertices = out.vertices;
 	auto& indices = out.indices;
 	const double nearM =
 	                 double(ChallengeBlocksHalf) * ChallengePileBlockCm / 100 / (ChallengeBlockSize * BlocksPileScale),
 	             span = std::log(PileEarthFar() / nearM);
-	constexpr int rings = 256, slices = 256;
+	constexpr int slices = 256;
+	const int rings = back ? 96 : 256;
 	for (int k = 0; k <= rings; ++k) {
-		const double th = nearM * std::exp(double(k) / rings * span) / PileEarthRadius;
+		const double th = back ? PileEarthFar() * (1 + double(k) / rings) / PileEarthRadius
+		                       : nearM * std::exp(double(k) / rings * span) / PileEarthRadius;
 		for (int j = 0; j <= slices; ++j) {
 			const double ph = 6.2831853 * double(j) / slices;
 			Engine::VertexData v{};
 			const double s = std::sin(th), half = std::sin(th * .5);
 			v.position = {float(s * std::cos(ph)), float(-2 * half * half), float(s * std::sin(ph)), 1};
 			v.normal = {float(s * std::cos(ph)), float(std::cos(th)), float(s * std::sin(ph))};
-			v.texcoord = {float(j) / float(slices), float(k) / float(rings)};
+			// (絵の上と下の端が混ざらないよう、半マス内側まで)
+			const float edge = .5f / float(back ? PileEarthBackH : PileEarthH), down = float(k) / float(rings);
+			v.texcoord = {float(j) / float(slices), std::clamp(down, edge, 1 - edge)};
 			vertices.push_back(v);
 		}
 	}
@@ -413,6 +444,10 @@ std::vector<uint8_t> PileEarthSnow(const std::vector<uint8_t>& src) {
 	return out;
 }
 std::future<std::vector<uint8_t>>& PileEarthJob() {
+	static std::future<std::vector<uint8_t>> job;
+	return job;
+}
+std::future<std::vector<uint8_t>>& PileEarthBackJob() {
 	static std::future<std::vector<uint8_t>> job;
 	return job;
 }
@@ -632,6 +667,16 @@ void ChronoSystem::TickBlocksPile(float dt) {
 				    pick({"kumo_a", "kumo_c"}), at, rm * (.06f + PileRand(seed) * .08f) * p.meter, 6000 * p.meter, .12f,
 				    true);
 			}
+			// (地球の全体が映るときの、残りの面の雲。球の面にむらなく散らす)
+			if (p.spire.blocks > 0)
+				for (int n = 0; n < 130; ++n) {
+					const float up = std::cos(.5f) + (-1 - std::cos(.5f)) * (float(n) + PileRand(seed)) / 130.f,
+					            rm = float(PileEarthRadius) * std::acos(std::clamp(up, -1.f, 1.f)),
+					            ang = PileRand(seed) * 6.2831853f;
+					place(
+					    pick({"kumo_a", "kumo_c"}), center + V{std::cos(ang), 0, std::sin(ang)} * (rm * p.meter),
+					    (3e5f + PileRand(seed) * 5e5f) * p.meter, 20000 * p.meter, .12f, true);
+				}
 		}
 		// (体を山のふもとへ移すので、粒子も置き直す)
 		lifeReseed_ = true;
@@ -661,7 +706,7 @@ void ChronoSystem::TickBlocksPile(float dt) {
 	// 月へ伸びる塔のてっぺん (山のてっぺんより上。カメラは積み始めてから 1 秒かけて塔の先を追うようになる)
 	if (p.spire.blocks > 0 && finishAge_ >= p.spireAt) {
 		// (カメラが追う高さは、段ごとに跳ねないよう、端数も含めたなめらかな高さ)
-		const float tip = p.spire.BottomAt(UI::Scale::PileSpireLandedSmooth(count, finishAge_) / 4) * p.blockBase;
+		const float tip = p.spire.BottomAt(UI::Scale::PileSpireLandedSmooth(count, finishAge_)) * p.blockBase;
 		p.tip =
 		    p.tip > 0 ? std::exp(std::log(p.tip) + (std::log(tip) - std::log(p.tip)) * (1 - std::exp(-30 * dt))) : tip;
 		const float k = std::clamp((finishAge_ - p.spireAt) / 1.f, 0.f, 1.f);
@@ -732,7 +777,7 @@ void ChronoSystem::PreparePileWorld(bool wait) {
 	if (moonTex_ == 0 && !PileMoonJob().valid())
 		PileMoonJob() = std::async(std::launch::async, PileMoonPaint);
 	if (earthMesh_ == 0 && !PileShapeJob().valid())
-		PileShapeJob() = std::async(std::launch::async, PileEarthBuild);
+		PileShapeJob() = std::async(std::launch::async, PileEarthBuild, false);
 	if (earthTex_ == 0 && PileReady(PileEarthJob(), wait)) {
 		PileEarthPixels() = PileEarthJob().get();
 		earthTex_ = render->UpdatePaintTexture("pile_earth", PileEarthW, PileEarthH, PileEarthPixels().data());
@@ -745,6 +790,21 @@ void ChronoSystem::PreparePileWorld(bool wait) {
 	if (moonTex_ == 0 && PileReady(PileMoonJob(), wait)) {
 		const auto pixels = PileMoonJob().get();
 		moonTex_ = render->UpdatePaintTexture("pile_moon", PileMoonW, PileMoonH, pixels.data());
+	}
+	// (地球の裏側: 地球の全体が映る、月へ伸びる塔の結果でだけ使う。結果が始まったら別の糸で描く)
+	if (pile_.active && pile_.spire.blocks > 0 && earthBackTex_ == 0) {
+		if (!PileEarthBackJob().valid())
+			PileEarthBackJob() = std::async(std::launch::async, PileEarthBackPaint);
+		else if (PileReady(PileEarthBackJob(), wait)) {
+			const auto pixels = PileEarthBackJob().get();
+			earthBackTex_ =
+			    render->UpdatePaintTexture("pile_earth_back", PileEarthBackW, PileEarthBackH, pixels.data());
+			const auto snow = PileEarthSnow(pixels);
+			earthBackSnowTex_ =
+			    render->UpdatePaintTexture("pile_earth_back_snow", PileEarthBackW, PileEarthBackH, snow.data());
+			const auto shape = PileEarthBuild(true);
+			earthBackMesh_ = render->CreateDynamicMesh(shape.vertices, shape.indices);
+		}
 	}
 	// (惑星の絵と土星の輪は小さいので、月へ伸びる塔の結果になったときにその場で作る)
 	if (pile_.active && pile_.spire.blocks > 0 && ringMesh_ == 0) {
@@ -788,6 +848,11 @@ void ChronoSystem::DrawPileWorld(GameContext& ctx) {
 		    tex                                           ? Engine::Vector4{1, 1, 1, 1}
 		    : CurrentBlocksLand() == BlocksLandKind::Snow ? lin(Vec{.93f, .95f, .99f})
 		                                                  : lin(Vec{.44f, .64f, .3f}));
+		// (地球の全体が映るときの、下の半球)
+		if (earthBackMesh_ != 0 && p.spire.blocks > 0)
+			ctx.renderer->DrawMeshInstanced(
+			    earthBackMesh_, CurrentBlocksLand() == BlocksLandKind::Snow ? earthBackSnowTex_ : earthBackTex_, t,
+			    Engine::Vector4{1, 1, 1, 1});
 	}
 	// 地面の物と雲 (画面で 1.5 点より小さい物と、カメラの奥の限りより遠い物は描かない)
 	const float scale = ctx.viewportSize.y / (2 * std::tan(.45f));
@@ -941,8 +1006,34 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 		return k < int(p.shells.size()) && p.shells[size_t(k)].shape.Complete() &&
 		       finishAge_ >= p.shells[size_t(k)].at + UI::Scale::PileShellTime(k) + .05f;
 	};
+	// 塔を画面で BlocksPileSpireThin 点より細くしないときの太さ (カメラからの距離 1 あたり)
+	const float thin = BlocksPileSpireThin * 2 * std::tan(.45f) / ctx.viewportSize.y;
+	// 地球が見えるまで離れたら、山 (細かい段々のピラミッド) を、塔と同じ太さの積み木の柱に置き換える
+	// (小さな山の上に大きな積み木が乗って見えないように)。離れるほど、山の形のすそが細くなって塔の太さにそろい、
+	// 段の数も減って、地球の全体が見えるころには積み木 1 個になる
+	bool merged = false;
+	if (p.spire.blocks > 0 && p.tip > 0 && !p.shells.empty()) {
+		const float foot = p.spire.base * p.blockBase, cap = p.spire.size * p.blockBase,
+		            wide = p.shells.back().shape.Width() * p.block,
+		            least = std::max(Length(p.at + V{0, foot, 0} - p.cameraAt) * thin, cap);
+		merged = least > cap * 2;
+		if (merged) {
+			const float slim =
+			    std::clamp(std::log(least / (cap * 2)) / std::log(std::max(wide * .6f / (cap * 2), 1.1f)), 0.f, 1.f);
+			const int levels = std::max(1, int(std::round(foot / least)));
+			for (int i = 0; i < levels; ++i) {
+				const float low = i ? foot * float(i) / float(levels) : p.groundY - p.at.y,
+				            high = foot * float(i + 1) / float(levels),
+				            slope = wide + (cap - wide) * (float(i) + .5f) / float(levels),
+				            width = least + std::max(0.f, slope - least) * (1 - slim);
+				cube(
+				    p.at + V{0, (low + high) * .5f, 0}, V{width * .48f, (high - low) * .48f, width * .48f},
+				    BlockColor(BlockType::Normal, uint32_t(i)));
+			}
+		}
+	}
 	// こわした積み木 (着く少し前に上から落ちてくる)
-	if (!covered(0)) {
+	if (!merged && !covered(0)) {
 		const float half = p.block * .48f;
 		for (int i = 0; i < core; ++i) {
 			const float start = UI::Scale::PileLand(i, count) - UI::Scale::PileDrop;
@@ -959,7 +1050,7 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 	// 殻: 始めの山に積まなかった、こわした積み木を、下の段から積む (色はその積み木の色。積むほど積み木が大きい)。
 	// 一番下の段は地面まで伸ばす (街の板の外で浮かないように)
 	int first = core;
-	for (int k = 0; k < int(p.shells.size()); first += p.shells[size_t(k)].shape.blocks, ++k) {
+	for (int k = 0; !merged && k < int(p.shells.size()); first += p.shells[size_t(k)].shape.blocks, ++k) {
 		const auto& sh = p.shells[size_t(k)];
 		const float drop = std::min(UI::Scale::PileDrop, UI::Scale::PileShellTime(k) * .5f + .08f);
 		if (finishAge_ < sh.at - drop)
@@ -987,35 +1078,40 @@ void ChronoSystem::DrawBlocksPile(GameContext& ctx) {
 			cube(at, halfSize, color);
 		}
 	}
-	// 月へ伸びる塔: 山のてっぺんから 2 x 2 の段を真上へ (段ごとに積み木が大きくなる)。画面で小さすぎる段は描かない
+	// 月へ伸びる塔: 山のてっぺんから 1 個ずつ真上へ (段ごとに積み木が大きくなる)。画面で小さすぎる段は描かない
 	if (p.spire.blocks > 0 && finishAge_ >= p.spireAt - UI::Scale::PileDrop) {
 		const auto& sp = p.spire;
-		const float scale = ctx.viewportSize.y / (2 * std::tan(.45f));
 		// (塔の積み木の色は、殻に積んだ積み木の次から)
 		int spireFirst = core;
 		for (const auto& sh : p.shells)
 			spireFirst += sh.shape.blocks;
-		for (int i = 0; i < sp.blocks; ++i) {
+		// (地球の全体を映すときは 1 段が 1 点より細いので、画面で小さい段は 2・4・8... 段をまとめて 1 個の大きな積み木に見せる)
+		for (int i = 0; i < sp.blocks;) {
 			// (とても速く積むので、落ちてくる途中は描かず、着いた積み木だけ。伸びていくことが動き)
 			if (finishAge_ < UI::Scale::PileSpireLand(p.spireAt, p.spireTime, i, sp.blocks, sp.moon))
 				break;
-			const int layer = i / 4, q = i % 4;
-			const float size = sp.Size(layer) * p.blockBase;
-			const float bottom = sp.Bottom(layer) * p.blockBase;
-			const V at = p.at + V{(q % 2 ? .5f : -.5f) * size, bottom + size * .5f, (q / 2 ? .5f : -.5f) * size};
-			if (size * scale < Length(at - p.cameraAt) * 1.5f)
-				continue;
+			const float bottom = sp.Bottom(i) * p.blockBase, single = sp.Size(i) * p.blockBase,
+			            least = Length(p.at + V{0, bottom, 0} - p.cameraAt) * thin;
+			int group = 1;
+			while (float(group) * single < least && group < 256 && i % (group * 2) == 0)
+				group *= 2;
+			const int last = std::min(i + group, sp.blocks);
+			const float high = sp.Bottom(last) * p.blockBase - bottom,
+			            size = std::max(single, std::min(least, high * 2));
 			const size_t index = size_t(spireFirst + i);
 			const Engine::Vector4 color =
 			    index < p.colors.size() ? p.colors[index] : BlockColor(BlockType::Normal, uint32_t(index));
-			const float half = size * .48f;
-			cube(at, V{half, half, half}, color);
+			cube(p.at + V{0, bottom + high * .5f, 0}, V{size * .48f, high * .48f, size * .48f}, color);
+			i = last;
 		}
 		// 隕石の炎: 速くなる間、塔の先が燃えながら上る隕石になる。先の上に白く熱い頭、下へ流れる黄色から赤の尾と火の粉 (加算で光る)
 		if (p.rush > .01f && ringMesh_) {
 			const int landed = UI::Scale::PileSpireLanded(count, finishAge_);
 			if (landed > 0) {
-				const float w = sp.Size((landed - 1) / 4) * p.blockBase, topY = sp.Top(landed) * p.blockBase,
+				const float topY = sp.Top(landed) * p.blockBase,
+				            w = std::max(
+				                sp.Size(landed - 1) * .6f * p.blockBase,
+				                Length(p.at + V{0, topY, 0} - p.cameraAt) * thin * .7f),
 				            k = p.rush, now = finishAge_, length = BlocksPileMeteorTail * w * 2 * k;
 				const V tipAt = p.at + V{0, topY, 0};
 				auto glow = [&](V at, V radius, Vec color, float alpha) {
@@ -1120,6 +1216,13 @@ void ChronoSystem::BlocksPileCamera(float dt, V& wanted, V& view) {
 	const float yaw = BlocksPileYaw + p.orbit;
 	V look = p.at + V{0, p.top * .55f, 0};
 	float rise = BlocksPileRise, shift = BlocksPileShift;
+	// (地球を映す引きの始まりに使う、山のカメラ)
+	struct Shot {
+		float d;
+		V look;
+		float rise, shift;
+	};
+	const Shot base{d, look, rise, shift};
 	// (月へ伸びる塔を積む間は、塔の先を追う。離れ方は先の高さに比べた割合で、何倍にも変わるので対数でつなぐ)
 	if (p.follow > 0 && p.tip > 0) {
 		const float tipD = std::max(d * .5f, p.tip * BlocksPileTipAway);
@@ -1157,6 +1260,54 @@ void ChronoSystem::BlocksPileCamera(float dt, V& wanted, V& view) {
 				const V shake{std::sin(hit * 53), std::sin(hit * 41 + 1) * 1.3f, std::cos(hit * 47)};
 				look = look + shake * amp;
 			}
+		}
+	}
+	// 地球を映す引き: 塔が伸びるのと一緒に、山のカメラ (base) から地球のほぼ全体が見える所 (whole) まで離れていき、
+	// 見えそうになったら、止まらずに塔の先を追うカメラへ寄る。どれも塔の先の高さで決めるので、伸びる速さとカメラがそろう
+	if (p.spire.blocks > 0 && p.tip > 0) {
+		// (対数で、高さ from から to までのどこか)
+		auto along = [&](float from, float to) {
+			return std::clamp(std::log(p.tip / p.meter / from) / std::log(to / from), 0.f, 1.f);
+		};
+		// 距離は対数で、見る所は離れた距離と同じ割合で移す (見る所だけ先に動くと、山や塔の先が画面から外れる)
+		auto blend = [](const Shot& x, const Shot& y, float k) {
+			const float at = std::exp(std::log(x.d) + (std::log(y.d) - std::log(x.d)) * k),
+			            share = std::abs(y.d - x.d) > 1e-3f * x.d ? (at - x.d) / (y.d - x.d) : k;
+			return Shot{
+			    at, x.look + (y.look - x.look) * share, x.rise + (y.rise - x.rise) * k,
+			    x.shift + (y.shift - x.shift) * k};
+		};
+		const float foot = p.spire.base * p.blockBase, out = along(foot / p.meter, BlocksPileEarthFull),
+		            in = along(BlocksPileEarthLeave[0], BlocksPileEarthLeave[1]),
+		            // (遠くまで伸びない塔は、寄らずに地球と塔の全体を映したまま終わる: 「地球がまるく見えた！」)
+		    last = p.spire.Top(p.spire.blocks) * p.blockBase / p.meter,
+		            close = last > BlocksPileEarthStay ? in * in * (3 - 2 * in) : 0.f;
+		if (close < 1) {
+			// (一番近い所から映す: 塔の先を画面の上の決めた所に、地球の下の端を画面の下の決めた所に置く。
+			// 寄っていく塔では、地球の下の端が少し切れるまで近づく)
+			// (塔の先を置く所は、限り (BlocksPileEarthTip) より少し下から始める。限りちょうどにすると、伸び始めに一気に引いてしまう)
+			const float tipY = p.at.y + p.tip, low = BlocksPileEarthLow[last > BlocksPileEarthStay ? 1 : 0],
+			            tipAt = BlocksPileEarthTip * (.45f + .4f * out),
+			            whole = (tipY - (p.groundY - p.earth * 2)) / (tipAt + low);
+			const V globe{battle_.arenaAt.x, tipY - whole * tipAt, battle_.arenaAt.z};
+			const Shot full{whole, globe, BlocksPileEarthRise, BlocksPileEarthShift};
+			// (塔の先が上の帯の文字に隠れないよう、足りなければ早めに引く。始まりは山のカメラのまま (跳ねない))
+			auto high = [&](const Shot& shot, float tip) { return (p.at.y + tip - shot.look.y) / shot.d; };
+			const float most = BlocksPileEarthTip + std::max(0.f, high(base, foot) - BlocksPileEarthTip) * (1 - out);
+			float pull = out;
+			if (high(blend(base, full, pull), p.tip) > most) {
+				float hi = 1;
+				for (int i = 0; i < 14; ++i) {
+					const float mid = (pull + hi) * .5f;
+					(high(blend(base, full, mid), p.tip) > most ? pull : hi) = mid;
+				}
+				pull = hi;
+			}
+			const Shot shot = blend(blend(base, full, pull), Shot{d, look, rise, shift}, close);
+			d = shot.d;
+			look = shot.look;
+			rise = shot.rise;
+			shift = shot.shift;
 		}
 	}
 	p.nearClip = std::max(.05f, d * .01f);

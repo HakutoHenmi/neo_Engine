@@ -208,6 +208,8 @@ struct LifeBody {
 	Vec fluidOffset{}, coreLead{}, coreVelocity{};
 	// 縦横比・空中の割合・動きの量
 	float aspect = 1, aspectVelocity = 0, air = 0, motion = 0;
+	// 操作を待っている間の盛り上がり (0: 普段の平たい形、1: ドーム型)
+	float dome = 0;
 	// 量・体力・待ち時間・時間・行動の時間・成長の予約・戻る長さ
 	float mass = 0, health = 0, maxHealth = 0, cooldown = 0, age = 0, actionAge = 0, pendingGrowth = 0,
 	      restoreDuration = Data::SlimeSettings()->restoreSeconds;
@@ -257,6 +259,8 @@ Vec LifeMoveVelocity(Vec velocity, Vec wish, const SlimeRecipe& recipe, bool gro
 void LifeTickMotion(
     LifeBody& b, const SlimeRecipe& recipe, Vec velocity, bool grounded, bool landed, float dt, Vec facing = {});
 // 体の半径 (広がり・高さの比・空中の丸さ・大きさ)
+// ドーム型で操作を待つときの縦横比 (普段は 1)
+inline constexpr float LifeDomeAspect = 1.55f;
 Vec LifeRadii(const LifeBody& b, const SlimeRecipe& recipe);
 // 対象が口の前の取り込み範囲にあるか
 bool LifeInMouth(

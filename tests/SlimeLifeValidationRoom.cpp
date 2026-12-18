@@ -263,6 +263,117 @@ void SlimeLifeValidationScene::UpdateSlopeRings() {
 	}
 }
 
+// 坂の町の武器づくりへの門 (--slime-life-slope-gates): 門ごとに、足元の地面の高さの差と、門のまわりに残った物を
+// tests/out/slope-gates.txt に書き、正面と斜め上から撮る (slope-gate-<門>-<向き>.png)
+void SlimeLifeValidationScene::UpdateSlopeGates() {
+	using namespace Game;
+	using namespace Game::Chrono;
+	auto player = FindObjectByName("Player");
+	auto& input = GetComponents().get<ControlFrame>(player);
+	input = {};
+	input.pitch = .3f;
+	auto* chrono = GetChronoSystem();
+	auto& life = const_cast<SlimeLife&>(chrono->LifeState());
+	auto& body = life.bodies[0];
+	const float m = SlopeData().unit;
+	const auto& gates = chrono->ExitGates();
+	if (frames_ < 40) {
+		++frames_;
+		Game::GameScene::Update();
+		return;
+	}
+	if (ringShot_ < 0) {
+		bool pass = !gates.empty();
+		for (size_t k = 0; k < gates.size(); ++k) {
+			const auto& g = gates[k];
+			// 口と柱の範囲 (くぐる所の奥行きまで) の地面の高さの差
+			float lo = 1e9f, hi = -1e9f;
+			for (float a = -1; a <= 1.01f; a += .1f)
+				for (float b = -1; b <= 1.01f; b += .25f) {
+					const float h =
+					    SlopeGround(g.at + g.across * (a * (g.Open() * .5f + g.Block())) + g.through * (b * g.Mat()));
+					lo = std::min(lo, h);
+					hi = std::max(hi, h);
+				}
+			// 門のまわり (柱の外 2m・くぐる所の手前と奥 2m) に残った物 (門の積み木と地面は除く)
+			std::string left;
+			int count = 0;
+			for (auto e : GetComponents().view<MeshRendererComponent, TransformComponent, NameComponent>()) {
+				const auto& name = GetComponents().get<NameComponent>(e).name;
+				if (!GetComponents().get<MeshRendererComponent>(e).enabled ||
+				    name.find("tsumiki") != std::string::npos || name.find("Slope ground") != std::string::npos ||
+				    name.find("Lowpoly") == std::string::npos)
+					continue;
+				const auto& t = GetComponents().get<TransformComponent>(e).translate;
+				const Vec d = Vec{t.x, t.y, t.z} - g.at;
+				if (std::abs(Dot(d, g.across)) < g.Open() * .5f + g.Block() + 2 * m &&
+				    std::abs(Dot(d, g.through)) < g.Mat() + 2 * m && std::abs(d.y) < 15 * m) {
+					left += " " + name.substr(15);
+					++count;
+				}
+			}
+			const auto kind = SlopeKindAt(g.at);
+			// (門の足元は、その範囲の地面と同じ高さか: 低いと門と光の膜が埋まり、高いと浮く)
+			const float sunk = hi - g.at.y;
+			const bool ok = hi - lo < .7f * m && std::abs(sunk) < .1f * m && count == 0 && kind != SlopeKind::Road &&
+			                kind != SlopeKind::Lot && kind != SlopeKind::Stairs;
+			pass &= ok;
+			char line[512];
+			snprintf(
+			    line, sizeof(line),
+			    "%s gate%zu at=(%.1f,%.1f)m ground=%.2fm level=%.2fm sunk=%.2fm kind=%d around=%d%s\n",
+			    ok ? "OK" : "NG", k, g.at.x / m, g.at.z / m, g.at.y / m, (hi - lo) / m, sunk / m, int(kind), count,
+			    left.c_str());
+			ringNotes_ += line;
+		}
+		ringNotes_ = std::string(pass ? "PASS\n" : "FAIL\n") + ringNotes_;
+		ringShot_ = 0;
+		ringClock_ = 0;
+		if (gates.empty()) {
+			std::ofstream("tests/out/slope-gates.txt") << ringNotes_;
+			PostQuitMessage(2);
+			return;
+		}
+	}
+	// 1 つの門を 4 つの見方で撮る (正面・裏・斜め上から遠く・8m の体で門の中に立つ)。
+	// --devour-battle-auto を付けると門が開き、範囲の光も写る (4 枚目で、体が中にいると判定されるかも書く)
+	constexpr int views = 4;
+	const auto& g = gates[size_t(ringShot_ / views)];
+	const int view = ringShot_ % views;
+	{
+		Vec away = view == 3 ? g.at : g.at + g.through * (60 * m);
+		if (view == 3)
+			body.mass = DevourGoalMass(DevourStages()[1], 800);
+		away.y = SlopeGround(away) + 1.25f;
+		body.at = away;
+		GetComponents().get<Player>(player).velocity = {};
+		GetComponents().get<TransformComponent>(player).translate = {away.x, away.y, away.z};
+	}
+	Game::GameScene::Update();
+	++frames_;
+	ringClock_ += 1.f / 60;
+	const float s = view == 1 ? 1.f : -1.f, reach = view == 2 ? 40.f : 22.f;
+	Vec eye = g.at + g.through * (s * reach * m) + g.across * ((view == 2 ? 18.f : 4.f) * m);
+	eye.y = std::max(SlopeGround(eye), g.at.y) + (view == 2 ? 22.f : 6.f) * m;
+	const Vec focus{g.at.x, g.at.y + g.Height() * .4f, g.at.z};
+	const Vec to = focus - eye;
+	GetCamera().SetPosition(eye.x, eye.y, eye.z);
+	GetCamera().SetRotation(std::atan2(-to.y, std::sqrt(to.x * to.x + to.z * to.z)), std::atan2(to.x, to.z), 0);
+	if (ringClock_ > 1.f) {
+		std::wstring path =
+		    L"tests/out/slope-gate-" + std::to_wstring(ringShot_ / views) + L"-" + std::to_wstring(view) + L".png";
+		Capture(path.c_str());
+		ringClock_ = 0;
+		if (view == 3 && chrono->ExitGatesOpen())
+			ringNotes_ += "gate" + std::to_string(ringShot_ / views) +
+			              (chrono->ExitGateIn() == ringShot_ / views ? " in=OK\n" : " in=NG\n");
+		if (++ringShot_ >= int(gates.size()) * views) {
+			std::ofstream("tests/out/slope-gates.txt") << ringNotes_;
+			PostQuitMessage(ringNotes_.rfind("PASS", 0) == 0 ? 0 : 2);
+		}
+	}
+}
+
 void SlimeLifeValidationScene::UpdateRoom() {
 	using namespace Game;
 	using namespace Game::Chrono;

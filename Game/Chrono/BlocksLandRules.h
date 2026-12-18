@@ -39,12 +39,22 @@ inline constexpr float BlocksPileGroundDrop = 4.05f;
 inline constexpr float BlocksPileShellAway = 1.1f;
 // 月へ伸びる塔を積む間のカメラ: 塔の先を、先の高さの BlocksPileTipAway 倍だけ離れて追う。途中の惑星は、そのときのカメラの距離の
 // PlanetAhead 倍だけ奥に置く (塔や月より奥。見える大きさは角度で決める)。
-// 月は半径 MoonRadiusM (本物 (1737km) の約 20 倍) で描く。塔 (てっぺんは積み木 2 個で約 4000km) より月がずっと大きく、
+// 月は半径 MoonRadiusM (本物 (1737km) の約 20 倍) で描く。塔 (てっぺんの積み木は約 2000km) より月がずっと大きく、
 // とどいたとき、月の下の面が画面の端からはみ出す弧になる大きさ。塔の先は、てっぺんの積み木の MoonSink 個分だけ月にめり込む。
 // カメラは月の半径の MoonView 倍だけ塔から離れる。月にとどく少し前 (塔の先と月の間がその距離の MoonApproach 倍の 4 倍から
 // MoonApproach 倍まで) に、塔の先と月の間が収まるまで離れ、とどいたら塔の先が月にささる所を真横から見る (月が画面の上半分を埋める)
 inline constexpr float BlocksPileTipAway = .06f, BlocksPilePlanetAhead = 60.f, BlocksPileMoonRadiusM = 3.5e7f,
                        BlocksPileMoonSink = 1.2f, BlocksPileMoonApproach = 1.f, BlocksPileMoonView = 1.f;
+// 塔を伸ばしながら引いて、地球のほぼ全体を映すカメラ: 見下ろす角度・右へ寄せる量・画面の真ん中から塔の先までの上への長さ
+// (距離の割合。上の帯の文字に隠れない所) と、地球の下の端までの下への長さ Low (画面の下の端は .48。0 地球を映したまま終わる塔・
+// 1 塔へ寄っていくとき。下の端が少し切れる)。
+// 塔の先が Full (m) まで伸びる間に引き、Leave[0] から Leave[1] までの間に、塔の先を追うカメラへ寄る (重ねて、止まらずにつなぐ)。
+// 塔の最後の高さが Stay (m) までなら寄らない
+inline constexpr float BlocksPileEarthRise = .2f, BlocksPileEarthShift = .2f, BlocksPileEarthTip = .23f,
+                       BlocksPileEarthLow[] = {.46f, .62f}, BlocksPileEarthFull = 4e6f,
+                       BlocksPileEarthLeave[] = {2.8e6f, 1.6e7f}, BlocksPileEarthStay = 2e7f;
+// 塔の段を画面でこの点数より細く描かない (小さい段はまとめて 1 個に見せる)
+inline constexpr float BlocksPileSpireThin = 9;
 // 月へ伸びる塔の先の隕石の炎: 尾の長さ (塔の幅の倍)・炎の球の数・火の粉の数
 inline constexpr float BlocksPileMeteorTail = 9.f;
 inline constexpr int BlocksPileMeteorPuffs = 18, BlocksPileMeteorSparks = 16;

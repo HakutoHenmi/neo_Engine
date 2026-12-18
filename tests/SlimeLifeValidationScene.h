@@ -145,6 +145,7 @@ class SlimeLifeValidationScene final : public Game::GameScene {
 	std::vector<Game::Chrono::Vec> ringAt_;
 	std::string ringNotes_;
 	void UpdateSlopeRings();
+	void UpdateSlopeGates();
 	// ベッドの下のチュートリアル (--slime-life-under-bed): 文字なしで抜けられるかを、初めての人のように遊んで確かめる。
 	// 左の通路をまっすぐ進んで閉じた壁を見る・通路の物を全部飲む (5.50cm で壁が開く)・曲がって 1 つ目を飲む・近い飲める物から飲む・
 	// 小さいまま収納ケースへ押す (旗の揺れ)・8cm になったら (ケースの上の三角) ケースを越える。

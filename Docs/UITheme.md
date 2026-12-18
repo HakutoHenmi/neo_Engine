@@ -3,10 +3,10 @@
 タイトル、ステージ選択、戦闘HUD、ポーズ、勝利・敗北リザルト、Assignmentの練習HUDで、深緑・ライム・オフホワイトのテーマを使用。
 
 - 共通部品: `Game/UI/GameUI.h`。1280×720を基準にスケーリングし、描画とクリック判定に同じ矩形を使用。
-- パネルとボタン: Kenney UI PackのGrey素材を着色、9-sliceで描画。主要ボタンは深さ付き、ホバー時に明度と下線を変更。
+- パネルとボタン: 自作の角丸画像を着色、9-sliceで描画。主要ボタンは深さ付き、ホバー時に明度と下線を変更。
 - 操作案内: Kenney Input Prompts 1.5のKeyboard & Mouse。セレクトにはクリック・Enter（出撃）、Esc（タイトル）のみ表示。
 - フォント: Rajdhani SemiBold（Indian Type Foundry）。英語のゲームUIに使用。エディタや日本語の独自UITextフォント設定は保持。
-- 日本語タイトル・共通ヘッダー: M PLUS Rounded 1c ExtraBold。タイトルは「スライム、跡で本気出す。」。
+- 日本語タイトル・共通ヘッダー: M PLUS Rounded 1c ExtraBold。
 - スプライト・テキストは`Draw()`でキューへ登録する。`DrawUI()`はRenderer::EndFrameの後なので、ここからスプライトを登録しない。
 - 本編リザルト: R / Enter / クリックで再挑戦、Tab / クリックで選択へ。ポーズ: Esc / Enter / クリックで再開、Tab / クリックでタイトルへ。
 
@@ -36,7 +36,7 @@
 
 ## ライセンスと入手元
 
-- Kenney: 両パックの`License.txt`にCC0と商用利用可の記載。元ファイルをそのまま使用。
+- Kenney Input Prompts: `License.txt`にCC0と商用利用可の記載。元ファイルをそのまま使用。
 - Rajdhani: https://github.com/google/fonts/tree/main/ofl/rajdhani
 - M PLUS Rounded 1c: https://github.com/google/fonts/tree/main/ofl/mplusrounded1c 。`Resources/Fonts/MPLUSRounded1c/`にフォントとOFLを同梱。ライセンス原本: https://github.com/google/fonts/blob/main/ofl/roundedmplus1c/OFL.txt
 - 同梱フォント: `Resources/Fonts/Rajdhani/Rajdhani-SemiBold.ttf`

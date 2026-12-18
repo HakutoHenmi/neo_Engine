@@ -178,6 +178,11 @@
   "rides": {"mikoshi": [[-75, 110], [18.5, 37.5]], "koma": [[-4, -66], [62, 8], [-55, -30]],
     "_hydrantOff": "消火栓の放水は一旦はずした (2026-11-17)。戻すときは hydrant に [[113, -14], [-55, -14], [-17, 40], [95, 58]] を書く",
     "hydrant": []},
+  "_exitGatesComment": "武器づくりへの門 (積み木のアーチ。部屋の門と同じ作りで、材料がそろうと開き、くぐる所で待つと武器づくりへ進む)。size は部屋の門 (口の幅 44・柱の高さ 40 単位) に対する大きさの倍率。spots の at は門の口のまん中 [x, z] (m)、alongX は門をくぐる向きが x か (false なら z)。道・家の敷地・石段・置き物にかからない平らな畑の段に置く (口と柱の幅 約 14m・奥行き 約 6m がどこも同じ高さの所)",
+  "exitGates": {"size": 1.5, "spots": [
+    {"at": [-55, 6], "alongX": false, "_note": "西: 団々坂と住宅街の道の間の畑"},
+    {"at": [-18, -32], "alongX": false, "_note": "まん中: スタートから団々坂を上った曲がり角の東の畑"},
+    {"at": [99, 4], "alongX": false, "_note": "東: つづら折りの曲がりの内側の畑"}]},
   "glideThrough": ["sakura", "kaki_no_ki", "matsu", "takeyabu", "goshinboku", "denchu", "curve_mirror", "koinobori", "tetto", "kyusuito", "monohoshi"],
   "_frontsComment": "正面 (+z) のある物: 置いたとき正面のすぐ前が塀・建物・高い段で、後ろが空いていれば後ろ向きに置き直す",
   "fronts": ["jihanki", "yubin_post", "bench", "gachagacha", "keijiban", "denwa_box", "inugoya", "shitsugaiki", "shokasen", "monooki", "tanuki"],

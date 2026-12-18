@@ -277,7 +277,11 @@ float3 SlimeMotionAxis(){return normalize(float3(coreForward.x,0,coreForward.z)+
 float SlimeGroundHeight(float3 position){return emitDir.y+dot(position.xz-corePos.xz,emitDir.xz);}
 // スライムの粒子の従来の安全な床 (y=0.2)。プレイヤーのスライム (coreMode>=4) は y=0 より下に立てるので、
 // その床が自分の地面 (SlimeGroundHeight) より上に来ることはない。地面が 0 以上なら変わらない。
-float SlimeFloor(float3 position,float particleType){
+// 形の点を渡しているとき (pad8) は、粒子 original の持ち主の体が立つ地面 (MorphGround) に従う。接地しているかには頼らない:
+// 空中の扱いのまま y=0 より下のくぼみへ入ると、液体だけが 0.2 の床に残って体に置いていかれる
+float SlimeFloor(float3 position,float particleType,uint original){
+    if(pad8>.5f&&particleType<.5f&&original<(uint)pad6.z)
+        return min(.2f,MorphGround(position,MorphTargets[MorphData[8192+original].target])+.15f);
     if(coreMode>=4&&particleType<.5f&&emitStartIndex!=0)return min(.2f,SlimeGroundHeight(position)+.18f);
     return .2f;}
 float SlimeMotionAmount(){return saturate(coreScale.z)*(1-.75f*saturate(coreScale.y));}

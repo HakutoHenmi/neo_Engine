@@ -90,6 +90,10 @@ void TestWeaponDescriptions() {
 	// レベルで数が変わる
 	assert(has(with({{FuseTrait::Pierce, 1}}), "4個まで突き抜け"));
 	assert(has(with({{FuseTrait::Bounce, 2}}), "6回跳ね"));
+	assert(has(with({{FuseTrait::Roll, 2}}), "2回まで当たりながら倒し"));
+	assert(has(with({{FuseTrait::Return, 1}}), "戻ってきて"));
+	assert(has(with({{FuseTrait::Return, 3}}), "3回行ったり来たりして"));
+	assert(has(with({{FuseTrait::Weaken, 3}}), "ひびが走って隣も14個割り"));
 	// 揺らす・ひび・熱いは、積み木に何が起きるかを書く (相手を止める・弱らせるような言葉は無い)
 	assert(has(with({{FuseTrait::Stun, 1}}), "当たった所のまわりを揺さぶって崩し"));
 	assert(has(with({{FuseTrait::Weaken, 1}}), "当てた所にひびを入れて次の当たりを 2 倍にし"));

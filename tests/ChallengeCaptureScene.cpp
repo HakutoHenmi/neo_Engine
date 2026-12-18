@@ -1,6 +1,8 @@
 // ChallengeCaptureScene.cpp
 // チャレンジの各場面へ進め、画面を撮る。
 #include "ChallengeCaptureScene.h"
+#include "../Game/Systems/ChronoSystem.h"
+#include <algorithm>
 
 void ChallengeCaptureScene::Capture(const wchar_t* path) {
 	DirectX::ScratchImage image;
@@ -51,6 +53,23 @@ void ChallengeCaptureScene::Update() {
 		frameMax_ = (std::max)(frameMax_, ms);
 	}
 	lastFrame_ = now;
+	static const bool logFloor = wcsstr(GetCommandLineW(), L"--challenge-capture-floor") != nullptr;
+	if (logFloor && GetChronoSystem() && int(elapsed * 2) != floorTick_) {
+		floorTick_ = int(elapsed * 2);
+		const auto& fluid = GetRenderer()->GetFluidBodySnapshot();
+		const auto& life = GetChronoSystem()->LifeState();
+		if (!life.bodies.empty() && fluid.offsets.size() > 64) {
+			std::vector<float> ys;
+			for (const auto& o : fluid.offsets)
+				ys.push_back(fluid.core.y + o.y);
+			std::sort(ys.begin(), ys.end());
+			char line[200];
+			snprintf(
+			    line, sizeof(line), "t=%.1f bodyFloor=%.2f fluidMin=%.2f fluidP10=%.2f fluidMid=%.2f\n", elapsed,
+			    life.bodies[0].at.y - 1.25f, ys.front(), ys[ys.size() / 10], ys[ys.size() / 2]);
+			floorLog_ += line;
+		}
+	}
 	if (next_ < int(std::size(shots)) && elapsed >= shots[next_].at) {
 		Capture(shots[next_].path);
 		++next_;
@@ -79,6 +98,8 @@ void ChallengeCaptureScene::Update() {
 		return e ? float(_wtof(e + 24)) : 26.f;
 	}();
 	if (next_ >= int(std::size(shots)) && elapsed > quitAt) {
+		if (logFloor && !floorLog_.empty())
+			std::ofstream("tests/out/challenge-floor.txt") << floorLog_;
 		if (logFrames && !frameLog_.empty()) {
 			std::ofstream("tests/out/challenge-frames.txt") << frameLog_;
 			frameLog_.clear();

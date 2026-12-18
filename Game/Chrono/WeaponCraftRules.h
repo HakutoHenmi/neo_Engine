@@ -80,8 +80,8 @@ inline constexpr float FuseLife = 2.6f, FuseFloatLife = 1.6f, FuseBounceLife = .
 inline constexpr float FuseRadius = .32f, FuseHeavyGrow = .4f, FuseSpinGrow = .45f;
 // 撃ち出す高さ (撃つ所の地面から。unit の何倍。地面の積み木 1 段の真ん中あたり)・山なりの弾の一番高い所 (撃ち出した高さから。
 // 速い弾ほど高く上がって、間の積み木の上を越えないように)・ふわふわの弾の浮く高さ (宙を飛ぶ弾の高さに足す) と揺れ
-// 戻る弾が戻り始める距離 (体から。unit の何倍。遅い弾でも、ここまでは行く。届かないうちに残りの 7 割の時間が過ぎたら戻る)
-inline constexpr float FuseReturnReach = 13;
+// 戻る弾が戻り始める距離 (体から。unit の何倍。遅い弾でも、ここまでは行く。重ねると 1 レベルごとに FuseReturnReachStep 伸びる。届かないうちに残りの 7 割の時間が過ぎたら戻る)
+inline constexpr float FuseReturnReach = 20, FuseReturnReachStep = 4;
 inline constexpr float FuseLaunchHeight = .55f, FuseArcApex = .85f, FuseFloatHeight = .35f, FuseFloatWave = .2f;
 inline constexpr float FuseDamageHeavy = .6f;
 inline constexpr int FusePierceHits = 3, FuseBounces = 3, FuseChainHops = 3, FuseSplitPieces = 3;
@@ -91,6 +91,24 @@ inline constexpr float FuseHomingTurn = 3.f, FuseExplodeReach = 1.6f, FuseExplod
 // 揺らす: 当たった積み木のまわりの届く距離 (unit。レベルが上がるごとに FuseShakeStep 広がる) と、まわりへの当たり (弾の当たりに対する割合)。
 // ひび: まわりの積み木にも入れる距離 (unit)
 inline constexpr float FuseShakeReach = 1.4f, FuseShakeStep = .6f, FuseShakeShare = .45f, FuseCrackReach = 1.3f;
+// ひびを重ねたとき: ひびの範囲の伸び (1 レベルごと)・当てた所から隣の積み木へひびが走って割る数 (レベル 2・3)・
+// 次の積み木へ走る間 (秒) と届く距離 (unit)
+inline constexpr float FuseCrackGrow = .5f, FuseCrackRunGap = .06f, FuseCrackRunReach = 1.6f;
+inline int FuseCrackRun(int level) {
+	return level >= 3 ? 14 : level == 2 ? 7 : 0;
+}
+// 戻る: 行きと帰りのそれぞれで当たれる数 (これだけ当たったら、行きは戻り始め、帰りは当たらずに戻る)・
+// 重ねたときの弾の大きさの伸び (1 レベルごと)。往復の数はレベルと同じ
+inline constexpr int FuseReturnHits = 4;
+inline constexpr float FuseReturnGrow = .25f;
+// 転がる: 重ねたときに 1 つの弾が当たれる数 (レベルと同じ。レベルごとに何個も増やすと、列がまるごと消えて強すぎる)・重ねたときに転がりながら速くなる割合 (1 秒・1 レベルごと) と上限 (最初の速さの何倍)・
+// 残る秒の伸び (1 レベルごと)
+inline int FuseRollHits(const FuseLevels& lv) {
+	// (爆発・分裂と合わせたときは増やさない: 当たるたびに爆発・分裂して強すぎる)
+	const int level = lv[size_t(FuseTrait::Roll)];
+	return lv[size_t(FuseTrait::Explode)] || lv[size_t(FuseTrait::Split)] ? std::min(level, 1) : level;
+}
+inline constexpr float FuseRollRush = .2f, FuseRollRushMax = 1.6f, FuseRollLife = .3f;
 // 分かれた弾の大きさ・場に出せる弾の数の上限 (重くならないように)
 inline constexpr float FuseSplitScale = .6f;
 // 雪だるま: 連射の間隔の倍率 (1 レベルごとに足す)・速さの倍率・残る秒の伸び (レベルごと)・

@@ -1,7 +1,7 @@
 // CityStage.cpp
-// スライムの街のステージ (Docs/SlimeLife.md の「街ステージ」)。
+// スライムの街のステージ。
 // 動かない建物は PBR の材質ごとに 1 つの動的メッシュとして作る。小物・
-// バリケード・シャッターの門・街の敵は、Resources/Credits/CityStage.md にある
+// バリケード・シャッターの門・街の敵は、Resources/Credits/README.md にある
 // CC0 の Poly Haven の素材を使う
 #include "CityBuilder.h"
 

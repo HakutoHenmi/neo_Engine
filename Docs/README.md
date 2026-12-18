@@ -7,10 +7,8 @@
 
 | 資料 | 内容 |
 | --- | --- |
-| [../README.md](../README.md) | プロジェクトの概要、ビルドと実行、フォルダー構成 |
-| [GameDesign.md](GameDesign.md) | ゲームの概要 (1 ページ) |
-| [SlimePlayerDemo.md](SlimePlayerDemo.md) | スライムの移動・変形試験場と停止時のカメラ |
-| [SlimeLife.md](SlimeLife.md) | **現在のゲーム仕様**:操作、成長と変形、街ステージ、調合画面 |
+| [../ReadMe.md](../ReadMe.md) | プロジェクトの概要、ビルドと実行、フォルダー構成 |
+| [GameDesign.md](GameDesign.md) | チリツモの概要 (1 ページ) |
 | [GameData.md](GameData.md) | 調整値・表・画面の文字を置いている JSON の一覧と編集方法 |
 
 ## エンジン
@@ -43,9 +41,14 @@
 | [ReleasePackaging.md](ReleasePackaging.md) | リリース版の作り方と、配布する素材の一覧 |
 | [NVIDIA-RTX-SDK-LICENSE.txt](NVIDIA-RTX-SDK-LICENSE.txt) | DLSS (Streamline) のライセンス全文 |
 
-## 作業記録
+## 計画と記録
 
 | 資料 | 内容 |
 | --- | --- |
-| [DevelopmentLog.md](DevelopmentLog.md) | 評価課題の追加実装と、エディタなどの改修の記録 (旧 README) |
-| [archive/](archive/README.md) | 今のゲームには使われていない、過去のモード・計画・分析の記録 |
+| [AbsorbCity.md](AbsorbCity.md) | 「吸収して大きくなる」ゲームの設計と実装の記録 |
+| [BattlePhasePlan.md](BattlePhasePlan.md) / [LaunchStagePlan.md](LaunchStagePlan.md) | 吸収のあとのフェーズの計画 |
+| [SlopeTownDesign/](SlopeTownDesign/) | 坂の町の地形の設計図 |
+| [UIDesign/chiritsumo/](UIDesign/chiritsumo/README.md) | 画面のデザイン案と、画像の書き出し方 |
+| [LoadTimeOptimization.md](LoadTimeOptimization.md) | ロード時間の短縮 |
+| [NeuralTextureCompression.md](NeuralTextureCompression.md) | テクスチャ圧縮 (NTC) の調査と実験 |
+| [ClassCommentReview.md](ClassCommentReview.md) / [ExternalDataReview.md](ExternalDataReview.md) | 確認課題の対応 |
